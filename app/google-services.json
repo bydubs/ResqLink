@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "359820390222",
+    "project_id": "rescuecircle-2faa6",
+    "storage_bucket": "rescuecircle-2faa6.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:359820390222:android:6d34b26c9c2c0a38dff81f",
+        "android_client_info": {
+          "package_name": "com.rescuecircle"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC8Hga4z0z-Kz3w1SlthpD5MwLgDDeXw9k"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
