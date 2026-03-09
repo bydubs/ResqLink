@@ -1,0 +1,55 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Primary brand red -->
+    <color name="colorPrimary">#E53935</color>
+    <color name="colorPrimaryDark">#B71C1C</color>
+    <color name="colorSecondary">#FF5252</color>
+
+    <!-- Backgrounds -->
+    <color name="colorBackground">#F8F9FA</color>
+    <color name="colorSurface">#FFFFFF</color>
+    <color name="colorCardBg">#FFFFFF</color>
+
+    <!-- Text -->
+    <color name="colorTextPrimary">#1A1A2E</color>
+    <color name="colorTextSecondary">#6B7280</color>
+    <color name="colorTextHint">#9CA3AF</color>
+
+    <!-- Input fields -->
+    <color name="colorInputBg">#F3F4F6</color>
+    <color name="colorInputBorder">#E5E7EB</color>
+    <color name="colorInputBorderFocus">#E53935</color>
+
+    <!-- SOS / Emergency -->
+    <color name="colorSOS">#E53935</color>
+    <color name="colorSOSLight">#FFEBEE</color>
+
+    <!-- Status colors -->
+    <color name="colorLive">#22C55E</color>
+    <color name="colorLiveBg">#F0FDF4</color>
+    <color name="colorSafe">#22C55E</color>
+    <color name="colorWarning">#F59E0B</color>
+
+    <!-- Nav bar -->
+    <color name="colorNavSelected">#E53935</color>
+    <color name="colorNavUnselected">#9CA3AF</color>
+
+    <!-- Tab -->
+    <color name="colorTabSelected">#E53935</color>
+    <color name="colorTabBg">#F3F4F6</color>
+
+    <!-- Misc -->
+    <color name="white">#FFFFFF</color>
+    <color name="black">#000000</color>
+    <color name="colorDivider">#F3F4F6</color>
+    <color name="colorOverlay">#80000000</color>
+    <color name="colorLinkBlue">#2563EB</color>
+    <color name="colorDisclaimerBg">#FFF8E1</color>
+    <color name="colorDisclaimerText">#D97706</color>
+    <color name="colorGoogleBtn">#FFFFFF</color>
+    <color name="colorAppleBtn">#FFFFFF</color>
+    <color name="colorBtnBorder">#E5E7EB</color>
+    <color name="colorQuickActionIcon1">#DCFCE7</color>
+    <color name="colorQuickActionIcon2">#DBEAFE</color>
+    <color name="colorQuickActionIcon3">#EDE9FE</color>
+</resources>

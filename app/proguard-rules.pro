@@ -1,0 +1,2 @@
+-keep class com.rescuecircle.model.** { *; }
+-keep class com.google.firebase.** { *; }

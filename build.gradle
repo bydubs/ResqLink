@@ -1,0 +1,30 @@
+// Project-level build.gradle
+// AGP 7.4.2 + Kotlin 1.8.10 = compatible with Android Studio Dolphin/Electric Eel and above
+buildscript {
+    ext {
+        kotlin_version = '1.8.10'
+    }
+    repositories {
+        google()
+        mavenCentral()
+    }
+    dependencies {
+        // Android Gradle Plugin — lowered for broad IDE compatibility
+        classpath 'com.android.tools.build:gradle:7.4.2'
+        // Kotlin plugin
+        classpath "org.jetbrains.kotlin:kotlin-gradle-plugin:$kotlin_version"
+        // Google Services plugin — required for Firebase
+        classpath 'com.google.gms:google-services:4.3.15'
+    }
+}
+
+allprojects {
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+
+task clean(type: Delete) {
+    delete rootProject.buildDir
+}

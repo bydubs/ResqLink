@@ -1,0 +1,2 @@
+rootProject.name = "RescueCircle"
+include ':app'
