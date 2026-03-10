@@ -1,43 +1,51 @@
 package com.rescuecircle.utils
 
 import android.content.Context
-import android.content.SharedPreferences
-import com.google.gson.Gson
 import com.rescuecircle.model.LocationModel
 
-/**
- * Lightweight SharedPreferences wrapper for offline-only data:
- *   - Last GPS location (offline cache)
- *   - Emergency mode toggle
- *
- * NOTE: User auth is now Firebase Auth.
- *       Circle members are now Firestore.
- *       Only truly local/offline data lives here.
- */
 class PrefsManager(context: Context) {
+    private val p = context.getSharedPreferences("rescue_prefs", Context.MODE_PRIVATE)
 
-    private val prefs: SharedPreferences =
-        context.getSharedPreferences("rescue_prefs", Context.MODE_PRIVATE)
-    private val gson = Gson()
+    fun saveDisplayName(name: String) = p.edit().putString("display_name", name).apply()
+    fun getDisplayName(): String      = p.getString("display_name", "User") ?: "User"
 
-    // ── Last known location (offline GPS cache) ────────────────
+    fun savePhone(phone: String)      = p.edit().putString("phone", phone).apply()
+    fun getPhone(): String           = p.getString("phone", "") ?: ""
+
     fun saveLastLocation(loc: LocationModel) {
-        prefs.edit().putString("last_location", gson.toJson(loc)).apply()
+        p.edit().apply {
+            putFloat("last_lat", loc.latitude.toFloat())
+            putFloat("last_lon", loc.longitude.toFloat())
+            putFloat("last_acc", loc.accuracy)
+            putLong("last_time", loc.timestamp)
+            apply()
+        }
     }
+
     fun getLastLocation(): LocationModel? {
-        val json = prefs.getString("last_location", null) ?: return null
-        return gson.fromJson(json, LocationModel::class.java)
+        val lat = p.getFloat("last_lat", 0f)
+        if (lat == 0f) return null
+        return LocationModel(
+            lat.toDouble(),
+            p.getFloat("last_lon", 0f).toDouble(),
+            p.getFloat("last_acc", 0f),
+            p.getLong("last_time", 0L)
+        )
     }
 
-    // ── Emergency mode ─────────────────────────────────────────
-    fun setEmergencyMode(on: Boolean) = prefs.edit().putBoolean("emergency_mode", on).apply()
-    fun isEmergencyMode(): Boolean    = prefs.getBoolean("emergency_mode", false)
+    fun isEmergencyMode(): Boolean     = p.getBoolean("emergency_mode", false)
+    fun setEmergencyMode(on: Boolean) = p.edit().putBoolean("emergency_mode", on).apply()
 
-    // ── Display name cache (set after Firebase login) ──────────
-    fun saveDisplayName(name: String) = prefs.edit().putString("display_name", name).apply()
-    fun getDisplayName(): String      = prefs.getString("display_name", "User") ?: "User"
+    // ── NEW: Personal Details ─────────────────────────────────
+    fun saveAge(age: String)           = p.edit().putString("age", age).apply()
+    fun getAge(): String              = p.getString("age", "") ?: ""
 
-    // ── Phone number (for SMS sender identity) ─────────────────
-    fun savePhone(phone: String) = prefs.edit().putString("phone", phone).apply()
-    fun getPhone(): String       = prefs.getString("phone", "") ?: ""
+    fun saveGender(gender: String)     = p.edit().putString("gender", gender).apply()
+    fun getGender(): String            = p.getString("gender", "") ?: ""
+
+    fun saveHomeAddress(addr: String)  = p.edit().putString("home_addr", addr).apply()
+    fun getHomeAddress(): String       = p.getString("home_addr", "") ?: ""
+
+    fun saveWorkAddress(addr: String)  = p.edit().putString("work_addr", addr).apply()
+    fun getWorkAddress(): String       = p.getString("work_addr", "") ?: ""
 }

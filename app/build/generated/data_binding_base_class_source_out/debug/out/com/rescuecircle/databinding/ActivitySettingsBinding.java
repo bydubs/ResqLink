@@ -7,6 +7,7 @@ import android.view.ViewGroup;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.Spinner;
 import android.widget.TextView;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -25,13 +26,34 @@ public final class ActivitySettingsBinding implements ViewBinding {
   public final Button btnLogout;
 
   @NonNull
+  public final Button btnSaveDetails;
+
+  @NonNull
   public final Button btnSavePhone;
+
+  @NonNull
+  public final EditText etAge;
+
+  @NonNull
+  public final EditText etHomeAddress;
 
   @NonNull
   public final EditText etNewPhone;
 
   @NonNull
+  public final EditText etWorkAddress;
+
+  @NonNull
+  public final Spinner spinnerGender;
+
+  @NonNull
+  public final TextView tvAgeGender;
+
+  @NonNull
   public final TextView tvEmail;
+
+  @NonNull
+  public final TextView tvHomeAddress;
 
   @NonNull
   public final TextView tvPhone;
@@ -39,16 +61,30 @@ public final class ActivitySettingsBinding implements ViewBinding {
   @NonNull
   public final TextView tvUsername;
 
+  @NonNull
+  public final TextView tvWorkAddress;
+
   private ActivitySettingsBinding(@NonNull LinearLayout rootView, @NonNull Button btnLogout,
-      @NonNull Button btnSavePhone, @NonNull EditText etNewPhone, @NonNull TextView tvEmail,
-      @NonNull TextView tvPhone, @NonNull TextView tvUsername) {
+      @NonNull Button btnSaveDetails, @NonNull Button btnSavePhone, @NonNull EditText etAge,
+      @NonNull EditText etHomeAddress, @NonNull EditText etNewPhone,
+      @NonNull EditText etWorkAddress, @NonNull Spinner spinnerGender,
+      @NonNull TextView tvAgeGender, @NonNull TextView tvEmail, @NonNull TextView tvHomeAddress,
+      @NonNull TextView tvPhone, @NonNull TextView tvUsername, @NonNull TextView tvWorkAddress) {
     this.rootView = rootView;
     this.btnLogout = btnLogout;
+    this.btnSaveDetails = btnSaveDetails;
     this.btnSavePhone = btnSavePhone;
+    this.etAge = etAge;
+    this.etHomeAddress = etHomeAddress;
     this.etNewPhone = etNewPhone;
+    this.etWorkAddress = etWorkAddress;
+    this.spinnerGender = spinnerGender;
+    this.tvAgeGender = tvAgeGender;
     this.tvEmail = tvEmail;
+    this.tvHomeAddress = tvHomeAddress;
     this.tvPhone = tvPhone;
     this.tvUsername = tvUsername;
+    this.tvWorkAddress = tvWorkAddress;
   }
 
   @Override
@@ -84,9 +120,27 @@ public final class ActivitySettingsBinding implements ViewBinding {
         break missingId;
       }
 
+      id = R.id.btnSaveDetails;
+      Button btnSaveDetails = ViewBindings.findChildViewById(rootView, id);
+      if (btnSaveDetails == null) {
+        break missingId;
+      }
+
       id = R.id.btnSavePhone;
       Button btnSavePhone = ViewBindings.findChildViewById(rootView, id);
       if (btnSavePhone == null) {
+        break missingId;
+      }
+
+      id = R.id.etAge;
+      EditText etAge = ViewBindings.findChildViewById(rootView, id);
+      if (etAge == null) {
+        break missingId;
+      }
+
+      id = R.id.etHomeAddress;
+      EditText etHomeAddress = ViewBindings.findChildViewById(rootView, id);
+      if (etHomeAddress == null) {
         break missingId;
       }
 
@@ -96,9 +150,33 @@ public final class ActivitySettingsBinding implements ViewBinding {
         break missingId;
       }
 
+      id = R.id.etWorkAddress;
+      EditText etWorkAddress = ViewBindings.findChildViewById(rootView, id);
+      if (etWorkAddress == null) {
+        break missingId;
+      }
+
+      id = R.id.spinnerGender;
+      Spinner spinnerGender = ViewBindings.findChildViewById(rootView, id);
+      if (spinnerGender == null) {
+        break missingId;
+      }
+
+      id = R.id.tvAgeGender;
+      TextView tvAgeGender = ViewBindings.findChildViewById(rootView, id);
+      if (tvAgeGender == null) {
+        break missingId;
+      }
+
       id = R.id.tvEmail;
       TextView tvEmail = ViewBindings.findChildViewById(rootView, id);
       if (tvEmail == null) {
+        break missingId;
+      }
+
+      id = R.id.tvHomeAddress;
+      TextView tvHomeAddress = ViewBindings.findChildViewById(rootView, id);
+      if (tvHomeAddress == null) {
         break missingId;
       }
 
@@ -114,8 +192,15 @@ public final class ActivitySettingsBinding implements ViewBinding {
         break missingId;
       }
 
-      return new ActivitySettingsBinding((LinearLayout) rootView, btnLogout, btnSavePhone,
-          etNewPhone, tvEmail, tvPhone, tvUsername);
+      id = R.id.tvWorkAddress;
+      TextView tvWorkAddress = ViewBindings.findChildViewById(rootView, id);
+      if (tvWorkAddress == null) {
+        break missingId;
+      }
+
+      return new ActivitySettingsBinding((LinearLayout) rootView, btnLogout, btnSaveDetails,
+          btnSavePhone, etAge, etHomeAddress, etNewPhone, etWorkAddress, spinnerGender, tvAgeGender,
+          tvEmail, tvHomeAddress, tvPhone, tvUsername, tvWorkAddress);
     }
     String missingId = rootView.getResources().getResourceName(id);
     throw new NullPointerException("Missing required view with ID: ".concat(missingId));

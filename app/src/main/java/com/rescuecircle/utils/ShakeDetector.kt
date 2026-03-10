@@ -22,7 +22,7 @@ class ShakeDetector(
         private const val SHAKE_THRESHOLD = 12.0f // m/s² (above gravity)
         private const val SHAKE_SLOP_TIME_MS = 500
         private const val SHAKE_COUNT_RESET_TIME_MS = 3000
-        private const val MIN_SHAKES = 3
+        private const val MIN_SHAKES = 7 // Increased to 7 as requested
     }
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager

@@ -23,8 +23,8 @@ class LocationService : Service() {
         private const val FASTEST_MS       = 5_000L
         const val  ACTION_LOCATION_UPDATE  = "com.rescuecircle.MY_LOCATION"
         
-        private const val SOS_MESSAGE_COUNT = 5
-        private const val SOS_MESSAGE_DELAY_MS = 10_000L
+        private const val SOS_MESSAGE_LIMIT = 5
+        private const val COOLDOWN_MS = 600_000L // 10 minutes in milliseconds
     }
 
     private lateinit var fusedClient:      FusedLocationProviderClient
@@ -37,8 +37,8 @@ class LocationService : Service() {
     private var displayName:   String             = "User"
     
     private val handler = Handler(Looper.getMainLooper())
-    private var sosRunnable: Runnable? = null
-    private var messagesSent = 0
+    private var messagesSentCount = 0
+    private var lastSosStartTime = 0L
 
     override fun onCreate() {
         super.onCreate()
@@ -73,7 +73,6 @@ class LocationService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        // Check if intent came from gesture launch
         if (intent?.getBooleanExtra("trigger_sos_gesture", false) == true) {
             onGestureSosDetected()
         }
@@ -85,7 +84,6 @@ class LocationService : Service() {
         stopLocationUpdates()
         crashDetector.stop()
         shakeDetector.stop()
-        stopSosLoop()
         Log.d(TAG, "LocationService stopped.")
     }
 
@@ -116,19 +114,7 @@ class LocationService : Service() {
         val lat = loc.latitude
         val lon = loc.longitude
         val acc = loc.accuracy
-
         prefs.saveLastLocation(LocationModel(lat, lon, acc, System.currentTimeMillis()))
-
-        val nm = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
-        nm.notify(
-            NotificationHelper.NOTIF_SERVICE_ID,
-            NotificationHelper.buildServiceNotification(
-                this, "Precise: %.5f, %.5f".format(lat, lon)
-            )
-        )
-
-        // Don't auto-send messages here unless SOS is active. 
-        // triggerSos handles the loop.
         
         sendBroadcast(Intent(ACTION_LOCATION_UPDATE).apply {
             putExtra("latitude",  lat)
@@ -138,23 +124,15 @@ class LocationService : Service() {
 
     private fun onCrashDetected(force: Float) {
         vibratePhone()
-        startSosLoop("CRASH DETECTED!")
+        triggerSingleSos("CRASH DETECTED!")
     }
 
     private fun onShakeDetected() {
-        handler.post {
-            Toast.makeText(this, "🚨 Shake SOS Activated!", Toast.LENGTH_LONG).show()
-        }
-        vibratePhone()
-        startSosLoop("SHAKE-TO-SOS GESTURE DETECTED!")
+        triggerSingleSos("SHAKE SOS!")
     }
     
     private fun onGestureSosDetected() {
-        handler.post {
-            Toast.makeText(this, "🚨 Gesture SOS Activated!", Toast.LENGTH_LONG).show()
-        }
-        vibratePhone()
-        startSosLoop("SCREEN-OFF GESTURE SOS!")
+        triggerSingleSos("GESTURE SOS!")
     }
 
     private fun vibratePhone() {
@@ -165,7 +143,6 @@ class LocationService : Service() {
             @Suppress("DEPRECATION")
             getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
         }
-
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             vibrator.vibrate(VibrationEffect.createOneShot(500, VibrationEffect.DEFAULT_AMPLITUDE))
         } else {
@@ -174,37 +151,41 @@ class LocationService : Service() {
         }
     }
 
-    private fun startSosLoop(reason: String) {
-        stopSosLoop() // Reset any existing loop
-        prefs.setEmergencyMode(true)
-        messagesSent = 0
+    private fun triggerSingleSos(reason: String) {
+        val now = System.currentTimeMillis()
         
-        sosRunnable = object : Runnable {
-            override fun run() {
-                if (messagesSent < SOS_MESSAGE_COUNT) {
-                    sendOneSosMessage(reason)
-                    messagesSent++
-                    handler.postDelayed(this, SOS_MESSAGE_DELAY_MS)
-                } else {
-                    stopSosLoop()
-                }
+        // Check if we are in the 10-minute cooldown period after sending 5 messages
+        if (messagesSentCount >= SOS_MESSAGE_LIMIT) {
+            if (now - lastSosStartTime < COOLDOWN_MS) {
+                Log.d(TAG, "SOS blocked by 10-minute cooldown")
+                handler.post { Toast.makeText(this, "SOS Cooldown (10m) active", Toast.LENGTH_SHORT).show() }
+                return
+            } else {
+                // Cooldown expired, reset count
+                messagesSentCount = 0
             }
         }
-        handler.post(sosRunnable!!)
-    }
-    
-    private fun stopSosLoop() {
-        sosRunnable?.let { handler.removeCallbacks(it) }
-        sosRunnable = null
-    }
 
-    private fun sendOneSosMessage(reason: String) {
+        // Start tracking time on the first message of the set
+        if (messagesSentCount == 0) {
+            lastSosStartTime = now
+        }
+
+        messagesSentCount++
+        
         val loc = prefs.getLastLocation() ?: return
         val msg = "${SmsHelper.RESCUE_PREFIX}${displayName}|${loc.latitude}|${loc.longitude}" +
-                  "\n\u26A0\uFE0F $reason\n" +
+                  "\n\u26A0\uFE0F $reason ($messagesSentCount/$SOS_MESSAGE_LIMIT)\n" +
                   "https://www.openstreetmap.org/?mlat=${loc.latitude}&mlon=${loc.longitude}&zoom=16"
 
         circleMembers.forEach { m -> SmsHelper.sendSms(this, m.phone, msg) }
-        Log.d(TAG, "SOS Message $messagesSent sent")
+        
+        handler.post { 
+            Toast.makeText(this, "🚨 SOS $messagesSentCount Sent!", Toast.LENGTH_SHORT).show() 
+        }
+        vibratePhone()
+        prefs.setEmergencyMode(true)
+        
+        Log.d(TAG, "SOS $messagesSentCount sent due to $reason")
     }
 }

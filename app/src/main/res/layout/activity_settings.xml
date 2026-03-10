@@ -38,7 +38,53 @@
                         android:layout_marginBottom="6dp"/>
                     <TextView android:id="@+id/tvPhone"
                         android:layout_width="wrap_content" android:layout_height="wrap_content"
-                        android:text="Phone: —" android:textSize="15sp" android:textColor="#1A1A2E"/>
+                        android:text="Phone: —" android:textSize="15sp" android:textColor="#1A1A2E"
+                        android:layout_marginBottom="6dp"/>
+                    <TextView android:id="@+id/tvAgeGender"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Age: —, Gender: —" android:textSize="15sp" android:textColor="#1A1A2E"
+                        android:layout_marginBottom="6dp"/>
+                    <TextView android:id="@+id/tvHomeAddress"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Home: —" android:textSize="14sp" android:textColor="#6B7280"
+                        android:layout_marginBottom="4dp"/>
+                    <TextView android:id="@+id/tvWorkAddress"
+                        android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Work: —" android:textSize="14sp" android:textColor="#6B7280"/>
+                </LinearLayout>
+            </androidx.cardview.widget.CardView>
+
+            <!-- Edit Details card -->
+            <androidx.cardview.widget.CardView
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginBottom="16dp"
+                app:cardCornerRadius="16dp" app:cardElevation="2dp" app:cardBackgroundColor="#FFFFFF">
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical" android:padding="20dp">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+                        android:text="Additional Details" android:textSize="13sp" android:textStyle="bold"
+                        android:textColor="#6B7280" android:layout_marginBottom="12dp"/>
+
+                    <EditText android:id="@+id/etAge"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:hint="Age" android:inputType="number" android:layout_marginBottom="12dp"/>
+
+                    <Spinner android:id="@+id/spinnerGender"
+                        android:layout_width="match_parent" android:layout_height="48dp"
+                        android:layout_marginBottom="12dp"/>
+
+                    <EditText android:id="@+id/etHomeAddress"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:hint="Home Address" android:inputType="textPostalAddress" android:layout_marginBottom="12dp"/>
+
+                    <EditText android:id="@+id/etWorkAddress"
+                        android:layout_width="match_parent" android:layout_height="wrap_content"
+                        android:hint="Work Address" android:inputType="textPostalAddress" android:layout_marginBottom="12dp"/>
+
+                    <Button android:id="@+id/btnSaveDetails"
+                        android:layout_width="match_parent" android:layout_height="48dp"
+                        android:text="Update Details" android:backgroundTint="#E53935"
+                        android:textColor="#FFFFFF" android:stateListAnimator="@null"/>
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
 

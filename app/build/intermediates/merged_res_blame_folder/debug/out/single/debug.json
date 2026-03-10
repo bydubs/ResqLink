@@ -1,198 +1,202 @@
 [
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_social_btn.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_social_btn.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-hdpi_ic_launcher.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-hdpi/ic_launcher.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_settings.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_settings.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_sos.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_sos.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-hdpi_ic_launcher.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-hdpi/ic_launcher.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_shield.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_shield.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-xhdpi_ic_launcher.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-xhdpi/ic_launcher.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_activity_login.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_login.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/layout_dialog_sos_confirm.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/layout/dialog_sos_confirm.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_dialog_add_member.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/dialog_add_member.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_card.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_card.xml"
-    },
-    {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-xxhdpi_ic_launcher_round.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-xxhdpi/ic_launcher_round.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_settings.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_settings.xml"
     },
     {
         "merged": "com.rescuecircle.app-merged_res-40:/layout_activity_main.xml.flat",
         "source": "com.rescuecircle.app-main-42:/layout/activity_main.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_tab_selector.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_tab_selector.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_dialog_sos_confirm.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/dialog_sos_confirm.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_action_icon_blue.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_action_icon_blue.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-xxhdpi_ic_launcher.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-xxhdpi/ic_launcher.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/layout_bottom_sheet_quick_actions.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/layout/bottom_sheet_quick_actions.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-mdpi_ic_launcher_round.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-mdpi/ic_launcher_round.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_top_bar.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_top_bar.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_sheet_handle.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_sheet_handle.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_sheet_handle.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_sheet_handle.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_activity_main.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_main.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-mdpi_ic_launcher_round.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-mdpi/ic_launcher_round.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-xxxhdpi_ic_launcher.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-xxxhdpi/ic_launcher.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-xxhdpi_ic_launcher.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-xxhdpi/ic_launcher.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_bottom_sheet_quick_actions.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/bottom_sheet_quick_actions.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_live_dot.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_live_dot.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_nav_map.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_nav_map.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/layout_item_member.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/layout/item_member.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_location.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_location.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_nav_item_color.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/nav_item_color.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_map_fab.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_map_fab.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_map_fab.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_map_fab.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_live_badge.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_live_badge.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_my_location.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_my_location.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-mdpi_ic_launcher.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-mdpi/ic_launcher.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_refresh.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_refresh.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-xxxhdpi_ic_launcher_round.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-xxxhdpi/ic_launcher_round.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_card_elevated.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_card_elevated.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_avatar.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_avatar.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_shield.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_shield.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_disclaimer.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_disclaimer.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-xhdpi_ic_launcher_round.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-xhdpi/ic_launcher_round.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_action_icon_blue.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_action_icon_blue.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_location.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_location.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_zoom_out.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_zoom_out.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-xxxhdpi_ic_launcher.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-xxxhdpi/ic_launcher.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_card_elevated.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_card_elevated.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/menu_bottom_nav_menu.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/menu/bottom_nav_menu.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_item_member.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/item_member.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_nav_history.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_nav_history.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_action_icon_green.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_action_icon_green.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_input.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_input.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/color_nav_item_color.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/color/nav_item_color.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_zoom_in.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_zoom_in.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_top_bar.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_top_bar.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_sos.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_sos.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_refresh.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_refresh.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/layout_activity_login.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/layout/activity_login.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_activity_register.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_register.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/color_nav_item_color.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/color/nav_item_color.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_tab_selector.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_tab_selector.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_avatar.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_avatar.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_action_icon_purple.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_action_icon_purple.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-xxxhdpi_ic_launcher_round.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-xxxhdpi/ic_launcher_round.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-xhdpi_ic_launcher_round.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-xhdpi/ic_launcher_round.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/layout_activity_register.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/layout/activity_register.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_zoom_in.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_zoom_in.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_live_badge.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_live_badge.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_card.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_card.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/layout_activity_settings.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/layout/activity_settings.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_activity_settings.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_settings.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_disclaimer.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_disclaimer.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/layout_activity_splash.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_splash.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_zoom_out.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_zoom_out.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_nav_item_color.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/nav_item_color.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-hdpi_ic_launcher_round.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-hdpi/ic_launcher_round.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_nav_contacts.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_nav_contacts.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_nav_groups.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_nav_groups.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-xhdpi_ic_launcher.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-xhdpi/ic_launcher.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/mipmap-mdpi_ic_launcher.png.flat",
-        "source": "com.rescuecircle.app-main-42:/mipmap-mdpi/ic_launcher.png"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/menu_bottom_nav_menu.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/menu/bottom_nav_menu.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/layout_dialog_add_member.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/layout/dialog_add_member.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_social_btn.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_social_btn.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/layout_activity_splash.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/layout/activity_splash.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_nav_history.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_nav_history.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_nav_map.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_nav_map.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_nav_groups.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_nav_groups.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_action_icon_green.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_action_icon_green.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_live_dot.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_live_dot.xml"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_ic_nav_contacts.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/ic_nav_contacts.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-hdpi_ic_launcher_round.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-hdpi/ic_launcher_round.png"
     },
     {
-        "merged": "com.rescuecircle.app-merged_res-40:/drawable_bg_action_icon_purple.xml.flat",
-        "source": "com.rescuecircle.app-main-42:/drawable/bg_action_icon_purple.xml"
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/mipmap-xxhdpi_ic_launcher_round.png.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/mipmap-xxhdpi/ic_launcher_round.png"
+    },
+    {
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_bg_input.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/bg_input.xml"
+    },
+    {
+        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-merged_res-40:/drawable_ic_my_location.xml.flat",
+        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/drawable/ic_my_location.xml"
     }
 ]

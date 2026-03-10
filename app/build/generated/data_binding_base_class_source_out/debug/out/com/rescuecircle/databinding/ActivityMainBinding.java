@@ -4,7 +4,7 @@ package com.rescuecircle.databinding;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageButton;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.Spinner;
 import androidx.annotation.NonNull;
@@ -38,7 +38,7 @@ public final class ActivityMainBinding implements ViewBinding {
   public final CardView btnRefresh;
 
   @NonNull
-  public final ImageButton btnSettings;
+  public final ImageView btnSettings;
 
   @NonNull
   public final CardView btnZoomIn;
@@ -73,7 +73,7 @@ public final class ActivityMainBinding implements ViewBinding {
   private ActivityMainBinding(@NonNull CoordinatorLayout rootView,
       @NonNull BottomNavigationView bottomNav, @NonNull CardView btnMyLocation,
       @NonNull LinearLayout btnQuickActions, @NonNull CardView btnRefresh,
-      @NonNull ImageButton btnSettings, @NonNull CardView btnZoomIn, @NonNull CardView btnZoomOut,
+      @NonNull ImageView btnSettings, @NonNull CardView btnZoomIn, @NonNull CardView btnZoomOut,
       @NonNull CardView cardMembers, @NonNull CardView cardTopBar, @NonNull CardView cvSOS,
       @NonNull LinearLayout fabSOS, @NonNull MapView mapView, @NonNull RecyclerView rvMembers,
       @NonNull Spinner spinnerGroup, @NonNull View viewLiveDot) {
@@ -147,7 +147,7 @@ public final class ActivityMainBinding implements ViewBinding {
       }
 
       id = R.id.btnSettings;
-      ImageButton btnSettings = ViewBindings.findChildViewById(rootView, id);
+      ImageView btnSettings = ViewBindings.findChildViewById(rootView, id);
       if (btnSettings == null) {
         break missingId;
       }
