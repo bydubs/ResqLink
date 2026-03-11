@@ -56,9 +56,6 @@ public final class ActivityMainBinding implements ViewBinding {
   public final CardView cvSOS;
 
   @NonNull
-  public final LinearLayout fabSOS;
-
-  @NonNull
   public final MapView mapView;
 
   @NonNull
@@ -75,8 +72,8 @@ public final class ActivityMainBinding implements ViewBinding {
       @NonNull LinearLayout btnQuickActions, @NonNull CardView btnRefresh,
       @NonNull ImageView btnSettings, @NonNull CardView btnZoomIn, @NonNull CardView btnZoomOut,
       @NonNull CardView cardMembers, @NonNull CardView cardTopBar, @NonNull CardView cvSOS,
-      @NonNull LinearLayout fabSOS, @NonNull MapView mapView, @NonNull RecyclerView rvMembers,
-      @NonNull Spinner spinnerGroup, @NonNull View viewLiveDot) {
+      @NonNull MapView mapView, @NonNull RecyclerView rvMembers, @NonNull Spinner spinnerGroup,
+      @NonNull View viewLiveDot) {
     this.rootView = rootView;
     this.bottomNav = bottomNav;
     this.btnMyLocation = btnMyLocation;
@@ -88,7 +85,6 @@ public final class ActivityMainBinding implements ViewBinding {
     this.cardMembers = cardMembers;
     this.cardTopBar = cardTopBar;
     this.cvSOS = cvSOS;
-    this.fabSOS = fabSOS;
     this.mapView = mapView;
     this.rvMembers = rvMembers;
     this.spinnerGroup = spinnerGroup;
@@ -182,12 +178,6 @@ public final class ActivityMainBinding implements ViewBinding {
         break missingId;
       }
 
-      id = R.id.fabSOS;
-      LinearLayout fabSOS = ViewBindings.findChildViewById(rootView, id);
-      if (fabSOS == null) {
-        break missingId;
-      }
-
       id = R.id.mapView;
       MapView mapView = ViewBindings.findChildViewById(rootView, id);
       if (mapView == null) {
@@ -214,7 +204,7 @@ public final class ActivityMainBinding implements ViewBinding {
 
       return new ActivityMainBinding((CoordinatorLayout) rootView, bottomNav, btnMyLocation,
           btnQuickActions, btnRefresh, btnSettings, btnZoomIn, btnZoomOut, cardMembers, cardTopBar,
-          cvSOS, fabSOS, mapView, rvMembers, spinnerGroup, viewLiveDot);
+          cvSOS, mapView, rvMembers, spinnerGroup, viewLiveDot);
     }
     String missingId = rootView.getResources().getResourceName(id);
     throw new NullPointerException("Missing required view with ID: ".concat(missingId));

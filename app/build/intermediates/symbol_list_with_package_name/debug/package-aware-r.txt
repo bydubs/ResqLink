@@ -1451,6 +1451,7 @@ color foreground_material_dark
 color foreground_material_light
 color highlighted_text_material_dark
 color highlighted_text_material_light
+color ic_launcher_background
 color m3_appbar_overlay_color
 color m3_assist_chip_icon_tint_color
 color m3_assist_chip_stroke_color
@@ -2956,6 +2957,7 @@ drawable abc_textfield_search_activated_mtrl_alpha
 drawable abc_textfield_search_default_mtrl_alpha
 drawable abc_textfield_search_material
 drawable abc_vector_test
+drawable apple
 drawable avd_hide_password
 drawable avd_show_password
 drawable bg_action_icon_blue
@@ -3008,12 +3010,14 @@ drawable design_ic_visibility
 drawable design_ic_visibility_off
 drawable design_password_eye
 drawable design_snackbar_background
+drawable google
 drawable googleg_disabled_color_18
 drawable googleg_standard_color_18
 drawable ic_arrow_back_black_24
 drawable ic_clear_black_24
 drawable ic_clock_black_24dp
 drawable ic_keyboard_black_24dp
+drawable ic_launcher_background
 drawable ic_location
 drawable ic_m3_chip_check
 drawable ic_m3_chip_checked_circle
@@ -3122,6 +3126,7 @@ drawable osm_ic_follow_me_on
 drawable osm_ic_ic_map_ortho
 drawable person
 drawable previous
+drawable resqlink_logo
 drawable round_navigation_white_48
 drawable sharp_add_black_36
 drawable sharp_remove_black_36
@@ -3359,7 +3364,6 @@ id etWorkAddress
 id exitUntilCollapsed
 id expand_activities_button
 id expanded_menu
-id fabSOS
 id fade
 id fill
 id fill_horizontal
@@ -3420,6 +3424,7 @@ id line3
 id linear
 id listMode
 id list_item
+id logo
 id m3_side_sheet
 id mapView
 id marquee
@@ -3909,6 +3914,7 @@ layout select_dialog_singlechoice_material
 layout support_simple_spinner_dropdown_item
 menu bottom_nav_menu
 mipmap ic_launcher
+mipmap ic_launcher_foreground
 mipmap ic_launcher_round
 plurals mtrl_badge_content_description
 raw firebase_common_keep

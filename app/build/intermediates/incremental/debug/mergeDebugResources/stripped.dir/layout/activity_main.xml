@@ -75,16 +75,18 @@
     <!-- ═══════════════════════════════════════════════════════════
          MAP: OSMdroid — fills the whole screen behind other layers
     ═══════════════════════════════════════════════════════════════ -->
+
+    <!-- ═══════════════════════════════════════════════════════════
+         RIGHT-SIDE MAP FABs: Zoom + My Location + Refresh
+    ═══════════════════════════════════════════════════════════════ -->
+
     <org.osmdroid.views.MapView
         android:id="@+id/mapView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:layout_marginTop="76dp"
-        android:layout_marginBottom="64dp"/>
+        android:layout_marginBottom="64dp" />
 
-    <!-- ═══════════════════════════════════════════════════════════
-         RIGHT-SIDE MAP FABs: Zoom + My Location + Refresh
-    ═══════════════════════════════════════════════════════════════ -->
     <LinearLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
@@ -162,59 +164,41 @@
     ═══════════════════════════════════════════════════════════════ -->
     <androidx.cardview.widget.CardView
         android:id="@+id/cardMembers"
-        android:layout_width="200dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|start"
         android:layout_marginStart="12dp"
         android:layout_marginBottom="120dp"
+        app:cardBackgroundColor="#FFFFFF"
         app:cardCornerRadius="16dp"
-        app:cardElevation="6dp"
-        app:cardBackgroundColor="#FFFFFF">
+        app:cardElevation="6dp">
 
         <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
             android:orientation="vertical"
             android:padding="12dp">
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
                 android:text="@string/group_members"
-                android:textSize="12sp"
-                android:textStyle="bold"
                 android:textColor="@color/colorTextSecondary"
-                android:layout_marginBottom="8dp"/>
+                android:textSize="12sp"
+                android:textStyle="bold" />
 
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvMembers"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:nestedScrollingEnabled="false"/>
+                android:nestedScrollingEnabled="false" />
         </LinearLayout>
     </androidx.cardview.widget.CardView>
 
     <!-- ═══════════════════════════════════════════════════════════
-         SOS BUTTON — large red FAB, bottom right
+         SOS BUTTON — circular red FAB, bottom right (FIXED)
     ═══════════════════════════════════════════════════════════════ -->
-    <LinearLayout
-        android:id="@+id/fabSOS"
-        android:layout_width="72dp"
-        android:layout_height="72dp"
-        android:layout_gravity="bottom|end"
-        android:layout_marginEnd="16dp"
-        android:layout_marginBottom="90dp"
-        android:orientation="vertical"
-        android:gravity="center"
-        android:background="@color/colorSOS"
-        android:backgroundTint="@null"
-        android:clickable="true"
-        android:focusable="true">
-
-        <!-- Round shape via card wrapper approach -->
-    </LinearLayout>
-
-    <!-- SOS FAB as CardView for proper rounding -->
     <androidx.cardview.widget.CardView
         android:id="@+id/cvSOS"
         android:layout_width="72dp"
@@ -224,7 +208,9 @@
         android:layout_marginBottom="90dp"
         app:cardCornerRadius="36dp"
         app:cardElevation="8dp"
-        app:cardBackgroundColor="@color/colorSOS">
+        app:cardBackgroundColor="@color/colorSOS"
+        android:clickable="true"
+        android:focusable="true">
 
         <LinearLayout
             android:layout_width="match_parent"

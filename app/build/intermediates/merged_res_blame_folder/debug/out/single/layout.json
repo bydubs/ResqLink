@@ -1,42 +1,42 @@
 [
     {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/activity_splash.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_splash.xml"
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\activity_login.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\activity_login.xml"
     },
     {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/dialog_sos_confirm.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/dialog_sos_confirm.xml"
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\bottom_sheet_quick_actions.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\bottom_sheet_quick_actions.xml"
     },
     {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/dialog_add_member.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/dialog_add_member.xml"
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\dialog_add_member.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\dialog_add_member.xml"
     },
     {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/activity_settings.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_settings.xml"
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\item_member.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\item_member.xml"
     },
     {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/bottom_sheet_quick_actions.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/bottom_sheet_quick_actions.xml"
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\dialog_sos_confirm.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\dialog_sos_confirm.xml"
+    },
+    {
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\activity_splash.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\activity_splash.xml"
+    },
+    {
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\activity_register.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\activity_register.xml"
     },
     {
         "merged": "com.rescuecircle.app-mergeDebugResources-39:/layout/activity_main.xml",
         "source": "com.rescuecircle.app-main-42:/layout/activity_main.xml"
     },
     {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/activity_main.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_main.xml"
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\activity_settings.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\activity_settings.xml"
     },
     {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/item_member.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/item_member.xml"
-    },
-    {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/activity_login.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_login.xml"
-    },
-    {
-        "merged": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-mergeDebugResources-39:/layout/activity_register.xml",
-        "source": "/Users/irenemacaburas/.gradle/daemon/8.5/com.rescuecircle.app-main-42:/layout/activity_register.xml"
+        "merged": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-mergeDebugResources-39:\\layout\\activity_main.xml",
+        "source": "C:\\Users\\ADz\\.gradle\\daemon\\8.5\\com.rescuecircle.app-main-42:\\layout\\activity_main.xml"
     }
 ]

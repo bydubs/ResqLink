@@ -4,7 +4,17 @@
             "outputFile": "com.rescuecircle.app-mergeDebugResources-38:/values-v16/values-v16.xml",
             "map": [
                 {
-                    "source": "/Users/irenemacaburas/.gradle/caches/transforms-3/175a35dbb73927421ee20e7a2ee5ac2c/transformed/appcompat-1.6.1/res/values-v16/values-v16.xml",
+                    "source": "C:\\Users\\ADz\\.gradle\\caches\\transforms-3\\72fad3fda1e321f9ff429516d7a59e56\\transformed\\core-1.9.0\\res\\values-v16\\values-v16.xml",
+                    "from": {
+                        "startLines": "2",
+                        "startColumns": "4",
+                        "startOffsets": "55",
+                        "endColumns": "65",
+                        "endOffsets": "116"
+                    }
+                },
+                {
+                    "source": "C:\\Users\\ADz\\.gradle\\caches\\transforms-3\\175a35dbb73927421ee20e7a2ee5ac2c\\transformed\\appcompat-1.6.1\\res\\values-v16\\values-v16.xml",
                     "from": {
                         "startLines": "2",
                         "startColumns": "4",
@@ -20,16 +30,6 @@
                         "endLines": "6",
                         "endColumns": "12",
                         "endOffsets": "289"
-                    }
-                },
-                {
-                    "source": "/Users/irenemacaburas/.gradle/caches/transforms-3/72fad3fda1e321f9ff429516d7a59e56/transformed/core-1.9.0/res/values-v16/values-v16.xml",
-                    "from": {
-                        "startLines": "2",
-                        "startColumns": "4",
-                        "startOffsets": "55",
-                        "endColumns": "65",
-                        "endOffsets": "116"
                     }
                 }
             ]
