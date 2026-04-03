@@ -8,8 +8,6 @@ import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.ImageButton;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -27,10 +25,10 @@ public final class ActivityLoginBinding implements ViewBinding {
   private final ScrollView rootView;
 
   @NonNull
-  public final LinearLayout btnApple;
+  public final ImageButton btnApple;
 
   @NonNull
-  public final LinearLayout btnGoogle;
+  public final ImageButton btnGoogle;
 
   @NonNull
   public final Button btnLogin;
@@ -42,9 +40,6 @@ public final class ActivityLoginBinding implements ViewBinding {
   public final Button btnTabSignIn;
 
   @NonNull
-  public final ImageButton btnTogglePassword;
-
-  @NonNull
   public final CheckBox cbConsent;
 
   @NonNull
@@ -54,37 +49,27 @@ public final class ActivityLoginBinding implements ViewBinding {
   public final EditText etPassword;
 
   @NonNull
-  public final ImageView logo;
-
-  @NonNull
   public final ProgressBar progressBar;
 
   @NonNull
   public final TextView tvForgotPassword;
 
-  @NonNull
-  public final TextView tvGoRegister;
-
-  private ActivityLoginBinding(@NonNull ScrollView rootView, @NonNull LinearLayout btnApple,
-      @NonNull LinearLayout btnGoogle, @NonNull Button btnLogin, @NonNull Button btnTabRegister,
-      @NonNull Button btnTabSignIn, @NonNull ImageButton btnTogglePassword,
-      @NonNull CheckBox cbConsent, @NonNull EditText etEmail, @NonNull EditText etPassword,
-      @NonNull ImageView logo, @NonNull ProgressBar progressBar, @NonNull TextView tvForgotPassword,
-      @NonNull TextView tvGoRegister) {
+  private ActivityLoginBinding(@NonNull ScrollView rootView, @NonNull ImageButton btnApple,
+      @NonNull ImageButton btnGoogle, @NonNull Button btnLogin, @NonNull Button btnTabRegister,
+      @NonNull Button btnTabSignIn, @NonNull CheckBox cbConsent, @NonNull EditText etEmail,
+      @NonNull EditText etPassword, @NonNull ProgressBar progressBar,
+      @NonNull TextView tvForgotPassword) {
     this.rootView = rootView;
     this.btnApple = btnApple;
     this.btnGoogle = btnGoogle;
     this.btnLogin = btnLogin;
     this.btnTabRegister = btnTabRegister;
     this.btnTabSignIn = btnTabSignIn;
-    this.btnTogglePassword = btnTogglePassword;
     this.cbConsent = cbConsent;
     this.etEmail = etEmail;
     this.etPassword = etPassword;
-    this.logo = logo;
     this.progressBar = progressBar;
     this.tvForgotPassword = tvForgotPassword;
-    this.tvGoRegister = tvGoRegister;
   }
 
   @Override
@@ -115,13 +100,13 @@ public final class ActivityLoginBinding implements ViewBinding {
     int id;
     missingId: {
       id = R.id.btnApple;
-      LinearLayout btnApple = ViewBindings.findChildViewById(rootView, id);
+      ImageButton btnApple = ViewBindings.findChildViewById(rootView, id);
       if (btnApple == null) {
         break missingId;
       }
 
       id = R.id.btnGoogle;
-      LinearLayout btnGoogle = ViewBindings.findChildViewById(rootView, id);
+      ImageButton btnGoogle = ViewBindings.findChildViewById(rootView, id);
       if (btnGoogle == null) {
         break missingId;
       }
@@ -144,12 +129,6 @@ public final class ActivityLoginBinding implements ViewBinding {
         break missingId;
       }
 
-      id = R.id.btnTogglePassword;
-      ImageButton btnTogglePassword = ViewBindings.findChildViewById(rootView, id);
-      if (btnTogglePassword == null) {
-        break missingId;
-      }
-
       id = R.id.cbConsent;
       CheckBox cbConsent = ViewBindings.findChildViewById(rootView, id);
       if (cbConsent == null) {
@@ -168,12 +147,6 @@ public final class ActivityLoginBinding implements ViewBinding {
         break missingId;
       }
 
-      id = R.id.logo;
-      ImageView logo = ViewBindings.findChildViewById(rootView, id);
-      if (logo == null) {
-        break missingId;
-      }
-
       id = R.id.progressBar;
       ProgressBar progressBar = ViewBindings.findChildViewById(rootView, id);
       if (progressBar == null) {
@@ -186,15 +159,9 @@ public final class ActivityLoginBinding implements ViewBinding {
         break missingId;
       }
 
-      id = R.id.tvGoRegister;
-      TextView tvGoRegister = ViewBindings.findChildViewById(rootView, id);
-      if (tvGoRegister == null) {
-        break missingId;
-      }
-
       return new ActivityLoginBinding((ScrollView) rootView, btnApple, btnGoogle, btnLogin,
-          btnTabRegister, btnTabSignIn, btnTogglePassword, cbConsent, etEmail, etPassword, logo,
-          progressBar, tvForgotPassword, tvGoRegister);
+          btnTabRegister, btnTabSignIn, cbConsent, etEmail, etPassword, progressBar,
+          tvForgotPassword);
     }
     String missingId = rootView.getResources().getResourceName(id);
     throw new NullPointerException("Missing required view with ID: ".concat(missingId));

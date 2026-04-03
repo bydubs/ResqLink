@@ -4,7 +4,7 @@
             "outputFile": "com.rescuecircle.app-mergeDebugResources-38:/values-hdpi-v4/values-hdpi-v4.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\ADz\\.gradle\\caches\\transforms-3\\175a35dbb73927421ee20e7a2ee5ac2c\\transformed\\appcompat-1.6.1\\res\\values-hdpi-v4\\values-hdpi-v4.xml",
+                    "source": "/Users/irenemacaburas/.gradle/caches/transforms-3/175a35dbb73927421ee20e7a2ee5ac2c/transformed/appcompat-1.6.1/res/values-hdpi-v4/values-hdpi-v4.xml",
                     "from": {
                         "startLines": "2",
                         "startColumns": "4",

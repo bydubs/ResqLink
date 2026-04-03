@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent" android:layout_height="match_parent"
+    android:background="#F8F9FA" android:fillViewport="true">
+
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:gravity="center_horizontal"
+        android:paddingHorizontal="24dp" android:paddingTop="48dp" android:paddingBottom="32dp">
+
+        <!-- Shield logo -->
+        <androidx.cardview.widget.CardView
+            android:layout_width="72dp" android:layout_height="72dp"
+            android:layout_marginBottom="16dp"
+            app:cardCornerRadius="36dp" app:cardBackgroundColor="#E53935" app:cardElevation="4dp">
+            <ImageView android:layout_width="40dp" android:layout_height="40dp"
+                android:layout_gravity="center" android:src="@drawable/ic_shield"
+                android:contentDescription="Logo"/>
+        </androidx.cardview.widget.CardView>
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="SafeTrack" android:textSize="28sp" android:textStyle="bold"
+            android:textColor="#E53935" android:layout_marginBottom="4dp"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Emergency Response &amp; Location Tracking" android:textSize="13sp"
+            android:textColor="#6B7280" android:layout_marginBottom="28dp"/>
+
+        <!-- Tab row -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="48dp"
+            android:background="@drawable/bg_input" android:orientation="horizontal"
+            android:padding="4dp" android:layout_marginBottom="24dp">
+            <Button android:id="@+id/btnTabSignIn"
+                android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:text="Sign In" android:textSize="14sp"
+                android:textColor="#FFFFFF" android:backgroundTint="#E53935"
+                android:stateListAnimator="@null" android:elevation="2dp"/>
+            <Button android:id="@+id/btnTabRegister"
+                android:layout_width="0dp" android:layout_height="match_parent"
+                android:layout_weight="1" android:text="Register" android:textSize="14sp"
+                android:textColor="#6B7280" android:backgroundTint="@android:color/transparent"
+                android:stateListAnimator="@null" android:elevation="0dp"/>
+        </LinearLayout>
+
+        <!-- Email -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"
+            android:background="@drawable/bg_input" android:orientation="horizontal"
+            android:gravity="center_vertical" android:paddingHorizontal="14dp"
+            android:layout_marginBottom="12dp">
+            <EditText android:id="@+id/etEmail"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:hint="Email Address" android:textColorHint="#9CA3AF"
+                android:inputType="textEmailAddress" android:background="@null"
+                android:textSize="15sp" android:textColor="#1A1A2E"/>
+        </LinearLayout>
+
+        <!-- Password -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"
+            android:background="@drawable/bg_input" android:orientation="horizontal"
+            android:gravity="center_vertical" android:paddingHorizontal="14dp"
+            android:layout_marginBottom="8dp">
+            <EditText android:id="@+id/etPassword"
+                android:layout_width="match_parent" android:layout_height="match_parent"
+                android:hint="Password" android:textColorHint="#9CA3AF"
+                android:inputType="textPassword" android:background="@null"
+                android:textSize="15sp" android:textColor="#1A1A2E"/>
+        </LinearLayout>
+
+        <TextView android:id="@+id/tvForgotPassword"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_gravity="end" android:text="Forgot password?"
+            android:textColor="#E53935" android:textSize="13sp"
+            android:layout_marginBottom="24dp" android:padding="4dp"/>
+
+        <CheckBox android:id="@+id/cbConsent"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:text="I agree to the Terms and Privacy Policy"
+            android:textSize="12sp" android:textColor="#6B7280"
+            android:layout_marginBottom="24dp"/>
+
+        <ProgressBar android:id="@+id/progressBar"
+            android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:visibility="gone" android:layout_marginBottom="8dp"/>
+
+        <Button android:id="@+id/btnLogin"
+            android:layout_width="match_parent" android:layout_height="52dp"
+            android:text="Sign In" android:textSize="16sp" android:textStyle="bold"
+            android:textColor="#FFFFFF" android:backgroundTint="#E53935"
+            android:stateListAnimator="@null" android:layout_marginBottom="32dp"/>
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="OR CONTINUE WITH" android:textSize="11sp"
+            android:textColor="#9CA3AF" android:layout_marginBottom="16dp"
+            android:letterSpacing="0.1"/>
+
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:orientation="horizontal" android:gravity="center">
+            <ImageButton android:id="@+id/btnGoogle"
+                android:layout_width="52dp" android:layout_height="52dp"
+                android:background="@drawable/bg_input" android:src="@android:drawable/ic_menu_help"
+                android:layout_marginEnd="16dp" android:contentDescription="Google"/>
+            <ImageButton android:id="@+id/btnApple"
+                android:layout_width="52dp" android:layout_height="52dp"
+                android:background="@drawable/bg_input" android:src="@android:drawable/ic_menu_help"
+                android:contentDescription="Apple"/>
+        </LinearLayout>
+
+    </LinearLayout>
+</ScrollView>

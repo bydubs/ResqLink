@@ -4,7 +4,7 @@
             "outputFile": "com.rescuecircle.app-mergeDebugResources-38:/values-small-v4/values-small-v4.xml",
             "map": [
                 {
-                    "source": "C:\\Users\\ADz\\.gradle\\caches\\transforms-3\\4a44c49a34549d3f36b599f6d9600e62\\transformed\\material-1.9.0\\res\\values-small-v4\\values-small-v4.xml",
+                    "source": "/Users/irenemacaburas/.gradle/caches/transforms-3/4a44c49a34549d3f36b599f6d9600e62/transformed/material-1.9.0/res/values-small-v4/values-small-v4.xml",
                     "from": {
                         "startLines": "2,3,4,5",
                         "startColumns": "4,4,4,4",

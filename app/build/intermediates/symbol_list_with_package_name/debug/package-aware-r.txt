@@ -1451,7 +1451,6 @@ color foreground_material_dark
 color foreground_material_light
 color highlighted_text_material_dark
 color highlighted_text_material_light
-color ic_launcher_background
 color m3_appbar_overlay_color
 color m3_assist_chip_icon_tint_color
 color m3_assist_chip_stroke_color
@@ -3257,7 +3256,6 @@ id btnSavePhone
 id btnSettings
 id btnTabRegister
 id btnTabSignIn
-id btnTogglePassword
 id btnZoomIn
 id btnZoomOut
 id bubble_description
@@ -3674,7 +3672,6 @@ id triangle
 id tvAgeGender
 id tvEmail
 id tvForgotPassword
-id tvGoRegister
 id tvHomeAddress
 id tvMemberInitial
 id tvMemberName
