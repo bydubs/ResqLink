@@ -1,0 +1,5 @@
+com.rescuecircle.test.app-androidTest-0 /Volumes/BErathered/Coding/RescueCircle/app/build/generated/res/resValues/androidTest/debug
+com.rescuecircle.test.app-androidTest-1 /Volumes/BErathered/Coding/RescueCircle/app/build/generated/res/rs/androidTest/debug
+com.rescuecircle.test.app-mergeDebugAndroidTestResources-2 /Volumes/BErathered/Coding/RescueCircle/app/build/intermediates/incremental/debugAndroidTest/mergeDebugAndroidTestResources/merged.dir
+com.rescuecircle.test.app-mergeDebugAndroidTestResources-3 /Volumes/BErathered/Coding/RescueCircle/app/build/intermediates/incremental/debugAndroidTest/mergeDebugAndroidTestResources/stripped.dir
+com.rescuecircle.test.app-merged_res-4 /Volumes/BErathered/Coding/RescueCircle/app/build/intermediates/merged_res/debugAndroidTest

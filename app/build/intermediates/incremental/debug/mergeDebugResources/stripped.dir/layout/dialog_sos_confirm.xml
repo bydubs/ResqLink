@@ -1,0 +1,103 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:padding="24dp">
+
+    <!-- Title row -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:gravity="center_vertical"
+        android:layout_marginBottom="16dp">
+
+        <ImageView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:src="@drawable/ic_sos"
+            android:backgroundTint="@null"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="Warning"/>
+
+        <!-- Red triangle warning reuse ic_sos -->
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Activate SOS?"
+            android:textSize="20sp"
+            android:textStyle="bold"
+            android:textColor="@color/colorTextPrimary"/>
+    </LinearLayout>
+
+    <!-- "This will:" label -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="This will:"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:textColor="@color/colorTextPrimary"
+        android:layout_marginBottom="10dp"/>
+
+    <!-- Bullets -->
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="6dp">
+        <View android:layout_width="7dp" android:layout_height="7dp" android:background="@drawable/bg_live_dot" android:layout_marginEnd="10dp"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Alert all your emergency contacts"
+            android:textSize="14sp" android:textColor="@color/colorTextSecondary"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="6dp">
+        <View android:layout_width="7dp" android:layout_height="7dp" android:background="@drawable/bg_live_dot" android:layout_marginEnd="10dp"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Share your current location"
+            android:textSize="14sp" android:textColor="@color/colorTextSecondary"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="horizontal" android:gravity="center_vertical" android:layout_marginBottom="16dp">
+        <View android:layout_width="7dp" android:layout_height="7dp" android:background="@drawable/bg_live_dot" android:layout_marginEnd="10dp"/>
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="Notify your group members"
+            android:textSize="14sp" android:textColor="@color/colorTextSecondary"/>
+    </LinearLayout>
+
+    <!-- Confirmation question -->
+    <TextView
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Are you sure you want to send an SOS alert?"
+        android:textSize="13sp"
+        android:textColor="@color/colorTextSecondary"
+        android:layout_marginBottom="24dp"/>
+
+    <!-- Buttons -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <Button
+            android:id="@+id/btnCancelSOS"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:layout_marginEnd="10dp"
+            android:text="Cancel"
+            android:textColor="@color/colorTextSecondary"
+            android:backgroundTint="@android:color/transparent"
+            android:stateListAnimator="@null"/>
+
+        <Button
+            android:id="@+id/btnConfirmSOS"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:text="Send SOS"
+            android:textColor="#FFFFFF"
+            android:backgroundTint="@color/colorSOS"
+            android:stateListAnimator="@null"/>
+    </LinearLayout>
+</LinearLayout>
