@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<menu xmlns:android="http://schemas.android.com/apk/res/android">
+    <item
+        android:id="@+id/admin_nav_home"
+        android:icon="@drawable/ic_home"
+        android:title="Home" />
+    <item
+        android:id="@+id/admin_nav_reports"
+        android:icon="@drawable/ic_news"
+        android:title="Reports" />
+    <item
+        android:id="@+id/admin_nav_tracking"
+        android:icon="@drawable/ic_map"
+        android:title="Tracking" />
+    <item
+        android:id="@+id/admin_nav_settings"
+        android:icon="@drawable/ic_settings"
+        android:title="Settings" />
+</menu>
