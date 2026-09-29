@@ -23,9 +23,10 @@ class AdminVerifyEmailActivity : AppCompatActivity() {
             }
             FirebaseAuth.getInstance().sendPasswordResetEmail(email)
                 .addOnSuccessListener {
-                    Toast.makeText(this, "Verification sent to $email", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, "Reset link sent to $email", Toast.LENGTH_SHORT).show()
                     startActivity(Intent(this, AdminConfirmEmailActivity::class.java).apply {
                         putExtra("email", email)
+                        putExtra("mode", "reset")
                     })
                 }
                 .addOnFailureListener {

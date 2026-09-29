@@ -7,18 +7,21 @@ import android.graphics.DashPathEffect
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.os.Build
 import android.os.Bundle
-import android.provider.Settings
+import android.os.Parcelable
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.databinding.ActivityAdminNavigationBinding
+import com.rescuecircle.model.NavigationRequest
+import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.OpenRouteServiceHelper
+import com.rescuecircle.utils.ProximityMode
+import com.rescuecircle.utils.nextProximityMode
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -26,10 +29,27 @@ import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 
-class AdminNavigationActivity : AppCompatActivity(), LocationListener {
+class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
+
+    /**
+     * How the responder is currently being guided to the destination. Previously two
+     * independent booleans (isWalkingMode, isEmergencyDirect) that could — in principle —
+     * both be set or neither, with no compiler-enforced meaning. A sealed class makes the
+     * three real states explicit and mutually exclusive by construction.
+     *
+     * Emergency is fixed for the activity's whole lifetime (decided once, from the Intent,
+     * in onCreate) and never transitions to/from the other two. RoadRoute and Walking are
+     * the two dynamic states a non-emergency trip moves between as GPS fixes come in.
+     */
+    private sealed class NavMode {
+        object RoadRoute : NavMode()
+        object Walking   : NavMode()
+        object Emergency : NavMode()
+    }
 
     private lateinit var b: ActivityAdminNavigationBinding
     private lateinit var locationManager: LocationManager
+    private var navMode: NavMode = NavMode.RoadRoute
 
     // Destination
     private var destLat = 0.0
@@ -48,21 +68,21 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
     private var isRerouting = false
     private var needsInitialReroute = false
 
-    // Walking mode: within WALKING_MODE_ENTER_M of the destination, drop the road route and
-    // show a live dashed line straight to the point instead (road routing rarely reaches the
-    // exact door/spot). WALKING_MODE_EXIT_M gives hysteresis so it doesn't flap at the edge.
-    private var isWalkingMode = false
+    // Walking mode (NavMode.Walking): within WALKING_MODE_ENTER_M of the destination, drop the
+    // road route and show a live dashed line straight to the point instead (road routing
+    // rarely reaches the exact door/spot). WALKING_MODE_EXIT_M gives hysteresis so it doesn't
+    // flap at the edge.
     private var walkingLine: Polyline? = null
-    private var locationOffDialogShowing = false
+
+    // Tracking already requested and confirmed this permission before Navigation can ever be
+    // reached (Respond Now requires hasAdminFix), so this screen only needs the lighter
+    // Location-services check, not the full runtime-permission request.
+    override val requestsRuntimePermission = false
+    override val locationOffMessage = "Turn on Location to keep tracking your position while navigating."
 
     // Incident to mark done
     private var incidentDocId = ""
     private var incidentIsSos = false
-
-    // Emergency mode: the admin picked the direct/no-traffic-rules route in Tracking. There
-    // is no road route at all here — the whole trip is a live dashed line, not just the
-    // last 30m like normal walking mode.
-    private var isEmergencyDirect = false
 
     // Reporter (Point B) — followed live so the route keeps ending on their real position
     private var reporterUserId = ""
@@ -95,32 +115,36 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
         b = ActivityAdminNavigationBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        incidentDocId = intent.getStringExtra("docId") ?: ""
-        incidentIsSos = intent.getBooleanExtra("isSos", false)
-        reporterUserId = intent.getStringExtra("userId") ?: ""
-        isEmergencyDirect = intent.getBooleanExtra("isEmergencyDirect", false)
+        val request = intent.getParcelableExtraCompat(
+            NavigationRequest.EXTRA_KEY, NavigationRequest::class.java)
+        if (request == null) {
+            // Shouldn't happen in the normal Tracking → "Respond Now" → Navigation flow, but
+            // guard against a malformed launch (e.g. from a stale task/deep link) rather than
+            // silently navigating from a 0,0 placeholder.
+            Toast.makeText(this, "Missing navigation data", Toast.LENGTH_LONG).show()
+            finish()
+            return
+        }
 
-        destLat    = intent.getDoubleExtra("destLat",   0.0)
-        destLon    = intent.getDoubleExtra("destLon",   0.0)
-        currentLat = intent.getDoubleExtra("adminLat",  0.0)
-        currentLon = intent.getDoubleExtra("adminLon",  0.0)
-        val distanceM   = intent.getDoubleExtra("distanceM",   0.0)
-        val durationSec = intent.getDoubleExtra("durationSec", 0.0)
-        val flatPoints  = intent.getDoubleArrayExtra("routePoints")
+        incidentDocId = request.docId
+        incidentIsSos = request.isSos
+        reporterUserId = request.userId
+        val isEmergencyDirect = request.isEmergencyDirect
+        if (isEmergencyDirect) navMode = NavMode.Emergency
+
+        destLat    = request.destLat
+        destLon    = request.destLon
+        currentLat = request.adminLat
+        currentLon = request.adminLon
+        val distanceM   = request.distanceM
+        val durationSec = request.durationSec
 
         if (distanceM > 0.0 && durationSec > 0.0) {
             routeSpeedMPerSec = distanceM / durationSec
         }
 
-        // Restore route points from flat array
-        if (flatPoints != null && flatPoints.size >= 4) {
-            val pts = mutableListOf<GeoPoint>()
-            var i = 0
-            while (i + 1 < flatPoints.size) {
-                pts.add(GeoPoint(flatPoints[i], flatPoints[i + 1]))
-                i += 2
-            }
-            routePoints = pts
+        if (request.routePoints.size >= 2) {
+            routePoints = request.routePoints.map { GeoPoint(it.first, it.second) }
         }
 
         setupMap()
@@ -155,37 +179,13 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
             ((currentLat == 0.0 && currentLon == 0.0) || routePoints.isEmpty())
 
         locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
-        ensureLocationEnabledThenTrack()
+        ensureLocationReady()
         startLiveDestinationListener()
     }
 
-    /**
-     * Device Location can be switched off at any time while navigating. Ask again every time
-     * it's off (checked here and on every resume); proceed with live tracking as soon as it's on.
-     */
-    private fun ensureLocationEnabledThenTrack() {
-        if (isLocationServicesEnabled()) {
-            startLocationUpdates()
-        } else {
-            promptEnableLocationServices()
-        }
-    }
-
-    private fun isLocationServicesEnabled(): Boolean = LocationManagerCompat.isLocationEnabled(locationManager)
-
-    private fun promptEnableLocationServices() {
-        if (locationOffDialogShowing) return
-        locationOffDialogShowing = true
-        AlertDialog.Builder(this)
-            .setTitle("Location Is Off")
-            .setMessage("Turn on Location to keep tracking your position while navigating.")
-            .setCancelable(false)
-            .setPositiveButton("Turn On") { _, _ ->
-                locationOffDialogShowing = false
-                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            }
-            .setNegativeButton("Not Now") { _, _ -> locationOffDialogShowing = false }
-            .show()
+    /** Location is ready (services on; permission already granted before this screen exists). */
+    override fun onLocationReady() {
+        startLocationUpdates()
     }
 
     /**
@@ -211,7 +211,7 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
 
                 // Emergency mode needs no reroute call — the dashed line reads destLat/destLon
                 // fresh on every GPS fix, so it already follows the moving destination.
-                if (!isEmergencyDirect && !isRerouting && moved > 30.0) {
+                if (navMode !is NavMode.Emergency && !isRerouting && moved > 30.0) {
                     triggerReroute()
                 }
             }
@@ -325,16 +325,19 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
 
         // Emergency mode: no road route was ever fetched, so there's nothing to reroute onto
         // or drift off of — just keep the direct line current for the whole trip.
-        if (isEmergencyDirect) {
+        if (navMode is NavMode.Emergency) {
             updateEmergencyDirectMode(current, distToDest)
             return
         }
 
         // Close enough that road routing no longer helps (last stretch, building entrance,
         // path off-road, etc.) — switch to a live dashed line straight to the point instead.
-        // Hysteresis (enter at 30m, only exit past 45m) stops it flapping at the boundary.
-        val staysInWalkingMode = isWalkingMode && distToDest <= WALKING_MODE_EXIT_M
-        if (distToDest <= WALKING_MODE_ENTER_M || staysInWalkingMode) {
+        // Hysteresis (enter at WALKING_MODE_ENTER_M, only exit past WALKING_MODE_EXIT_M) stops
+        // it flapping at the boundary — see ProximityMode/nextProximityMode (unit-tested).
+        val previousProximity = if (navMode is NavMode.Walking) ProximityMode.WALKING else ProximityMode.ROAD_ROUTE
+        val nextProximity = nextProximityMode(
+            previousProximity, distToDest, WALKING_MODE_ENTER_M, WALKING_MODE_EXIT_M)
+        if (nextProximity == ProximityMode.WALKING) {
             updateWalkingMode(current, distToDest)
             return
         }
@@ -416,11 +419,11 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
         val lookAhead = minOf(nearestIdx + 5, routePoints.size - 1)
         if (lookAhead > nearestIdx) {
             val next = routePoints[lookAhead]
-            val bearing = bearingBetween(current.latitude, current.longitude,
+            val bearing = GeoUtils.bearingDegrees(current.latitude, current.longitude,
                 next.latitude, next.longitude)
             val distToNext = distanceBetween(current.latitude, current.longitude,
                 next.latitude, next.longitude)
-            b.tvNavInstruction.text = "${compassDirection(bearing)} (${distToNext.toInt()}m)"
+            b.tvNavInstruction.text = "${GeoUtils.compassDirection(bearing)} (${distToNext.toInt()}m)"
         }
     }
 
@@ -443,8 +446,8 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
      * very next update and the responder always has a fresh line to follow.
      */
     private fun updateWalkingMode(current: GeoPoint, distToDest: Double) {
-        if (!isWalkingMode) {
-            isWalkingMode = true
+        if (navMode !is NavMode.Walking) {
+            navMode = NavMode.Walking
             b.tvNavStatus.text = "🚶 Walking mode — close to incident"
             Toast.makeText(this, "🚶 Walking mode — follow the dashed line", Toast.LENGTH_SHORT).show()
             // Dim the road route since we've left it for a direct line the rest of the way.
@@ -457,8 +460,8 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
 
         // Direction to the point, recalculated every fix — if you turn, the next update
         // reflects the new bearing immediately and you keep following that new heading.
-        val bearing = bearingBetween(current.latitude, current.longitude, destLat, destLon)
-        b.tvNavInstruction.text = "🚶 ${compassDirection(bearing)} — ${distToDest.toInt()}m to go"
+        val bearing = GeoUtils.bearingDegrees(current.latitude, current.longitude, destLat, destLon)
+        b.tvNavInstruction.text = "🚶 ${GeoUtils.compassDirection(bearing)} — ${distToDest.toInt()}m to go"
         updateDistanceEta(distToDest, distToDest / WALKING_SPEED_M_PER_SEC)
     }
 
@@ -471,31 +474,20 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
         walkingLine = drawDirectLine(current, walkingLine, "#FF3D00", floatArrayOf(26f, 16f))
         b.navMapView.invalidate()
 
-        val bearing = bearingBetween(current.latitude, current.longitude, destLat, destLon)
-        b.tvNavInstruction.text = "🚨 ${compassDirection(bearing)} — ${distToDest.toInt()}m to go"
+        val bearing = GeoUtils.bearingDegrees(current.latitude, current.longitude, destLat, destLon)
+        b.tvNavInstruction.text = "🚨 ${GeoUtils.compassDirection(bearing)} — ${distToDest.toInt()}m to go"
         // routeSpeedMPerSec already reflects the emergency speed baked in by
         // OpenRouteServiceHelper.directRoute()'s distanceM/durationSec.
         updateDistanceEta(distToDest, distToDest / routeSpeedMPerSec)
     }
 
     private fun exitWalkingMode() {
-        if (!isWalkingMode) return
-        isWalkingMode = false
+        if (navMode !is NavMode.Walking) return
+        navMode = NavMode.RoadRoute
         walkingLine?.let { b.navMapView.overlays.remove(it) }
         walkingLine = null
         routePolyline?.outlinePaint?.alpha = 220
         b.navMapView.invalidate()
-    }
-
-    private fun compassDirection(bearing: Double): String = when {
-        bearing < 22.5  || bearing >= 337.5 -> "Head North"
-        bearing < 67.5  -> "Head Northeast"
-        bearing < 112.5 -> "Head East"
-        bearing < 157.5 -> "Head Southeast"
-        bearing < 202.5 -> "Head South"
-        bearing < 247.5 -> "Head Southwest"
-        bearing < 292.5 -> "Head West"
-        else            -> "Head Northwest"
     }
 
     private fun triggerReroute() {
@@ -542,18 +534,16 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
     }
 
     // ── Geometry helpers ─────────────────────────────────────────────────────
+    // Pure math lives in GeoUtils (unit-tested); this Activity only wires it to route state.
 
-    private fun distanceBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = floatArrayOf(0f)
-        Location.distanceBetween(lat1, lon1, lat2, lon2, r)
-        return r[0].toDouble()
-    }
+    private fun distanceBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
+        GeoUtils.distanceMeters(lat1, lon1, lat2, lon2)
 
     private fun distanceToRoute(lat: Double, lon: Double): Double {
         if (routePoints.size < 2) return 0.0
         var minDist = Double.MAX_VALUE
         for (i in 0 until routePoints.size - 1) {
-            val d = pointToSegmentDistance(
+            val d = GeoUtils.pointToSegmentDistanceMeters(
                 lat, lon,
                 routePoints[i].latitude,     routePoints[i].longitude,
                 routePoints[i+1].latitude,   routePoints[i+1].longitude
@@ -561,26 +551,6 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
             if (d < minDist) minDist = d
         }
         return minDist
-    }
-
-    private fun pointToSegmentDistance(
-        px: Double, py: Double,
-        ax: Double, ay: Double,
-        bx: Double, by: Double
-    ): Double {
-        val dx = bx - ax; val dy = by - ay
-        if (dx == 0.0 && dy == 0.0) return distanceBetween(px, py, ax, ay)
-        val t = ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)
-        val tc = t.coerceIn(0.0, 1.0)
-        return distanceBetween(px, py, ax + tc * dx, ay + tc * dy)
-    }
-
-    private fun bearingBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val dLon = Math.toRadians(lon2 - lon1)
-        val lat1R = Math.toRadians(lat1); val lat2R = Math.toRadians(lat2)
-        val y = Math.sin(dLon) * Math.cos(lat2R)
-        val x = Math.cos(lat1R) * Math.sin(lat2R) - Math.sin(lat1R) * Math.cos(lat2R) * Math.cos(dLon)
-        return (Math.toDegrees(Math.atan2(y, x)) + 360) % 360
     }
 
     private fun stopLocationUpdates() {
@@ -592,7 +562,7 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
         b.navMapView.onResume()
         // Coming back from Settings after toggling Location — proceed if it's on now,
         // ask again if it's still off.
-        if (::locationManager.isInitialized) ensureLocationEnabledThenTrack()
+        if (::locationManager.isInitialized) ensureLocationReady()
     }
     override fun onPause()  { super.onPause();  b.navMapView.onPause() }
     override fun onDestroy() {
@@ -601,4 +571,18 @@ class AdminNavigationActivity : AppCompatActivity(), LocationListener {
         liveDestListener?.remove()
     }
 }
+
+/**
+ * Intent.getParcelableExtra(key, Class) is only available from API 33 — androidx.core's
+ * IntentCompat equivalent needs core 1.13+, and this project is on 1.9.0, so this small
+ * version-branching wrapper (the same pattern IntentCompat itself uses internally) covers
+ * minSdk 21 without bumping a shared dependency for one call site.
+ */
+@Suppress("DEPRECATION")
+private fun <T : Parcelable> Intent.getParcelableExtraCompat(key: String, clazz: Class<T>): T? =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        getParcelableExtra(key, clazz)
+    } else {
+        getParcelableExtra(key)
+    }
 

@@ -131,7 +131,7 @@ object OpenRouteServiceHelper {
         fromLat: Double, fromLon: Double,
         toLat: Double, toLon: Double
     ): RouteResult {
-        val distanceM = haversineM(fromLat, fromLon, toLat, toLon)
+        val distanceM = GeoUtils.distanceMeters(fromLat, fromLon, toLat, toLon)
         return RouteResult(
             points      = listOf(fromLat to fromLon, toLat to toLon),
             distanceM   = distanceM,
@@ -150,7 +150,9 @@ object OpenRouteServiceHelper {
      * tens of metres away. Prepend/append the real points so the drawn line is truly
      * point-to-point, skipping either end if the route already starts/ends there.
      */
-    private fun connectEndpoints(
+    // internal (not private) so GeoUtils-style unit tests can exercise this directly without
+    // mocking the Retrofit network calls that normally produce a RouteResult.
+    internal fun connectEndpoints(
         result: RouteResult,
         fromLat: Double, fromLon: Double,
         toLat: Double, toLon: Double
@@ -159,26 +161,16 @@ object OpenRouteServiceHelper {
         val pts = result.points.toMutableList()
 
         val first = pts.first()
-        if (haversineM(fromLat, fromLon, first.first, first.second) > 1.0) {
+        if (GeoUtils.distanceMeters(fromLat, fromLon, first.first, first.second) > 1.0) {
             pts.add(0, fromLat to fromLon)
         }
 
         val last = pts.last()
-        if (haversineM(toLat, toLon, last.first, last.second) > 1.0) {
+        if (GeoUtils.distanceMeters(toLat, toLon, last.first, last.second) > 1.0) {
             pts.add(toLat to toLon)
         }
 
         return result.copy(points = pts)
-    }
-
-    private fun haversineM(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = 6371000.0
-        val dLat = Math.toRadians(lat2 - lat1)
-        val dLon = Math.toRadians(lon2 - lon1)
-        val a = Math.sin(dLat / 2).let { it * it } +
-                Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2)) *
-                Math.sin(dLon / 2).let { it * it }
-        return r * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
     }
 
     /**

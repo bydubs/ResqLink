@@ -12,6 +12,13 @@ class AdminConfirmEmailActivity : AppCompatActivity() {
     private lateinit var b: ActivityAdminConfirmEmailBinding
     private lateinit var mAuth: FirebaseAuth
 
+    // "registration" (default): sign-up email verification — Firebase's sendEmailVerification()
+    // emails a link, so "resend"/"verify" re-check auth's isEmailVerified flag.
+    // "reset": password reset — Firebase's sendPasswordResetEmail() also emails a link (never
+    // an in-app code), and there is no signed-in user at this point to check isEmailVerified
+    // against, so the only correct action here is "go back and sign in with the new password".
+    private var mode = "registration"
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityAdminConfirmEmailBinding.inflate(layoutInflater)
@@ -19,23 +26,45 @@ class AdminConfirmEmailActivity : AppCompatActivity() {
 
         mAuth = FirebaseAuth.getInstance()
         val email = intent.getStringExtra("email") ?: ""
+        mode = intent.getStringExtra("mode") ?: "registration"
         b.tvAdminEmail.text = email
+
+        if (mode == "reset") {
+            b.tvAdminConfirmSubtitle.text =
+                "A password reset link has been sent to your email.\n" +
+                "Open it, set your new password, then come back and sign in."
+            b.btnAdminVerify.text = "Back to Sign In"
+            b.btnAdminVerify.setOnClickListener {
+                startActivity(Intent(this, AdminSignInActivity::class.java))
+                finishAffinity()
+            }
+        } else {
+            b.btnAdminVerify.text = "I've Verified My Email"
+            b.btnAdminVerify.setOnClickListener { checkVerification() }
+        }
 
         startResendTimer()
 
         b.tvAdminResend.setOnClickListener {
-            mAuth.currentUser?.sendEmailVerification()?.addOnCompleteListener { task ->
-                if (task.isSuccessful) {
-                    Toast.makeText(this, "Verification email resent to $email", Toast.LENGTH_SHORT).show()
-                    startResendTimer()
-                } else {
-                    Toast.makeText(this, "Failed to resend email", Toast.LENGTH_SHORT).show()
+            if (mode == "reset") {
+                mAuth.sendPasswordResetEmail(email).addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        Toast.makeText(this, "Reset link resent to $email", Toast.LENGTH_SHORT).show()
+                        startResendTimer()
+                    } else {
+                        Toast.makeText(this, "Failed to resend email", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            } else {
+                mAuth.currentUser?.sendEmailVerification()?.addOnCompleteListener { task ->
+                    if (task.isSuccessful) {
+                        Toast.makeText(this, "Verification email resent to $email", Toast.LENGTH_SHORT).show()
+                        startResendTimer()
+                    } else {
+                        Toast.makeText(this, "Failed to resend email", Toast.LENGTH_SHORT).show()
+                    }
                 }
             }
-        }
-
-        b.btnAdminVerify.setOnClickListener {
-            checkVerification()
         }
     }
 

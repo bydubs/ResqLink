@@ -16,6 +16,7 @@ import com.google.firebase.auth.FirebaseAuth
 import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityReportIncidentBinding
+import com.rescuecircle.model.IncidentType
 import com.rescuecircle.utils.AppScope
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.OfflineQueueManager
@@ -82,8 +83,7 @@ class ReportIncidentActivity : AppCompatActivity() {
     private fun buildStep1() {
         step1View.removeAllViews()
         addLabel(step1View, "What type of incident are you reporting?")
-        listOf("🔥 Fire" to "fire", "🔫 Crime" to "crime", "🏥 Medical" to "medical",
-               "🌊 Flood" to "flood", "🚗 Road Accident" to "accident", "⚠️ Other" to "other")
+        IncidentType.entries.map { it.buttonLabel to it.raw }
             .forEach { (label, value) ->
                 val btn = MaterialButton(this, null, com.google.android.material.R.attr.materialButtonOutlinedStyle).apply {
                     text = label; isAllCaps = false
@@ -250,7 +250,7 @@ class ReportIncidentActivity : AppCompatActivity() {
         addLabel(step4View, "REVIEW YOUR REPORT")
         val dateStr = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date())
         val rows = listOf(
-            "Type"        to selectedType.replaceFirstChar { it.uppercase() },
+            "Type"        to IncidentType.displayNameOf(selectedType),
             "Responders"  to selectedResponders.joinToString(", ").ifEmpty { "—" },
             "Victim"      to victimName.ifEmpty { "—" },
             "Contact"     to victimContact.ifEmpty { "—" },

@@ -1,22 +1,13 @@
 package com.rescuecircle.ui.admin
 
-import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.Color
-import android.location.LocationManager
-import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
-import android.provider.Settings
 import android.util.Log
 import android.view.View
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
-import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
-import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.location.*
 import com.google.android.gms.tasks.CancellationTokenSource
@@ -25,6 +16,9 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminTrackingBinding
+import com.rescuecircle.model.IncidentType
+import com.rescuecircle.model.NavigationRequest
+import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.OpenRouteServiceHelper
 import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
@@ -37,12 +31,8 @@ import org.osmdroid.views.overlay.Polyline
 import java.text.SimpleDateFormat
 import java.util.*
 
-class AdminTrackingActivity : AppCompatActivity() {
+class AdminTrackingActivity : LocationAwareAdminActivity() {
     private lateinit var b: ActivityAdminTrackingBinding
-
-    companion object {
-        private const val LOCATION_PERM_CODE = 5501
-    }
 
     // Loaded incident list (reports + sos)
     private data class IncidentItem(
@@ -94,7 +84,8 @@ class AdminTrackingActivity : AppCompatActivity() {
     private lateinit var adminLocationCallback: LocationCallback
     private var liveLocationListener: ListenerRegistration? = null
     private var adminUpdatesStarted = false
-    private var locationOffDialogShowing = false
+
+    override val locationOffMessage = "Turn on Location to see your position and get routes to incidents."
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -111,7 +102,7 @@ class AdminTrackingActivity : AppCompatActivity() {
         setupMap()
         setupButtons()
         setupBottomNav()
-        ensureLocationPermissionThenStart()
+        ensureLocationReady()
         // Clear placeholders immediately so "Jessica Smith" never shows
         clearDetailCard()
     }
@@ -119,81 +110,15 @@ class AdminTrackingActivity : AppCompatActivity() {
     /**
      * The admin flow (Login → AdminDashboard → Tracking) never passes through MainActivity,
      * which is the only place that used to request ACCESS_FINE_LOCATION. Without this, the
-     * admin's GPS never becomes available and routing is permanently blocked. Request it here.
-     *
-     * Two independent gates must both be satisfied before GPS starts:
-     *  1. The runtime permission (asked once; Android remembers the answer).
-     *  2. The device's Location toggle (can be switched off/on at any time) — re-checked
-     *     every time this screen resumes, and the admin is prompted again each time it's off.
+     * admin's GPS never becomes available and routing is permanently blocked — this is why
+     * this screen (unlike AdminNavigationActivity) requests the runtime permission itself
+     * (see LocationAwareAdminActivity.requestsRuntimePermission, true by default).
      */
-    private fun ensureLocationPermissionThenStart() {
-        val fineGranted = ContextCompat.checkSelfPermission(
-            this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
-        if (!fineGranted) {
-            ActivityCompat.requestPermissions(
-                this,
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
-                LOCATION_PERM_CODE
-            )
-            return
-        }
-
-        if (!isLocationServicesEnabled()) {
-            promptEnableLocationServices()
-            return
-        }
-
-        // Both satisfied — proceed as always.
+    override fun onLocationReady() {
         if (!adminUpdatesStarted) {
             adminUpdatesStarted = true
             seedLastKnownAdminLocation()
             startAdminLocationUpdates()
-        }
-    }
-
-    private fun isLocationServicesEnabled(): Boolean {
-        val lm = getSystemService(LOCATION_SERVICE) as LocationManager
-        return LocationManagerCompat.isLocationEnabled(lm)
-    }
-
-    /** Ask the admin to turn Location back on. Shown again every time this screen resumes with it off. */
-    private fun promptEnableLocationServices() {
-        if (locationOffDialogShowing) return
-        locationOffDialogShowing = true
-        AlertDialog.Builder(this)
-            .setTitle("Location Is Off")
-            .setMessage("Turn on Location to see your position and get routes to incidents.")
-            .setCancelable(false)
-            .setPositiveButton("Turn On") { _, _ ->
-                locationOffDialogShowing = false
-                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
-            }
-            .setNegativeButton("Not Now") { _, _ -> locationOffDialogShowing = false }
-            .show()
-    }
-
-    override fun onRequestPermissionsResult(
-        requestCode: Int, permissions: Array<out String>, grantResults: IntArray
-    ) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode != LOCATION_PERM_CODE) return
-
-        val idx = permissions.indexOf(Manifest.permission.ACCESS_FINE_LOCATION)
-        val granted = idx >= 0 && grantResults.getOrNull(idx) == PackageManager.PERMISSION_GRANTED
-
-        if (granted) {
-            ensureLocationPermissionThenStart()
-        } else {
-            AlertDialog.Builder(this)
-                .setTitle("Location Permission Required")
-                .setMessage(
-                    "RescueCircle needs your location to show it on the map and calculate " +
-                    "routes to incidents. Without it, \"Get Route\" cannot work.\n\n" +
-                    "Please grant location permission in App Settings."
-                )
-                .setPositiveButton("OK", null)
-                .show()
         }
     }
 
@@ -331,7 +256,7 @@ class AdminTrackingActivity : AppCompatActivity() {
             ?: if (isSos) "SOS Alert" else "Unknown User"
         val address = doc.getString("address")?.takeIf { it.isNotBlank() }
             ?: if (lat != 0.0) "${"%.4f".format(lat)}, ${"%.4f".format(lon)}" else "Location unknown"
-        val type = if (isSos) "🚨 SOS" else (doc.getString("type")?.replaceFirstChar { it.uppercase() } ?: "Incident")
+        val type = if (isSos) "🚨 SOS" else (IncidentType.displayNameOf(doc.getString("type")))
         val responders = @Suppress("UNCHECKED_CAST")
             (doc.get("responders") as? List<String>)?.joinToString("/")?.takeIf { it.isNotBlank() }
                 ?: doc.getString("department") ?: "—"
@@ -505,11 +430,8 @@ class AdminTrackingActivity : AppCompatActivity() {
             }
     }
 
-    private fun distanceBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double {
-        val r = floatArrayOf(0f)
-        android.location.Location.distanceBetween(lat1, lon1, lat2, lon2, r)
-        return r[0].toDouble()
-    }
+    private fun distanceBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
+        GeoUtils.distanceMeters(lat1, lon1, lat2, lon2)
 
     // ─── Map setup ───────────────────────────────────────────────────────────
 
@@ -582,21 +504,19 @@ class AdminTrackingActivity : AppCompatActivity() {
                     .addOnFailureListener { e -> Log.e("AdminTracking", "Respond update failed: ${e.message}") }
             }
             startActivity(Intent(this, AdminNavigationActivity::class.java).apply {
-                putExtra("destLat",    destLat)
-                putExtra("destLon",    destLon)
-                putExtra("adminLat",   adminLat)
-                putExtra("adminLon",   adminLon)
-                val flat = result.points.flatMap { listOf(it.first, it.second) }.toDoubleArray()
-                putExtra("routePoints", flat)
-                putExtra("distanceM",   result.distanceM)
-                putExtra("durationSec", result.durationSec)
-                putExtra("docId",  item?.docId ?: "")
-                putExtra("isSos",  item?.isSos ?: false)
-                // Reporter's uid, so Navigation can keep following their live location.
-                putExtra("userId", liveListenerUserId ?: "")
-                // Emergency route = direct line, not a road route — Navigation must not try
-                // to follow it as one (no road-based reroute/off-route logic applies).
-                putExtra("isEmergencyDirect", routeMode == RouteMode.EMERGENCY)
+                putExtra(NavigationRequest.EXTRA_KEY, NavigationRequest(
+                    destLat = destLat,
+                    destLon = destLon,
+                    adminLat = adminLat,
+                    adminLon = adminLon,
+                    routePoints = result.points,
+                    distanceM = result.distanceM,
+                    durationSec = result.durationSec,
+                    docId = item?.docId ?: "",
+                    isSos = item?.isSos ?: false,
+                    userId = liveListenerUserId ?: "",
+                    isEmergencyDirect = routeMode == RouteMode.EMERGENCY
+                ))
             })
         }
 
@@ -869,7 +789,7 @@ class AdminTrackingActivity : AppCompatActivity() {
         // Re-check every time this screen becomes visible: the admin may have just come back
         // from Settings after toggling Location — if it's on now, proceed automatically; if
         // it's still off, ask again.
-        ensureLocationPermissionThenStart()
+        ensureLocationReady()
         // Always reload on resume so returning from Navigation (after Mark as Done)
         // immediately removes the completed incident from the list
         loadIncidents()

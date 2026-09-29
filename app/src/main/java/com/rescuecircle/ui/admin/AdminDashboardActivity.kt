@@ -17,6 +17,7 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.google.firebase.firestore.Query
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminDashboardBinding
+import com.rescuecircle.model.IncidentType
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -373,7 +374,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                             val lon = doc.getDouble("longitude")
                             if (lat != null && lon != null) {
                                 addDotToMap(lat, lon,
-                                    title = if (isSosDoc) "SOS: $userName" else (doc.getString("type") ?: "Incident"),
+                                    title = if (isSosDoc) "SOS: $userName" else IncidentType.displayNameOf(doc.getString("type")),
                                     docId = doc.id, reportIdx = i, isSos = isSosDoc,
                                     userId = doc.getString("userId") ?: "", sinceTimestamp = ts,
                                     type = doc.getString("type") ?: "")
@@ -433,9 +434,9 @@ class AdminDashboardActivity : AppCompatActivity() {
     }
 
     private fun dotDrawableFor(type: String, isSos: Boolean): Int = when {
-        isSos                             -> R.drawable.dot_map_red
-        type.equals("fire", true)         -> R.drawable.dot_map_orange
-        else                              -> R.drawable.dot_map_gray
+        isSos -> R.drawable.dot_map_red
+        IncidentType.fromRaw(type) == IncidentType.FIRE -> R.drawable.dot_map_orange
+        else -> R.drawable.dot_map_gray
     }
 
     /**

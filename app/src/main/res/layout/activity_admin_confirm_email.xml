@@ -46,63 +46,28 @@
         android:textSize="22sp"
         android:textStyle="bold" />
 
-    <LinearLayout
+    <TextView
+        android:id="@+id/tvAdminConfirmSubtitle"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="center"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:gravity="center"
-        android:orientation="vertical">
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="We've sent 5 digits verification code to"
-            android:textColor="#888888"
-            android:textSize="13sp" />
-
-        <TextView
-            android:id="@+id/tvAdminEmail"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="Admin@ResQLink.com"
-            android:textColor="#D32F2F"
-            android:textSize="13sp"
-            android:textStyle="bold" />
-    </LinearLayout>
+        android:lineSpacingExtra="4dp"
+        android:text="A verification link has been sent to your email.\nPlease check your inbox and follow the instructions."
+        android:textColor="#888888"
+        android:textSize="14sp" />
 
     <TextView
-        android:id="@+id/tvAdminOtpLabel"
+        android:id="@+id/tvAdminEmail"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="32dp"
-        android:text="Enter Verification Code"
-        android:textColor="#333333"
-        android:textSize="13sp" />
-
-    <com.google.android.material.textfield.TextInputLayout
-        style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
-        android:layout_width="match_parent"
-        android:layout_height="56dp"
+        android:layout_gravity="center"
         android:layout_marginTop="4dp"
-        app:boxBackgroundColor="#F5F5F5"
-        app:boxStrokeColor="#D32F2F"
-        app:boxStrokeWidth="0.5dp"
-        app:hintEnabled="false"
-        app:startIconDrawable="@drawable/verification_icon"
-        app:startIconTint="#D32F2F">
-
-        <com.google.android.material.textfield.TextInputEditText
-            android:id="@+id/etAdminOtpCode"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            android:hint="Enter code"
-            android:inputType="numberPassword"
-            android:maxLength="5"
-            android:paddingStart="8dp"
-            android:textSize="14sp" />
-    </com.google.android.material.textfield.TextInputLayout>
+        android:text="Admin@ResQLink.com"
+        android:textColor="#D32F2F"
+        android:textSize="13sp"
+        android:textStyle="bold" />
 
     <TextView
         android:id="@+id/tvAdminResend"

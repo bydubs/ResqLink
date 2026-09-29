@@ -18,6 +18,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminReportsBinding
+import com.rescuecircle.model.IncidentType
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -131,8 +132,8 @@ class AdminReportsActivity : AppCompatActivity() {
             b.filterAll       to "all",
             b.filterCompleted to "completed",
             b.filterActive    to "active",
-            b.filterFire      to "fire",
-            b.filterCrime     to "crime",
+            b.filterFire      to IncidentType.FIRE.raw,
+            b.filterCrime     to IncidentType.CRIME.raw,
             b.filterSos       to "sos"
         )
         val allViews = filters.keys.toList()
@@ -179,8 +180,10 @@ class AdminReportsActivity : AppCompatActivity() {
                             reportDocs.addAll((p.documents + r.documents + i.documents).sortedByDescending { it.getLong("timestamp") ?: 0L })
                             repeat(reportDocs.size) { reportIsSos.add(false) }
                         }
-                        "fire"  -> { reportDocs.addAll(db.collection("reports").whereEqualTo("type","fire").limit(50).get().await().documents.sortedByDescending { it.getLong("timestamp") ?: 0L }); repeat(reportDocs.size) { reportIsSos.add(false) } }
-                        "crime" -> { reportDocs.addAll(db.collection("reports").whereEqualTo("type","crime").limit(50).get().await().documents.sortedByDescending { it.getLong("timestamp") ?: 0L }); repeat(reportDocs.size) { reportIsSos.add(false) } }
+                        IncidentType.FIRE.raw, IncidentType.CRIME.raw -> {
+                            reportDocs.addAll(db.collection("reports").whereEqualTo("type", currentFilter).limit(50).get().await().documents.sortedByDescending { it.getLong("timestamp") ?: 0L })
+                            repeat(reportDocs.size) { reportIsSos.add(false) }
+                        }
                         else -> {
                             reportDocs.addAll(db.collection("reports").orderBy("timestamp", Query.Direction.DESCENDING).limit(50).get().await().documents)
                             repeat(reportDocs.size) { reportIsSos.add(false) }
@@ -216,8 +219,8 @@ class AdminReportsActivity : AppCompatActivity() {
             val status    = doc.getString("status") ?: "pending"
             val statusLabel = when (status) { "completed"->"Completed";"responding"->"Responding";"immediate"->"Immediate";else->"Pending" }
             val responders = @Suppress("UNCHECKED_CAST") (doc.get("responders") as? List<String>)?.joinToString(", ") ?: doc.getString("department") ?: "—"
-            title   = "$userName — ${type.replaceFirstChar { it.uppercase() }}"
-            message = "$locLine\nType: ${type.replaceFirstChar{it.uppercase()}}\nResponders: $responders\nStatus: $statusLabel\nTime: $dateStr\nVictim: ${doc.getString("victimName")?:"—"}\nContact: ${doc.getString("victimContact")?:"—"}\n\n${doc.getString("description")?:"Emergency report filed."}"
+            title   = "$userName — ${IncidentType.displayNameOf(type)}"
+            message = "$locLine\nType: ${IncidentType.displayNameOf(type)}\nResponders: $responders\nStatus: $statusLabel\nTime: $dateStr\nVictim: ${doc.getString("victimName")?:"—"}\nContact: ${doc.getString("victimContact")?:"—"}\n\n${doc.getString("description")?:"Emergency report filed."}"
         }
         AlertDialog.Builder(this).setTitle(title).setMessage(message)
             .setPositiveButton("Track") { _, _ -> startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", doc.id)) }
@@ -297,13 +300,13 @@ class AdminReportsActivity : AppCompatActivity() {
                 val address  = doc.getString("address") ?: "Unknown location"
                 val responders = @Suppress("UNCHECKED_CAST") (doc.get("responders") as? List<String>)?.joinToString(", ") ?: doc.getString("department") ?: "—"
                 h.tvTitle.text    = doc.getString("victimName")?.takeIf { it.isNotBlank() }?.let { "$userName · $it" } ?: userName
-                h.tvSubtitle.text = "$address · $dateStr · ${type.replaceFirstChar { it.uppercase() }}"
+                h.tvSubtitle.text = "$address · $dateStr · ${IncidentType.displayNameOf(type)}"
                 h.tvDesc.text     = doc.getString("description")?.takeIf { it.isNotBlank() } ?: "Emergency report filed."
                 h.tvDept.text     = "$responders – ${getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department","")}"
                 val (txt, col) = when (status) {
                     "completed"           -> Pair("Completed",  0xFF4CAF50.toInt())
                     "responding"          -> Pair("Responding", 0xFFFF9800.toInt())
-                    "immediate","pending" -> Pair(type.replaceFirstChar { it.uppercase() }, 0xFFEE5533.toInt())
+                    "immediate","pending" -> Pair(IncidentType.displayNameOf(type), 0xFFEE5533.toInt())
                     else -> Pair(status.replaceFirstChar { it.uppercase() }, 0xFF888888.toInt())
                 }
                 h.tvBadge.text = txt; h.tvBadge.setTextColor(col)
