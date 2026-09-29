@@ -1,6 +1,7 @@
 # RescueCircle Security Review
 
 Reviewed: branch `main1` at commit `cb7ea76` · static review only
+Code fixes applied through commit `a458df8`
 
 ## Scope and method
 
@@ -97,7 +98,19 @@ The main risk for an emergency app is **false alarms**: several paths let someon
 
 **Restricting the Firebase API key (L1):** in Google Cloud Console, open APIs & Services > Credentials for project `rescuecircle-2faa6`, edit the Android key, set **Application restrictions** to Android apps (package `com.rescuecircle` with your debug and release SHA-1 fingerprints), and set **API restrictions** to the APIs the app uses.
 
-The rule changes only take effect after `firebase deploy --only firestore:rules`. They have not been run against the Firebase emulator. Deploy the rules together with the app update: an older app version that relays an SOS without `relayedBy` would be rejected.
+The rule changes only take effect once they are published to Firebase, either by pasting `firestore.rules` into the console (Firestore Database > Rules > Publish) or with `firebase deploy --only firestore:rules`. They have not been run against the Firebase emulator, only reviewed by reading. Publish the rules together with the app update: an older app version that relays an SOS without `relayedBy` would be rejected.
+
+## Remaining actions (owner)
+
+Tick these off as they are done. Nothing here has been verified as done.
+
+- [ ] Run the new rules through the Firebase **Rules Playground** (own SOS allowed; SOS with another user's `userId` denied; report with an invalid type denied; `live_locations` write with another user's uid denied)
+- [ ] **Publish** `firestore.rules` in the Firebase console
+- [ ] Install the current `main1` build on the test phones (needed for the SOS relay `relayedBy` field)
+- [ ] Restrict the Firebase API key in Google Cloud Console (L1). Fingerprints to add for package `com.rescuecircle`: the debug SHA-1 from `~/.android/debug.keystore` (`EF:B1:5B:32:59:F2:A2:E2:78:5B:1B:30:3F:14:E7:34:3D:D7:7A:82` on the development Mac) and the release keystore's SHA-1
+- [ ] Device test after publishing: SOS, report, SMS relay, `rescuecircle://sos` link (signed in and signed out), live location, admin respond and complete
+- [ ] Decide on M5 (raise minSdk to 23 for encrypted storage, or accept), L3 (R8 with keep rules and a release-build test), the unknown-SMS-sender check in H1, and write rate limits
+- [ ] Add Firebase emulator rule tests so the rules can be verified automatically
 
 ## Notes for the test plan
 
