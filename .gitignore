@@ -1,0 +1,23 @@
+# Gradle / build output
+.gradle/
+build/
+app/build/
+app/debug/
+app/release/
+*.apk
+*.aab
+.cxx/
+.externalNativeBuild/
+captures/
+
+# Local config & secrets — never commit
+local.properties
+*.jks
+*.keystore
+
+# Android Studio / IntelliJ
+.idea/
+*.iml
+
+# OS
+.DS_Store

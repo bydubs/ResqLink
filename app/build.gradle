@@ -5,19 +5,45 @@ plugins {
     id 'com.google.gms.google-services'
 }
 
+import java.util.Properties
+
+def localProperties = new Properties()
+def localPropertiesFile = rootProject.file("local.properties")
+if (localPropertiesFile.exists()) {
+    localPropertiesFile.withInputStream { stream ->
+        localProperties.load(stream)
+    }
+}
+
+def readSecret = { String envName, String localName, String fallback ->
+    def envValue = System.getenv(envName)
+    if (envValue != null && !envValue.trim().isEmpty()) return envValue.trim()
+    return localProperties.getProperty(localName, fallback)
+}
+
+def orsApiKey      = readSecret("OPENROUTESERVICE_API_KEY", "OPENROUTESERVICE_API_KEY", "")
+// OSRM route prefix. Default: FOSSGIS public server (OSMBonusPack's default, rate-limited).
+// For production set OSRM_BASE_URL to a self-hosted server, e.g. http://your-host:5000/route/v1/driving/
+def osrmBaseUrl    = readSecret("OSRM_BASE_URL", "OSRM_BASE_URL", "https://routing.openstreetmap.de/routed-car/route/v1/driving/")
+
 android {
     namespace 'com.rescuecircle'
-    // Lowered to compileSdk 32 for maximum Android Studio compatibility
-    compileSdk 33
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.rescuecircle"
         // minSdk 21 = Android 5.0 Lollipop — covers ~99% of devices
         minSdk 21
-        targetSdk 33
+        // Google Play requires targetSdk 35+ for app updates
+        targetSdk 35
         versionCode 1
         versionName "1.0"
         vectorDrawables.useSupportLibrary = true
+
+        // ── External API Keys ─────────────────────────────────────────────────
+        // Replace placeholder values with your real keys before release.
+        buildConfigField "String", "ORS_API_KEY",      "\"${orsApiKey}\""
+        buildConfigField "String", "OSRM_BASE_URL",    "\"${osrmBaseUrl}\""
     }
 
     buildTypes {
@@ -39,6 +65,17 @@ android {
     // Allow ViewBinding for clean UI code
     buildFeatures {
         viewBinding true
+        buildConfig true
+    }
+
+    // Unit tests run on the JVM; android.util.Log etc. return defaults instead of throwing
+    testOptions {
+        unitTests.returnDefaultValues = true
+    }
+
+    // Disable problematic lint checks for broad API compatibility
+    lint {
+        disable 'MissingPermission', 'NewApi', 'NotificationPermission'
     }
 }
 
@@ -56,7 +93,10 @@ dependencies {
 
     // ── OSMdroid — fully offline OpenStreetMap ─────────────────
     // No Google Maps API key required
-    implementation 'org.osmdroid:osmdroid-android:6.1.14'
+    implementation 'org.osmdroid:osmdroid-android:6.1.18'
+
+    // ── OSMBonusPack — OSRMRoadManager + RoadManager + MyLocationNewOverlay ──
+    implementation 'com.github.MKergall:osmbonuspack:6.9.0'
 
     // ── Firebase BOM — manages all Firebase library versions ───
     implementation platform('com.google.firebase:firebase-bom:32.2.0')
@@ -73,4 +113,13 @@ dependencies {
 
     // Gson — serialize/deserialize local prefs (crash / offline cache)
     implementation 'com.google.code.gson:gson:2.10.1'
+
+    // ── Retrofit + OkHttp — API calls (OpenRouteService, What3Words, ipapi, Geoapify) ──
+    implementation 'com.squareup.retrofit2:retrofit:2.9.0'
+    implementation 'com.squareup.retrofit2:converter-gson:2.9.0'
+    implementation 'com.squareup.okhttp3:okhttp:4.11.0'
+    implementation 'com.squareup.okhttp3:logging-interceptor:4.11.0'
+
+    // ── Tests ──────────────────────────────────────────────────
+    testImplementation 'junit:junit:4.13.2'
 }

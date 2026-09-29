@@ -1,49 +1,69 @@
 # RescueCircle 🛟
-### Kotlin | Firebase Auth | OSMdroid (OpenStreetMap) | Offline-capable
+### Kotlin | Firebase Auth + Firestore | OSMdroid (OpenStreetMap) | Offline-capable SOS
+
+Emergency app with two sides:
+- **Users** — live location sharing, one-tap / crash / shake / gesture SOS, incident reports, hotlines.
+- **Admins (responders)** — dashboard of SOS requests and reports, live tracking, routing and turn-by-turn navigation to the incident.
 
 ---
 
-## ⚡ Quick Setup (3 steps)
+## ⚡ Quick Setup
 
 ### Step 1 — Firebase Console
 1. Go to https://console.firebase.google.com
 2. Create project → Add Android app → Package: `com.rescuecircle`
-3. Download `google-services.json` → put it in `app/` folder (replacing the placeholder)
+3. Download `google-services.json` → put it in `app/`
 4. Enable **Authentication → Email/Password**
-5. Enable **Firestore Database** (test mode for development)
+5. Enable **Firestore Database**
+6. Deploy the security rules: `firebase deploy --only firestore:rules` (see `firestore.rules`)
 
-### Step 2 — Open in Android Studio
-- Android Studio **Dolphin (2021.3)** or newer
-- Let Gradle sync automatically
-- AGP 7.4.2 + Gradle 7.5 + Kotlin 1.8.10
+### Step 2 — Local config (`local.properties`, never committed)
+```properties
+sdk.dir=/path/to/Android/sdk
+OPENROUTESERVICE_API_KEY=...   # optional — routing falls back to OSRM without it
+OSRM_BASE_URL=...              # optional — defaults to the public FOSSGIS OSRM server
+```
+Each value can also be supplied as an environment variable of the same name (CI).
 
-### Step 3 — Run
-- Physical device or emulator API 21+
-- Grant: **Location (all the time)**, **SMS**, **Phone**
+### Step 3 — Build & run
+- Android Studio Ladybug (2024.2) or newer, JDK 17
+- `./gradlew assembleDebug` · tests: `./gradlew testDebugUnitTest`
+- Device/emulator API 21+. Grant **Location (Allow all the time)**, **SMS**, **Notifications**.
+
+### Approving admin accounts
+Admin sign-ups are created with `approved: false` and cannot open the dashboard (or read
+user data, per `firestore.rules`) until approved. Approve in the Firebase console:
+`admins/{uid}` → set `approved` to `true`.
 
 ---
 
-## 🗺️ OpenStreetMap Offline Tiles
+## 🗺️ Maps & Routing
 
-No Google Maps API key required. OSMdroid uses OpenStreetMap.
-
-For offline areas, push tiles to device:
-```bash
-adb push your_tiles/ /sdcard/Android/data/com.rescuecircle/files/osm_tiles/
-```
-Download tiles with [MOBAC](https://mobac.sourceforge.io/) → export as **OSMdroid SQLite**.
+- **Map tiles:** OSMdroid / OpenStreetMap — no Google Maps key. An offline Manila tile set ships
+  in `app/src/main/assets/osm_tiles/Manila_Offline.sqlite` and is copied to app storage on first
+  launch. Make more with [MOBAC](https://mobac.sourceforge.io/) → export as **OSMdroid SQLite**.
+- **Routing** (`utils/OpenRouteServiceHelper.kt`): OpenRouteService if a key is set, otherwise
+  OSRM via OSMBonusPack. The default OSRM server is a rate-limited public service; for real use,
+  self-host OSRM with the Philippines extract from Geofabrik and set `OSRM_BASE_URL`, e.g.
+  `http://your-host:5000/route/v1/driving/`. Routing needs internet.
 
 ---
 
-## 📡 SMS Protocol (works fully offline)
+## 🚨 SOS flow (`service/LocationService.kt`)
 
-Machine-readable format auto-sent on SOS:
+1. Triggers: SOS button (never rate-limited), crash, shake, gesture, GPS switched off
+   (automatic triggers: max 5 per 10 minutes).
+2. SMS to every circle member + emergency contact — works with no internet.
+3. Firestore `sos_requests` write, or queued offline and synced when the network returns.
+
+SMS format (one of three rotating templates):
 ```
-RESCUE|DisplayName|14.5995|120.9842
-🚨 SOS from DisplayName!
-Map: https://www.openstreetmap.org/?mlat=14.5995&mlon=120.9842&zoom=16
-Coords: 14.5995, 120.9842
+Maria, Juan Dela Cruz needs help. Crash detected. Rizal Ave, Santa Cruz, Manila (14.59950, 120.98420) (1/5)
 ```
+If the fix is older than 5 minutes it reads `… (last known, 12 min ago)`; with no fix at all it
+says `Location unavailable (no GPS fix)` instead of sending 0,0.
+Incoming texts in this format (and legacy `RESCUE|name|lat|lon`) are parsed by `SmsReceiver`
+and shown on the map.
 
 ---
 
@@ -51,27 +71,33 @@ Coords: 14.5995, 120.9842
 
 | Layer | Technology |
 |-------|-----------|
-| Language | **Kotlin** (+ Java compat) |
+| Language | **Kotlin** + coroutines |
 | Auth | **Firebase Authentication** (Email/Password) |
-| Database | **Firebase Firestore** (circle members, real-time) |
-| Maps | **OSMdroid** / OpenStreetMap (NO Google Maps key) |
-| GPS | FusedLocationProviderClient (30s interval) |
-| Offline cache | SharedPreferences (last GPS, emergency mode) |
+| Database | **Firebase Firestore** |
+| Maps | **OSMdroid** / OpenStreetMap |
+| GPS | FusedLocationProviderClient (5–10 s updates) |
+| Offline cache | SharedPreferences (last fix, emergency mode, offline SOS/report queue) |
 | SMS | Android SmsManager + BroadcastReceiver |
-| Crash detection | Accelerometer (free-fall + impact algorithm) |
+| Crash detection | Accelerometer (free-fall + impact) |
+
+Location writes are throttled: `live_locations` updates when moved ≥ 10 m or every 60 s;
+`location_history` when moved ≥ 25 m or every 5 min (GPS-quality fixes only); the place
+name is re-geocoded (Nominatim) only after moving ≥ 50 m.
 
 ---
 
 ## 🗂️ Firestore Structure
 
 ```
-users/
-  {uid}/
-    profile/
-      info → { displayName, phone, email }
-    circle/
-      {memberId} → { name, phone, latitude, longitude, lastSeen, inEmergency }
+users/{uid}                 → profile { displayName, phone, email, bloodType, ... }
+users/{uid}/circle/{id}     → { name, phone, latitude, longitude, lastSeen, inEmergency }
+admins/{uid}                → { displayName, email, role, approved }
+live_locations/{uid}        → latest position (overwritten)
+location_history/{uid}/points/{id} → position log
+sos_requests/{id}           → { userId, userName, latitude, longitude, reason, status, locationKnown, ... }
+reports/{id}                → incident reports
 ```
+`sos_requests.status`: `pending` → `responding` (with `responderName/Lat/Lon`) → `completed`.
 
 ---
 
@@ -80,7 +106,7 @@ users/
 | Use case | FREE_FALL_THRESHOLD | IMPACT_THRESHOLD |
 |---|---|---|
 | Phone drop | 2.0 m/s² | 15.0 m/s² |
-| Vehicle crash | 3.0 m/s² | 25.0 m/s² |
+| Vehicle crash (current) | 3.0 m/s² | 25.0 m/s² |
 | Extreme impact | 4.0 m/s² | 35.0 m/s² |
 
 ---
@@ -89,9 +115,9 @@ users/
 
 | | Version |
 |---|---|
-| Android Gradle Plugin | 7.4.2 |
-| Gradle | 7.5 |
-| Kotlin | 1.8.10 |
+| Android Gradle Plugin | 8.7.3 |
+| Gradle | 8.9 |
+| Kotlin | 1.9.25 |
 | Min SDK | 21 (Android 5.0) |
-| Target SDK | 33 (Android 13) |
-| Android Studio | Dolphin 2021.3+ |
+| Compile / Target SDK | 35 (Android 15) |
+| JDK | 17 |

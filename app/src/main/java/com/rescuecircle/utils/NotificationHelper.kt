@@ -1,5 +1,6 @@
 package com.rescuecircle.utils
 
+import android.annotation.SuppressLint
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -46,6 +47,13 @@ object NotificationHelper {
             .build()
     }
 
+    @SuppressLint("MissingPermission")
+    fun updateServiceNotification(ctx: Context, text: String) {
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        nm.notify(NOTIF_SERVICE_ID, buildServiceNotification(ctx, text))
+    }
+
+    @SuppressLint("MissingPermission")
     fun showSosNotification(ctx: Context, memberName: String, lat: Double, lon: Double) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val tap = Intent(ctx, MainActivity::class.java).apply {

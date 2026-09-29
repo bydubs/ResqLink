@@ -1,0 +1,91 @@
+rules_version = '2';
+
+// Deploy with:  firebase deploy --only firestore:rules
+//
+// Admin accounts are created with approved = false. Approve one by setting
+// admins/{uid}.approved = true in the Firebase console (or from an approved admin).
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ── HELPER FUNCTIONS ──────────────────────────────────────────
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    // Only APPROVED admins count — the app lets anyone create an admins/{uid} doc at sign-up
+    function isAdmin() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.approved == true;
+    }
+
+    // 1. ADMIN PROFILES
+    match /admins/{adminId} {
+      // Anyone may sign up as admin, but never pre-approved
+      allow create: if isSignedIn() && request.auth.uid == adminId
+                    && request.resource.data.approved == false;
+      allow read:   if isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      // Owners may edit their profile but not approve themselves / change role;
+      // approved admins may approve others
+      allow update: if isSignedIn() && (
+                      (request.auth.uid == adminId
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['approved', 'role']))
+                      || isAdmin());
+      allow delete: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
+    }
+
+    // 2. USER PROFILES & CIRCLES
+    match /users/{userId} {
+      allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+
+      match /circle/{memberId} {
+        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      }
+    }
+
+    // 3. SHARED SIGNALS (not used by the current app code)
+    match /shared_signals/{document} {
+      allow read, write: if isSignedIn();
+    }
+
+    // 4. REPORTS
+    match /reports/{reportId} {
+      // userId must be the writer — stops reports filed under someone else's account
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow read: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow update, delete: if isAdmin();
+    }
+
+    // 5. SOS REQUESTS
+    // Any signed-in user may create one: SmsReceiver relays SOS texts from
+    // offline circle members, so userId is not always the writer's uid.
+    match /sos_requests/{sosId} {
+      allow create: if isSignedIn();
+      allow read, update: if isSignedIn() && (
+        resource.data.userId == request.auth.uid || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+
+    // 6. LIVE LOCATIONS
+    // Each user writes their own current position; admins can read all
+    match /live_locations/{userId} {
+      allow write: if isSignedIn() && request.auth.uid == userId;
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+    }
+
+    // 7. LOCATION HISTORY
+    // Each user appends their own GPS trail; admins can read all history
+    match /location_history/{userId}/points/{pointId} {
+      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow update, delete: if isAdmin();
+    }
+
+    // CATCH-ALL — block everything not matched above
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

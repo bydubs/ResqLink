@@ -2,41 +2,46 @@ package com.rescuecircle.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.ArrayAdapter
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivitySettingsBinding
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.PrefsManager
 
 class SettingsActivity : AppCompatActivity() {
 
-    private lateinit var b:     ActivitySettingsBinding
+    private lateinit var b: ActivitySettingsBinding
     private lateinit var prefs: PrefsManager
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        b     = ActivitySettingsBinding.inflate(layoutInflater)
+        b = ActivitySettingsBinding.inflate(layoutInflater)
         prefs = PrefsManager(this)
         setContentView(b.root)
 
-        setupProfileDisplay()
-        setupGenderSpinner()
-        loadPersonalDetails()
+        setupBottomNavigation()
 
-        b.btnSavePhone.setOnClickListener {
-            val newPhone = b.etNewPhone.text.toString().trim()
-            if (newPhone.isEmpty()) { b.etNewPhone.error = "Required"; return@setOnClickListener }
-            prefs.savePhone(newPhone)
-            b.tvPhone.text = "Phone: $newPhone"
-            Toast.makeText(this, "Phone updated!", Toast.LENGTH_SHORT).show()
+        // Notification switch
+        b.switchNotifications.isChecked = true
+        b.switchNotifications.setOnCheckedChangeListener { _, isChecked ->
+            Toast.makeText(this, if (isChecked) "Notifications ON" else "Notifications OFF", Toast.LENGTH_SHORT).show()
         }
 
-        b.btnSaveDetails.setOnClickListener {
-            savePersonalDetails()
+        // Alert sound switch
+        b.switchAlertSound.isChecked = true
+        b.switchAlertSound.setOnCheckedChangeListener { _, isChecked ->
+            Toast.makeText(this, if (isChecked) "Alert Sound ON" else "Alert Sound OFF", Toast.LENGTH_SHORT).show()
         }
 
-        b.btnLogout.setOnClickListener {
+        // Privacy switch
+        b.switchPrivacy.isChecked = true
+        b.switchPrivacy.setOnCheckedChangeListener { _, isChecked ->
+            Toast.makeText(this, if (isChecked) "Privacy ON" else "Privacy OFF", Toast.LENGTH_SHORT).show()
+        }
+
+        // Logout button
+        b.btnLogOut.setOnClickListener {
             prefs.setEmergencyMode(false)
             FirebaseRepository.logout()
             startActivity(Intent(this, LoginActivity::class.java).apply {
@@ -45,57 +50,23 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupProfileDisplay() {
-        val user = FirebaseRepository.currentUser
-        b.tvEmail.text    = "Email: ${user?.email ?: "—"}"
-        b.tvUsername.text  = "Name: ${prefs.getDisplayName()}"
-        b.tvPhone.text     = "Phone: ${prefs.getPhone()}"
-    }
-
-    private fun setupGenderSpinner() {
-        val genders = arrayOf("Not specified", "Male", "Female", "Other")
-        val adapter = ArrayAdapter(this, android.R.layout.simple_spinner_item, genders)
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item)
-        b.spinnerGender.adapter = adapter
-    }
-
-    private fun loadPersonalDetails() {
-        val age = prefs.getAge()
-        val gender = prefs.getGender()
-        val home = prefs.getHomeAddress()
-        val work = prefs.getWorkAddress()
-
-        b.tvAgeGender.text = "Age: ${age.ifEmpty { "—" }}, Gender: ${gender.ifEmpty { "—" }}"
-        b.tvHomeAddress.text = "Home: ${home.ifEmpty { "—" }}"
-        b.tvWorkAddress.text = "Work: ${work.ifEmpty { "—" }}"
-
-        b.etAge.setText(age)
-        b.etHomeAddress.setText(home)
-        b.etWorkAddress.setText(work)
-
-        val genders = arrayOf("Not specified", "Male", "Female", "Other")
-        val genderIndex = genders.indexOf(gender)
-        if (genderIndex >= 0) {
-            b.spinnerGender.setSelection(genderIndex)
+    private fun setupBottomNavigation() {
+        b.bottomNavigation.selectedItemId = R.id.nav_settings
+        b.bottomNavigation.setOnItemSelectedListener { item ->
+            when (item.itemId) {
+                R.id.nav_home -> {
+                    startActivity(Intent(this, MainActivity::class.java))
+                    finish()
+                    true
+                }
+                R.id.nav_settings -> true
+                R.id.nav_profile -> {
+                    startActivity(Intent(this, ProfileActivity::class.java))
+                    finish()
+                    true
+                }
+                else -> false
+            }
         }
-    }
-
-    private fun savePersonalDetails() {
-        val age = b.etAge.text.toString().trim()
-        val gender = b.spinnerGender.selectedItem.toString()
-        val home = b.etHomeAddress.text.toString().trim()
-        val work = b.etWorkAddress.text.toString().trim()
-
-        prefs.saveAge(age)
-        prefs.saveGender(gender)
-        prefs.saveHomeAddress(home)
-        prefs.saveWorkAddress(work)
-
-        // Refresh display
-        b.tvAgeGender.text = "Age: ${age.ifEmpty { "—" }}, Gender: ${gender.ifEmpty { "—" }}"
-        b.tvHomeAddress.text = "Home: ${home.ifEmpty { "—" }}"
-        b.tvWorkAddress.text = "Work: ${work.ifEmpty { "—" }}"
-
-        Toast.makeText(this, "Personal details updated!", Toast.LENGTH_SHORT).show()
     }
 }

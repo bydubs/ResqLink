@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="gcm_defaultSenderId" translatable="false">359820390222</string>
-    <string name="google_api_key" translatable="false">AIzaSyC8Hga4z0z-Kz3w1SlthpD5MwLgDDeXw9k</string>
-    <string name="google_app_id" translatable="false">1:359820390222:android:6d34b26c9c2c0a38dff81f</string>
-    <string name="google_crash_reporting_api_key" translatable="false">AIzaSyC8Hga4z0z-Kz3w1SlthpD5MwLgDDeXw9k</string>
-    <string name="google_storage_bucket" translatable="false">rescuecircle-2faa6.firebasestorage.app</string>
-    <string name="project_id" translatable="false">rescuecircle-2faa6</string>
-</resources>

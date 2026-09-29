@@ -36,7 +36,7 @@ class PrefsManager(context: Context) {
     fun isEmergencyMode(): Boolean     = p.getBoolean("emergency_mode", false)
     fun setEmergencyMode(on: Boolean) = p.edit().putBoolean("emergency_mode", on).apply()
 
-    // ── NEW: Personal Details ─────────────────────────────────
+    // ── Personal Details ──────────────────────────────────────
     fun saveAge(age: String)           = p.edit().putString("age", age).apply()
     fun getAge(): String              = p.getString("age", "") ?: ""
 
@@ -48,4 +48,44 @@ class PrefsManager(context: Context) {
 
     fun saveWorkAddress(addr: String)  = p.edit().putString("work_addr", addr).apply()
     fun getWorkAddress(): String       = p.getString("work_addr", "") ?: ""
+
+    fun saveBloodType(type: String)    = p.edit().putString("blood_type", type).apply()
+    fun getBloodType(): String         = p.getString("blood_type", "") ?: ""
+
+    fun saveAllergies(all: String)     = p.edit().putString("allergies", all).apply()
+    fun getAllergies(): String        = p.getString("allergies", "") ?: ""
+
+    fun saveOccupation(occ: String)    = p.edit().putString("occupation", occ).apply()
+    fun getOccupation(): String        = p.getString("occupation", "") ?: ""
+
+    fun saveEmergencyNumber(num: String)  = p.edit().putString("emergency_num", num).apply()
+    fun getEmergencyNumber(): String      = p.getString("emergency_num", "") ?: ""
+
+    fun saveEmergencyName(name: String)   = p.edit().putString("emergency_name", name).apply()
+    fun getEmergencyName(): String        = p.getString("emergency_name", "") ?: ""
+
+    fun saveEmergencyNumber2(num: String) = p.edit().putString("emergency_num2", num).apply()
+    fun getEmergencyNumber2(): String     = p.getString("emergency_num2", "") ?: ""
+
+    fun saveEmergencyName2(name: String)  = p.edit().putString("emergency_name2", name).apply()
+    fun getEmergencyName2(): String       = p.getString("emergency_name2", "") ?: ""
+
+    fun saveEmergencyNumber3(num: String) = p.edit().putString("emergency_num3", num).apply()
+    fun getEmergencyNumber3(): String     = p.getString("emergency_num3", "") ?: ""
+
+    fun saveEmergencyName3(name: String)  = p.edit().putString("emergency_name3", name).apply()
+    fun getEmergencyName3(): String       = p.getString("emergency_name3", "") ?: ""
+
+    /** Returns all non-blank emergency numbers */
+    fun getAllEmergencyNumbers(): List<String> =
+        listOf(getEmergencyNumber(), getEmergencyNumber2(), getEmergencyNumber3())
+            .filter { it.isNotBlank() }
+
+    /** Returns all non-blank emergency contacts as (name, number) pairs */
+    fun getAllEmergencyContacts(): List<Pair<String, String>> =
+        listOf(
+            getEmergencyName()  to getEmergencyNumber(),
+            getEmergencyName2() to getEmergencyNumber2(),
+            getEmergencyName3() to getEmergencyNumber3()
+        ).filter { it.second.isNotBlank() }
 }

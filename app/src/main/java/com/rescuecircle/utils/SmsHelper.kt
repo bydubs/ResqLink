@@ -1,62 +1,199 @@
 package com.rescuecircle.utils
 
 import android.content.Context
+import android.os.Build
 import android.telephony.SmsManager
 import android.util.Log
-import com.rescuecircle.model.CircleMember
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.Locale
 
-/**
- * Handles composing, sending, and parsing RESCUE-protocol SMS.
- *
- * Protocol line (machine-parseable):
- *   RESCUE|displayName|latitude|longitude
- *
- * Full SMS also includes a human-readable OpenStreetMap link.
- * OSM link = https://www.openstreetmap.org/?mlat={lat}&mlon={lon}
- */
 object SmsHelper {
 
-    private const val TAG    = "SmsHelper"
-    const val RESCUE_PREFIX  = "RESCUE|"
+    private const val TAG = "SmsHelper"
+    const val RESCUE_PREFIX = "RESCUE|"
 
-    // ── Send SOS to entire circle ──────────────────────────────
-    fun sendSOS(
-        context: Context,
-        displayName: String,
-        lat: Double,
-        lon: Double,
-        members: List<CircleMember>
-    ) {
-        val machineLine = "$RESCUE_PREFIX$displayName|$lat|$lon"
-        val osmLink     = "https://www.openstreetmap.org/?mlat=$lat&mlon=$lon&zoom=16"
-        val fullMsg     = "$machineLine\n\uD83D\uDEA8 SOS from $displayName!\n" +
-                          "Map: $osmLink\nCoords: $lat, $lon"
+    /** A fix older than this is labelled "last known" in SOS texts. */
+    const val STALE_LOCATION_MS = 5 * 60_000L
 
-        members.filter { it.phone.isNotBlank() }.forEach { m ->
-            sendSms(context, m.phone, fullMsg)
-        }
-        Log.d(TAG, "SOS sent to ${members.size} members.")
+    // Always use '.' as decimal separator — a device locale like fil/de/es would
+    // otherwise produce "14,59950", breaking URLs and parseRescueSms().
+    private fun fmt(value: Double, decimals: Int) = String.format(Locale.US, "%.${decimals}f", value)
+
+    // ── Format coordinates as plain text fallback ─────────────────────────────
+    fun formatCoords(lat: Double, lon: Double): String = "${fmt(lat, 5)}, ${fmt(lon, 5)}"
+
+    /**
+     * Location line for an SOS text.
+     * @param place  resolved place/coords text, or null when there is no fix at all.
+     * @param ageMs  how old the fix is.
+     */
+    fun formatSosLocation(place: String?, ageMs: Long): String = when {
+        place == null                  -> "Location unavailable (no GPS fix)"
+        ageMs >= STALE_LOCATION_MS     -> "$place (last known, ${formatAge(ageMs)} ago)"
+        else                           -> place
     }
 
-    // ── Send a single SMS (auto-splits if > 160 chars) ────────
+    fun formatAge(ageMs: Long): String {
+        val mins = ageMs / 60_000
+        return when {
+            mins < 60      -> "$mins min"
+            mins < 48 * 60 -> "${mins / 60} h"
+            else           -> "${mins / (24 * 60)} days"
+        }
+    }
+
+    // ── Reverse geocode lat/lon → human-readable place + exact coords ──────────
+    fun getLocationName(lat: Double, lon: Double): String {
+        val coords = formatCoords(lat, lon)
+        return try {
+            val url = URL(
+                "https://nominatim.openstreetmap.org/reverse" +
+                "?lat=${fmt(lat, 5)}&lon=${fmt(lon, 5)}&format=json&addressdetails=1"
+            )
+            val conn = url.openConnection() as HttpURLConnection
+            conn.setRequestProperty("User-Agent", "RescueCircle/1.0")
+            conn.connectTimeout = 6000
+            conn.readTimeout    = 6000
+            val text = conn.inputStream.bufferedReader().readText()
+            val addr = JSONObject(text).optJSONObject("address")
+                ?: return coords
+
+            val parts = listOfNotNull(
+                addr.optString("road").takeIf       { it.isNotBlank() },
+                (addr.optString("suburb").takeIf    { it.isNotBlank() }
+                    ?: addr.optString("village").takeIf      { it.isNotBlank() }
+                    ?: addr.optString("neighbourhood").takeIf { it.isNotBlank() }),
+                (addr.optString("city").takeIf      { it.isNotBlank() }
+                    ?: addr.optString("town").takeIf         { it.isNotBlank() }
+                    ?: addr.optString("municipality").takeIf { it.isNotBlank() })
+            )
+            val placeName = parts.joinToString(", ").takeIf { it.isNotBlank() }
+                ?: return coords
+            // Return place name + exact coordinates for precision
+            "$placeName ($coords)"
+        } catch (e: Exception) {
+            Log.w(TAG, "Reverse geocode failed: ${e.message}")
+            coords
+        }
+    }
+
+    // ── 3 rotating message templates (coordinates only, no links) ──────────────
+    private val MESSAGE_TEMPLATES = listOf<(String, String, String, String) -> String>(
+        // template 0
+        { recipient, name, coords, reason ->
+            "$recipient, $name needs help. $reason. $coords"
+        },
+        // template 1
+        { recipient, name, coords, reason ->
+            "Hi $recipient. $name sent an emergency. $reason. $coords"
+        },
+        // template 2
+        { recipient, name, coords, reason ->
+            "$recipient please respond. $name triggered $reason. $coords"
+        }
+    )
+
+    // ── Build SOS message ──────────────────────────────────────────────────────
+    fun buildSosMessage(
+        name: String,
+        lat: Double,
+        lon: Double,
+        reason: String = "SOS",
+        recipientName: String = "",
+        locationLink: String? = null,   // kept for API compatibility, ignored in SMS
+        templateIndex: Int = 0
+    ): String {
+        val location       = locationLink?.takeIf { it.isNotBlank() } ?: getLocationName(lat, lon)
+        val reasonText     = reason.lowercase().replaceFirstChar { it.uppercase() }.trimEnd('!')
+        val recipientFirst = recipientName.trim().split(" ").firstOrNull() ?: recipientName.trim()
+        return if (recipientFirst.isNotBlank()) {
+            MESSAGE_TEMPLATES[templateIndex % MESSAGE_TEMPLATES.size](recipientFirst, name, location, reasonText)
+        } else {
+            MESSAGE_TEMPLATES[0]("", name, location, reasonText)
+        }
+    }
+
+    // ── Build full OSM URL (used outside SMS — maps, Firestore, etc.) ─────────
+    fun buildOsmUrl(lat: Double, lon: Double): String {
+        val latStr = fmt(lat, 6)
+        val lonStr = fmt(lon, 6)
+        return "https://www.openstreetmap.org/?mlat=$latStr&mlon=$lonStr&zoom=16"
+    }
+
+    // ── Get SmsManager ────────────────────────────────────────────────────────
+    @Suppress("DEPRECATION")
+    private fun getSmsManager(context: Context): SmsManager {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            context.getSystemService(SmsManager::class.java) ?: SmsManager.getDefault()
+        } else {
+            SmsManager.getDefault()
+        }
+    }
+
+    // ── Send SMS (auto-splits if > 160 chars) ─────────────────────────────────
     fun sendSms(context: Context, phone: String, message: String) {
         try {
-            val sm    = SmsManager.getDefault()
+            val sm    = getSmsManager(context)
             val parts = sm.divideMessage(message)
             if (parts.size == 1) sm.sendTextMessage(phone, null, message, null, null)
             else sm.sendMultipartTextMessage(phone, null, parts, null, null)
-            Log.d(TAG, "SMS → $phone")
+            Log.d(TAG, "SMS -> $phone (${parts.size} part(s)): $message")
         } catch (e: Exception) {
             Log.e(TAG, "SMS failed: ${e.message}")
         }
     }
 
-    // ── Parse incoming SMS body ────────────────────────────────
-    /**
-     * Returns [prefix, name, lat, lon] array or null if not a RESCUE message.
-     */
+    // ── Send offline incident report via SMS ──────────────────────────────────
+    fun sendReportSms(
+        context: Context,
+        phone: String,
+        displayName: String,
+        type: String,
+        description: String,
+        lat: Double,
+        lon: Double,
+        victimName: String = ""
+    ) {
+        AppScope.launch {
+            val victim   = if (victimName.isNotBlank()) " Victim: $victimName." else ""
+            val typeCap  = type.replaceFirstChar { it.uppercase() }
+            val location = getLocationName(lat, lon)
+            val msg      = "$displayName reported $typeCap.$victim $description. $location"
+            sendSms(context, phone, msg)
+            Log.d(TAG, "Offline report SMS -> $phone")
+        }
+    }
+
+    // ── Parse incoming SMS body ───────────────────────────────────────────────
     fun parseRescueSms(body: String?): Array<String>? {
-        if (body == null || !body.contains(RESCUE_PREFIX)) return null
+        if (body == null) return null
+
+        // New format: "...14.59950, 120.98420"
+        val coordMatch = Regex("""(-?\d{1,3}\.\d{4,}),\s*(-?\d{1,3}\.\d{4,})""").find(body)
+        if (coordMatch != null) {
+            // Try to extract sender name from message
+            val nameMatch = Regex("""^(?:\w*,\s*|Hi \w*\.\s+|\w+ please respond\.\s+)?(.+?)\s+(?:needs help|sent an emergency|triggered)""")
+                .find(body)
+            val name = nameMatch?.groupValues?.getOrNull(1)?.trim() ?: ""
+            return arrayOf("RC", name, coordMatch.groupValues[1], coordMatch.groupValues[2])
+        }
+
+        // OSM URL fallback
+        val osmCoord = Regex("""mlat=(-?\d+\.\d+)&mlon=(-?\d+\.\d+)""").find(body)
+        if (osmCoord != null) {
+            return arrayOf("RC", "", osmCoord.groupValues[1], osmCoord.groupValues[2])
+        }
+
+        // geo: fallback
+        val geoMatch = Regex("""geo:(-?\d+\.\d+),(-?\d+\.\d+)""").find(body)
+        if (geoMatch != null) {
+            return arrayOf("RC", "", geoMatch.groupValues[1], geoMatch.groupValues[2])
+        }
+
+        // Legacy: RESCUE|name|lat|lon
         body.lines().forEach { line ->
             if (line.startsWith(RESCUE_PREFIX)) {
                 val parts = line.split("|")

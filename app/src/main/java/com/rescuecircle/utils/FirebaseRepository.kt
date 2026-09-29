@@ -6,152 +6,199 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.model.CircleMember
+import android.content.Context
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.tasks.await
 
 /**
  * Single source of truth for all Firebase operations.
- *
- * Firestore structure:
- *   users/
- *     {uid}/
- *       profile/
- *         displayName, phone
- *       circle/
- *         {memberId}/ → CircleMember fields
  */
 object FirebaseRepository {
 
     private const val TAG = "FirebaseRepo"
+    const val COL_USERS  = "users"
+    const val COL_ADMINS = "admins"
 
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db   by lazy { FirebaseFirestore.getInstance() }
 
-    // ── Current user ───────────────────────────────────────────
     val currentUser: FirebaseUser? get() = auth.currentUser
     val uid: String?               get() = auth.currentUser?.uid
 
     // ── AUTH ───────────────────────────────────────────────────
 
-    /**
-     * Register with email + password + displayName + phone.
-     * Creates Firestore profile document after successful auth.
-     * @throws Exception on failure — catch in ViewModel/Activity
-     */
-    suspend fun register(
-        email: String,
-        password: String,
-        displayName: String,
-        phone: String
-    ): FirebaseUser {
-        val result = auth.createUserWithEmailAndPassword(email, password).await()
-        val user   = result.user ?: throw Exception("Registration failed")
-
-        // Save profile to Firestore so it's accessible later
-        db.collection("users").document(user.uid)
-            .collection("profile").document("info")
-            .set(mapOf("displayName" to displayName, "phone" to phone, "email" to email))
-            .await()
-
-        Log.d(TAG, "Registered: ${user.uid}")
-        return user
-    }
-
-    /** Login with email + password. */
     suspend fun login(email: String, password: String): FirebaseUser {
         val result = auth.signInWithEmailAndPassword(email, password).await()
         return result.user ?: throw Exception("Login failed")
     }
 
-    /** Sign out. */
+    suspend fun registerUser(
+        email: String,
+        password: String,
+        displayName: String,
+        phone: String = ""
+    ): FirebaseUser {
+        val result = auth.createUserWithEmailAndPassword(email, password).await()
+        val user   = result.user ?: throw Exception("Registration failed")
+        
+        saveProfile(user.uid, mapOf(
+            "displayName" to displayName,
+            "fullName"    to displayName,
+            "phone"       to phone,
+            "email"       to email,
+            "createdAt"   to System.currentTimeMillis(),
+            "role"        to "user"
+        ))
+        return user
+    }
+
+    suspend fun registerAdmin(
+        email: String,
+        password: String,
+        displayName: String
+    ): FirebaseUser {
+        val result = auth.createUserWithEmailAndPassword(email, password).await()
+        val user   = result.user ?: throw Exception("Registration failed")
+        
+        db.collection(COL_ADMINS).document(user.uid)
+            .set(mapOf(
+                "displayName" to displayName,
+                "email"       to email,
+                "createdAt"   to System.currentTimeMillis(),
+                "role"        to "admin",
+                // New admins cannot act as responders until an existing admin
+                // (or the Firebase console) sets approved = true.
+                "approved"    to false
+            )).await()
+        return user
+    }
+
+    suspend fun register(
+        email: String,
+        password: String,
+        displayName: String,
+        phone: String = "",
+        role: String  = "user"
+    ): FirebaseUser = if (role == "admin") registerAdmin(email, password, displayName)
+                      else registerUser(email, password, displayName, phone)
+
     fun logout() = auth.signOut()
 
     // ── PROFILE ────────────────────────────────────────────────
 
-    /** Fetch the user's display name and phone from Firestore. */
+    suspend fun saveProfile(uid: String, data: Map<String, Any>) {
+        db.collection(COL_USERS).document(uid).set(data, com.google.firebase.firestore.SetOptions.merge()).await()
+    }
+
     suspend fun fetchProfile(): Map<String, Any>? {
         val uid = uid ?: return null
-        return try {
-            db.collection("users").document(uid)
-                .collection("profile").document("info")
-                .get().await().data
-        } catch (e: Exception) {
-            Log.e(TAG, "fetchProfile failed: ${e.message}")
-            null
-        }
+        val doc = db.collection(COL_USERS).document(uid).get().await()
+        return if (doc.exists()) doc.data else null
+    }
+
+    /**
+     * Fetches the latest profile from Firestore and syncs it to local SharedPreferences.
+     */
+    suspend fun syncProfileToPrefs(prefs: PrefsManager) {
+        val data = fetchProfile() ?: return
+        
+        val name = (data["displayName"] as? String) ?: (data["fullName"] as? String) ?: "User"
+        prefs.saveDisplayName(name)
+        
+        prefs.savePhone((data["phone"] as? String) ?: (data["contact"] as? String) ?: "")
+        prefs.saveHomeAddress((data["address"] as? String) ?: "")
+        prefs.saveOccupation((data["occupation"] as? String) ?: "")
+        prefs.saveBloodType((data["bloodType"] as? String) ?: "")
+        prefs.saveAllergies((data["allergies"] as? String) ?: "")
+        prefs.saveEmergencyNumber((data["emergencyNumber"] as? String) ?: "")
+        
+        Log.d(TAG, "Profile synced to PrefsManager for $uid")
+    }
+
+    suspend fun fetchAdminProfile(): Map<String, Any>? {
+        val uid = uid ?: return null
+        val doc = db.collection(COL_ADMINS).document(uid).get().await()
+        return if (doc.exists()) doc.data else null
+    }
+
+    enum class AdminStatus { NOT_ADMIN, PENDING_APPROVAL, APPROVED }
+
+    suspend fun adminStatus(): AdminStatus {
+        val profile = fetchAdminProfile() ?: return AdminStatus.NOT_ADMIN
+        return if (profile["approved"] == true) AdminStatus.APPROVED else AdminStatus.PENDING_APPROVAL
+    }
+
+    suspend fun isAdmin(): Boolean = adminStatus() == AdminStatus.APPROVED
+
+    // ── SOS / REPORTS ──────────────────────────────────────────
+
+    suspend fun submitSos(sos: OfflineQueueManager.OfflineSos) {
+        db.collection("sos_requests").add(sos.toMap()).await()
+    }
+
+    suspend fun submitReport(report: OfflineQueueManager.OfflineReport) {
+        db.collection("reports").add(report.toMap()).await()
+    }
+
+    private val flushLock = Mutex()
+
+    /**
+     * Uploads everything in the offline queue. Safe to call from several places at once.
+     * @return number of (SOS, reports) synced.
+     */
+    suspend fun flushOfflineQueue(ctx: Context): Pair<Int, Int> = flushLock.withLock {
+        val pendingSos     = OfflineQueueManager.getPendingSos(ctx)
+        val pendingReports = OfflineQueueManager.getPendingReports(ctx)
+        if (pendingSos.isEmpty() && pendingReports.isEmpty()) return@withLock 0 to 0
+
+        val batch = db.batch()
+        pendingSos.forEach     { batch.set(db.collection("sos_requests").document(), it.toMap()) }
+        pendingReports.forEach { batch.set(db.collection("reports").document(), it.toMap()) }
+        batch.commit().await()
+
+        OfflineQueueManager.removeSos(ctx, pendingSos)
+        OfflineQueueManager.removeReports(ctx, pendingReports)
+        Log.d(TAG, "Flushed ${pendingSos.size} SOS + ${pendingReports.size} report(s).")
+        pendingSos.size to pendingReports.size
     }
 
     // ── CIRCLE MEMBERS ─────────────────────────────────────────
 
-    /**
-     * Add a new circle member to Firestore.
-     * Firestore auto-generates the document ID.
-     */
     suspend fun addCircleMember(member: CircleMember) {
         val uid = uid ?: return
-        val ref = db.collection("users").document(uid)
-            .collection("circle").document()
+        val ref = db.collection(COL_USERS).document(uid).collection("circle").document()
         val withId = member.copy(id = ref.id)
         ref.set(withId.toMap()).await()
-        Log.d(TAG, "Added member: ${member.name}")
     }
 
-    /** Delete a member by their Firestore document ID. */
     suspend fun removeCircleMember(memberId: String) {
         val uid = uid ?: return
-        db.collection("users").document(uid)
-            .collection("circle").document(memberId)
-            .delete().await()
+        db.collection(COL_USERS).document(uid).collection("circle").document(memberId).delete().await()
     }
 
-    /**
-     * Update a member's location after an SOS SMS arrives.
-     * Looks up member by phone number.
-     */
     fun updateMemberLocationByPhone(phone: String, lat: Double, lon: Double) {
         val uid = uid ?: return
-        db.collection("users").document(uid).collection("circle")
+        db.collection(COL_USERS).document(uid).collection("circle")
             .whereEqualTo("phone", phone).get()
             .addOnSuccessListener { snap ->
                 snap.documents.firstOrNull()?.reference?.update(
-                    mapOf(
-                        "latitude"    to lat,
-                        "longitude"   to lon,
-                        "lastSeen"    to System.currentTimeMillis(),
-                        "inEmergency" to true
-                    )
+                    mapOf("latitude" to lat, "longitude" to lon,
+                          "lastSeen" to System.currentTimeMillis(), "inEmergency" to true)
                 )
             }
     }
 
-    /**
-     * Listen to circle member changes in real-time.
-     * Returns a ListenerRegistration — call remove() to stop.
-     */
     fun listenToCircle(onChange: (List<CircleMember>) -> Unit): ListenerRegistration? {
         val uid = uid ?: return null
-        return db.collection("users").document(uid).collection("circle")
+        return db.collection(COL_USERS).document(uid).collection("circle")
             .addSnapshotListener { snap, err ->
-                if (err != null) { Log.e(TAG, "Circle listener error: ${err.message}"); return@addSnapshotListener }
+                if (err != null) return@addSnapshotListener
                 val members = snap?.documents?.mapNotNull { doc ->
                     @Suppress("UNCHECKED_CAST")
                     (doc.data as? Map<String, Any>)?.let { CircleMember.fromMap(doc.id, it) }
                 } ?: emptyList()
                 onChange(members)
             }
-    }
-
-    /** One-shot fetch of circle members (used on first load). */
-    suspend fun fetchCircleMembers(): List<CircleMember> {
-        val uid = uid ?: return emptyList()
-        return try {
-            db.collection("users").document(uid).collection("circle")
-                .get().await().documents.mapNotNull { doc ->
-                    @Suppress("UNCHECKED_CAST")
-                    (doc.data as? Map<String, Any>)?.let { CircleMember.fromMap(doc.id, it) }
-                }
-        } catch (e: Exception) {
-            Log.e(TAG, "fetchCircle failed: ${e.message}")
-            emptyList()
-        }
     }
 }

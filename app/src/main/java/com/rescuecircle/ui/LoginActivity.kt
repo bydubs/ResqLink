@@ -2,81 +2,127 @@ package com.rescuecircle.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.view.View
+import android.widget.ImageButton
+import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.lifecycle.lifecycleScope
-import com.rescuecircle.databinding.ActivityLoginBinding
-import com.rescuecircle.utils.FirebaseRepository
-import com.rescuecircle.utils.PrefsManager
-import kotlinx.coroutines.launch
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.textfield.TextInputEditText
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.rescuecircle.R
+import com.rescuecircle.ui.admin.AdminDashboardActivity
 
 /**
- * SafeTrack-style login screen.
- * Tabs switch between Sign In and Register (opens RegisterActivity).
+ * Sign In screen (Screen 2).
+ * Sign In → checks role → Dashboard or UserInfo
+ * Forgot Password → VerifyEmailActivity
+ * Sign Up Here → CreateAccountActivity
  */
 class LoginActivity : AppCompatActivity() {
 
-    private lateinit var b: ActivityLoginBinding
-    private lateinit var prefs: PrefsManager
+    private lateinit var mAuth: FirebaseAuth
+    private lateinit var db: FirebaseFirestore
+    private lateinit var etEmail: TextInputEditText
+    private lateinit var etPassword: TextInputEditText
+    private lateinit var btnSignIn: MaterialButton
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        b     = ActivityLoginBinding.inflate(layoutInflater)
-        prefs = PrefsManager(this)
-        setContentView(b.root)
+        setContentView(R.layout.activity_login)
 
-        // Tab buttons
-        b.btnTabSignIn.setOnClickListener   { /* already on sign-in, no-op */ }
-        b.btnTabRegister.setOnClickListener {
-            startActivity(Intent(this, RegisterActivity::class.java))
+        mAuth = FirebaseAuth.getInstance()
+        db = FirebaseFirestore.getInstance()
+
+        etEmail   = findViewById(R.id.etEmail)
+        etPassword = findViewById(R.id.etPassword)
+        btnSignIn  = findViewById(R.id.btnSignIn)
+
+        btnSignIn.setOnClickListener { attemptSignIn() }
+
+        findViewById<TextView>(R.id.tvForgotPassword).setOnClickListener {
+            startActivity(Intent(this, VerifyEmailActivity::class.java))
         }
 
-        b.tvForgotPassword.setOnClickListener {
-            Toast.makeText(this, "Password reset email will be sent.", Toast.LENGTH_SHORT).show()
-            // Optional: FirebaseAuth.sendPasswordResetEmail(email)
+        findViewById<TextView>(R.id.tvSignUp).setOnClickListener {
+            startActivity(Intent(this, CreateAccountActivity::class.java))
         }
 
-        b.btnLogin.setOnClickListener { attemptLogin() }
-
-        // Social buttons (stub — integrate FirebaseUI or custom OAuth as needed)
-        b.btnGoogle.setOnClickListener {
+        findViewById<ImageButton>(R.id.btnGoogle).setOnClickListener {
             Toast.makeText(this, "Google Sign-In coming soon", Toast.LENGTH_SHORT).show()
         }
-        b.btnApple.setOnClickListener {
+        findViewById<ImageButton>(R.id.btnApple).setOnClickListener {
             Toast.makeText(this, "Apple Sign-In coming soon", Toast.LENGTH_SHORT).show()
         }
+        findViewById<ImageButton>(R.id.btnFacebook).setOnClickListener {
+            Toast.makeText(this, "Facebook Sign-In coming soon", Toast.LENGTH_SHORT).show()
+        }
     }
 
-    private fun attemptLogin() {
-        val email    = b.etEmail.text.toString().trim()
-        val password = b.etPassword.text.toString().trim()
+    private fun attemptSignIn() {
+        val email    = etEmail.text.toString().trim()
+        val password = etPassword.text.toString().trim()
 
-        if (!b.cbConsent.isChecked) {
-            Toast.makeText(this, "Please accept the Privacy Policy to continue.", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (email.isEmpty())    { b.etEmail.error    = "Enter your email";    return }
-        if (password.isEmpty()) { b.etPassword.error = "Enter your password"; return }
+        if (email.isEmpty())    { etEmail.error    = "Email is required";    return }
+        if (password.isEmpty()) { etPassword.error = "Password is required"; return }
 
-        setLoading(true)
-        lifecycleScope.launch {
-            try {
-                val user    = FirebaseRepository.login(email, password)
-                val profile = FirebaseRepository.fetchProfile()
-                prefs.saveDisplayName(profile?.get("displayName") as? String ?: user.email ?: "User")
-                prefs.savePhone(profile?.get("phone") as? String ?: "")
-                startActivity(Intent(this@LoginActivity, MainActivity::class.java))
-                finishAffinity()
-            } catch (e: Exception) {
-                setLoading(false)
-                Toast.makeText(this@LoginActivity, "Sign in failed: ${e.message}", Toast.LENGTH_LONG).show()
+        btnSignIn.isEnabled = false
+        btnSignIn.text = "Signing in..."
+
+        mAuth.signInWithEmailAndPassword(email, password)
+            .addOnCompleteListener { task ->
+                if (task.isSuccessful) {
+                    val user = mAuth.currentUser
+                    if (user != null && !user.isEmailVerified) {
+                        Toast.makeText(this, "Please verify your email first. Check your inbox.", Toast.LENGTH_LONG).show()
+                        mAuth.signOut()
+                        btnSignIn.isEnabled = true
+                        btnSignIn.text = "Sign In"
+                        return@addOnCompleteListener
+                    }
+                    checkProfileAndNavigate(user?.uid)
+                } else {
+                    btnSignIn.isEnabled = true
+                    btnSignIn.text = "Sign In"
+                    Toast.makeText(this, task.exception?.message ?: "Sign in failed", Toast.LENGTH_LONG).show()
+                }
             }
-        }
     }
 
-    private fun setLoading(on: Boolean) {
-        b.progressBar.visibility = if (on) View.VISIBLE else View.GONE
-        b.btnLogin.isEnabled     = !on
+    private fun checkProfileAndNavigate(uid: String?) {
+        if (uid == null) return
+
+        // First check if user is admin (in admins collection)
+        db.collection("admins").document(uid).get()
+            .addOnSuccessListener { adminDoc ->
+                if (adminDoc.exists()) {
+                    // User is admin → go to admin dashboard
+                    startActivity(Intent(this, AdminDashboardActivity::class.java))
+                    finishAffinity()
+                } else {
+                    // Not admin, check regular user collection
+                    db.collection("users").document(uid).get()
+                        .addOnSuccessListener { userDoc ->
+                            when {
+                                userDoc.exists() && userDoc.contains("fullName") ->
+                                    startActivity(Intent(this, LoginSuccessActivity::class.java))
+                                userDoc.exists() ->
+                                    startActivity(Intent(this, UserInfoActivity::class.java))
+                                else ->
+                                    startActivity(Intent(this, UserInfoActivity::class.java))
+                            }
+                            finishAffinity()
+                        }
+                        .addOnFailureListener {
+                            startActivity(Intent(this, LoginSuccessActivity::class.java))
+                            finishAffinity()
+                        }
+                }
+            }
+            .addOnFailureListener {
+                // Error checking admin, fallback to user flow
+                startActivity(Intent(this, LoginSuccessActivity::class.java))
+                finishAffinity()
+            }
     }
 }

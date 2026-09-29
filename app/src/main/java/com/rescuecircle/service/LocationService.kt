@@ -1,31 +1,50 @@
 package com.rescuecircle.service
 
 import android.app.Service
-import android.content.Context
-import android.content.Intent
+import android.content.*
 import android.location.Location
+import android.location.LocationManager
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.os.*
 import android.util.Log
 import android.widget.Toast
+import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
+import com.google.android.gms.tasks.CancellationTokenSource
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.model.CircleMember
 import com.rescuecircle.model.LocationModel
 import com.rescuecircle.utils.*
+import kotlinx.coroutines.*
+import kotlinx.coroutines.tasks.await
 
 /**
- * LocationService — Foreground service that keeps GPS alive.
+ * LocationService — Foreground service that keeps GPS alive and handles SOS triggers.
+ * Updates notification status based on Connectivity and GPS availability.
  */
 class LocationService : Service() {
 
     companion object {
         private const val TAG              = "LocationService"
-        private const val UPDATE_MS        = 10_000L 
+        private const val UPDATE_MS        = 10_000L
         private const val FASTEST_MS       = 5_000L
         const val  ACTION_LOCATION_UPDATE  = "com.rescuecircle.MY_LOCATION"
-        
-        private const val SOS_MESSAGE_LIMIT = 5
-        private const val COOLDOWN_MS = 600_000L // 10 minutes in milliseconds
+
+        // ── Write throttling (battery, data, Firestore cost) ──────────────────
+        private const val GEOCODE_MIN_MOVE_M      = 50.0          // re-resolve place name
+        private const val LIVE_MIN_MOVE_M         = 10.0          // live_locations overwrite
+        private const val LIVE_MAX_INTERVAL_MS    = 60_000L
+        private const val HISTORY_MIN_MOVE_M      = 25.0          // location_history append
+        private const val HISTORY_MAX_INTERVAL_MS = 5 * 60_000L
+        private const val HISTORY_MAX_ACCURACY_M  = 50f
     }
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     private lateinit var fusedClient:      FusedLocationProviderClient
     private lateinit var locationCallback: LocationCallback
@@ -33,26 +52,60 @@ class LocationService : Service() {
     private lateinit var crashDetector:    CrashDetector
     private lateinit var shakeDetector:    ShakeDetector
 
-    private var circleMembers: List<CircleMember> = emptyList()
-    private var displayName:   String             = "User"
-    
-    private val handler = Handler(Looper.getMainLooper())
-    private var messagesSentCount = 0
-    private var lastSosStartTime = 0L
+    private var circleListener:  ListenerRegistration? = null
+    private var circleMembers:   List<CircleMember> = emptyList()
+    private var displayName:     String             = "User"
+    @Volatile private var currentFix: LocationModel? = null   // always the freshest GPS fix
+
+    // Pre-resolved place name and where it was resolved
+    @Volatile private var cachedLocationName: String? = null
+    @Volatile private var geocodedAt: Pair<Double, Double>? = null
+
+    // Last Firestore writes (for throttling)
+    private var lastLive: LocationModel? = null
+    private var lastHistory: LocationModel? = null
+
+    private val handler    = Handler(Looper.getMainLooper())
+    private val sosLimiter = SosRateLimiter()
+    private var isGpsEnabled = false
+
+    // Receiver for GPS status changes (System Settings)
+    private val gpsStatusReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action == LocationManager.PROVIDERS_CHANGED_ACTION) {
+                checkGpsStatus()
+            }
+        }
+    }
+
+    // Network callback for real-time connectivity updates
+    private val networkCallback = object : ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: Network) {
+            handler.post { updateNotificationStatus(prefs.getLastLocation()?.accuracy) }
+            // Flush any queued offline reports / SOS now that we're back online
+            flushOfflineQueue()
+        }
+        override fun onLost(network: Network) {
+            handler.post { updateNotificationStatus(prefs.getLastLocation()?.accuracy) }
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
         prefs = PrefsManager(this)
         NotificationHelper.createChannels(this)
 
+        // Initial status check before starting foreground
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        isGpsEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+
         startForeground(
             NotificationHelper.NOTIF_SERVICE_ID,
-            NotificationHelper.buildServiceNotification(this, "Acquiring high-precision location…")
+            NotificationHelper.buildServiceNotification(this, getStatusText(prefs.getLastLocation()?.accuracy))
         )
 
         displayName = prefs.getDisplayName()
-
-        FirebaseRepository.listenToCircle { members ->
+        circleListener = FirebaseRepository.listenToCircle { members ->
             circleMembers = members
             Log.d(TAG, "Circle updated: ${members.size} members")
         }
@@ -61,20 +114,31 @@ class LocationService : Service() {
         buildLocationCallback()
         startLocationUpdates()
 
-        // Set up crash detection
-        crashDetector = CrashDetector(this) { force -> onCrashDetected(force) }
+        // Set up detectors
+        crashDetector = CrashDetector(this) { onCrashDetected() }
         crashDetector.start()
-
-        // Set up shake-to-SOS detection
         shakeDetector = ShakeDetector(this) { onShakeDetected() }
         shakeDetector.start()
+
+        // Register for GPS status changes
+        ContextCompat.registerReceiver(
+            this, gpsStatusReceiver,
+            IntentFilter(LocationManager.PROVIDERS_CHANGED_ACTION),
+            ContextCompat.RECEIVER_NOT_EXPORTED
+        )
+
+        // Register for Network changes
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        val nr = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET).build()
+        cm.registerNetworkCallback(nr, networkCallback)
 
         Log.d(TAG, "LocationService started.")
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.getBooleanExtra("trigger_sos_gesture", false) == true) {
-            onGestureSosDetected()
+        when {
+            intent?.getBooleanExtra("trigger_sos_button", false) == true  -> triggerSingleSos("SOS has been pressed", manual = true)
+            intent?.getBooleanExtra("trigger_sos_gesture", false) == true -> onGestureSosDetected()
         }
         return START_STICKY
     }
@@ -84,6 +148,19 @@ class LocationService : Service() {
         stopLocationUpdates()
         crashDetector.stop()
         shakeDetector.stop()
+        circleListener?.remove()
+        serviceScope.cancel()
+        try {
+            unregisterReceiver(gpsStatusReceiver)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error unregistering gpsStatusReceiver: ${e.message}")
+        }
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        try {
+            cm.unregisterNetworkCallback(networkCallback)
+        } catch (e: Exception) {
+            Log.e(TAG, "Error unregistering networkCallback: ${e.message}")
+        }
         Log.d(TAG, "LocationService stopped.")
     }
 
@@ -99,11 +176,15 @@ class LocationService : Service() {
 
     @Suppress("MissingPermission")
     private fun startLocationUpdates() {
-        val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, UPDATE_MS)
-            .setMinUpdateIntervalMillis(FASTEST_MS)
-            .setWaitForAccurateLocation(true)
-            .build()
-        fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+        try {
+            val request = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, UPDATE_MS)
+                .setMinUpdateIntervalMillis(FASTEST_MS)
+                .setWaitForAccurateLocation(true)
+                .build()
+            fusedClient.requestLocationUpdates(request, locationCallback, Looper.getMainLooper())
+        } catch (e: SecurityException) {
+            Log.e(TAG, "Location permission not granted — cannot start updates: ${e.message}")
+        }
     }
 
     private fun stopLocationUpdates() {
@@ -111,18 +192,149 @@ class LocationService : Service() {
     }
 
     private fun onNewLocation(loc: Location) {
-        val lat = loc.latitude
-        val lon = loc.longitude
-        val acc = loc.accuracy
-        prefs.saveLastLocation(LocationModel(lat, lon, acc, System.currentTimeMillis()))
-        
+        val fix = LocationModel(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
+        currentFix = fix
+        prefs.saveLastLocation(fix)
+
+        // Place name + Firestore writes, throttled so we don't geocode / write every 5–10 s
+        serviceScope.launch { syncLocation(fix) }
+
         sendBroadcast(Intent(ACTION_LOCATION_UPDATE).apply {
-            putExtra("latitude",  lat)
-            putExtra("longitude", lon)
+            setPackage(packageName)          // only our own app may receive the user's position
+            putExtra("latitude",  fix.latitude)
+            putExtra("longitude", fix.longitude)
+            putExtra("accuracy",  fix.accuracy)
+            putExtra("source",    locationSource())
         })
+
+        // Update notification with new accuracy
+        updateNotificationStatus(fix.accuracy)
     }
 
-    private fun onCrashDetected(force: Float) {
+    // Synchronized: fixes are processed one at a time, which also keeps Nominatim
+    // below its 1 request/second limit.
+    @Synchronized
+    private fun syncLocation(fix: LocationModel) {
+        val (lat, lon) = fix.latitude to fix.longitude
+        val address = resolvePlaceName(lat, lon)
+
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val db  = FirebaseFirestore.getInstance()
+        val data = hashMapOf<String, Any>(
+            "userId"    to uid,
+            "userName"  to displayName,
+            "latitude"  to lat,
+            "longitude" to lon,
+            "accuracy"  to fix.accuracy.toDouble(),
+            "address"   to address,
+            "timestamp" to fix.timestamp
+        )
+
+        // ── 1. Live position (overwrite — admin sees current pin) ─────────────
+        val live = lastLive
+        if (GeoUtils.shouldWrite(live?.latitude, live?.longitude, live?.timestamp ?: 0L,
+                lat, lon, fix.timestamp, LIVE_MIN_MOVE_M, LIVE_MAX_INTERVAL_MS)) {
+            lastLive = fix
+            db.collection("live_locations").document(uid).set(data)
+                .addOnFailureListener { e -> Log.e(TAG, "live_locations write failed: ${e.message}") }
+        }
+
+        // ── 2. Location history (append — only GPS-quality fixes, only when moved) ──
+        val hist = lastHistory
+        if (fix.accuracy <= HISTORY_MAX_ACCURACY_M &&
+            GeoUtils.shouldWrite(hist?.latitude, hist?.longitude, hist?.timestamp ?: 0L,
+                lat, lon, fix.timestamp, HISTORY_MIN_MOVE_M, HISTORY_MAX_INTERVAL_MS)) {
+            lastHistory = fix
+            db.collection("location_history").document(uid).collection("points").add(data)
+                .addOnFailureListener { e -> Log.e(TAG, "location_history write failed: ${e.message}") }
+        }
+    }
+
+    /** Returns the cached place name, re-geocoding only after moving [GEOCODE_MIN_MOVE_M]. */
+    private fun resolvePlaceName(lat: Double, lon: Double): String {
+        val at     = geocodedAt
+        val cached = cachedLocationName
+        if (cached != null && at != null &&
+            GeoUtils.distanceMeters(at.first, at.second, lat, lon) < GEOCODE_MIN_MOVE_M) {
+            return cached
+        }
+        val name = SmsHelper.getLocationName(lat, lon)
+        cachedLocationName = name
+        geocodedAt = lat to lon
+        return name
+    }
+
+    private fun locationSource(): String = when {
+        isGpsEnabled && isNetworkAvailable() -> "GPS+Network"
+        isGpsEnabled                         -> "GPS-Offline"
+        else                                 -> "Network"
+    }
+
+    private fun checkGpsStatus() {
+        val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+        val currentlyEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+
+        if (isGpsEnabled && !currentlyEnabled) {
+            Log.w(TAG, "GPS Provider was DISABLED. Triggering SMS Fallback...")
+            triggerGpsDisabledSms()
+        }
+
+        isGpsEnabled = currentlyEnabled
+        updateNotificationStatus(prefs.getLastLocation()?.accuracy)
+    }
+
+    private fun isNetworkAvailable(): Boolean {
+        val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val nw = cm.activeNetwork ?: return false
+            val actNw = cm.getNetworkCapabilities(nw) ?: return false
+            return actNw.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                   actNw.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                   actNw.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        } else {
+            @Suppress("DEPRECATION")
+            val ni = cm.activeNetworkInfo
+            return ni != null && ni.isConnected
+        }
+    }
+
+    private fun getStatusText(accuracy: Float?): String {
+        val networkActive = isNetworkAvailable()
+        val gpsActive = isGpsEnabled
+
+        return when {
+            gpsActive && networkActive -> "A-GPS Mode: ${accuracy?.toInt() ?: "---"}m"
+            gpsActive && !networkActive -> "GPS Mode: ${accuracy?.toInt() ?: "---"}m"
+            !gpsActive && !networkActive -> "SMS Fallback Mode Activated"
+            else -> "GPS Disabled - Network Only"
+        }
+    }
+
+    private fun updateNotificationStatus(accuracy: Float?) {
+        val statusText = getStatusText(accuracy)
+        NotificationHelper.updateServiceNotification(this, statusText)
+    }
+
+    private fun triggerGpsDisabledSms() {
+        val emergencyNums = prefs.getAllEmergencyNumbers()
+        if (emergencyNums.isEmpty()) return
+
+        val last = prefs.getLastLocation()
+        serviceScope.launch {
+            val place    = last?.let { SmsHelper.getLocationName(it.latitude, it.longitude) }
+            val location = SmsHelper.formatSosLocation(place, System.currentTimeMillis() - (last?.timestamp ?: 0L))
+            val fullDetails = "${prefs.getDisplayName()} GPS turned off. Location: $location"
+            emergencyNums.forEach { num -> SmsHelper.sendSms(this@LocationService, num, fullDetails) }
+        }
+
+        triggerSingleSos("GPS TURNED OFF!")
+
+        handler.post {
+            Toast.makeText(this, "GPS OFF: Alert sent to ${emergencyNums.size} contact(s)", Toast.LENGTH_LONG).show()
+        }
+    }
+
+    private fun onCrashDetected() {
         vibratePhone()
         triggerSingleSos("CRASH DETECTED!")
     }
@@ -130,7 +342,7 @@ class LocationService : Service() {
     private fun onShakeDetected() {
         triggerSingleSos("SHAKE SOS!")
     }
-    
+
     private fun onGestureSosDetected() {
         triggerSingleSos("GESTURE SOS!")
     }
@@ -151,41 +363,147 @@ class LocationService : Service() {
         }
     }
 
-    private fun triggerSingleSos(reason: String) {
+    /**
+     * Sends an SOS by SMS to circle members + emergency contacts, and to Firestore
+     * (or the offline queue). Automatic triggers are rate-limited; [manual] ones never are.
+     */
+    private fun triggerSingleSos(reason: String, manual: Boolean = false) {
         val now = System.currentTimeMillis()
-        
-        // Check if we are in the 10-minute cooldown period after sending 5 messages
-        if (messagesSentCount >= SOS_MESSAGE_LIMIT) {
-            if (now - lastSosStartTime < COOLDOWN_MS) {
-                Log.d(TAG, "SOS blocked by 10-minute cooldown")
-                handler.post { Toast.makeText(this, "SOS Cooldown (10m) active", Toast.LENGTH_SHORT).show() }
-                return
+        if (!sosLimiter.tryAcquire(now, manual)) {
+            Log.w(TAG, "Automatic SOS ($reason) suppressed — limit reached, cooling down")
+            return
+        }
+
+        val uid               = FirebaseAuth.getInstance().currentUser?.uid
+        val countSuffix       = if (manual) "" else " ${sosLimiter.countLabel()}"
+        val emergencyContacts = prefs.getAllEmergencyContacts()   // name + number pairs
+        val members           = circleMembers.toList()
+
+        // ── Do ALL heavy work (location, SMS, Firestore) off the main thread ──
+        serviceScope.launch {
+            // 1. Resolve best available location (null = no fix at all)
+            val fix = getBestLocation()
+            val lat = fix?.latitude  ?: 0.0
+            val lon = fix?.longitude ?: 0.0
+            Log.d(TAG, "triggerSingleSos location: $fix")
+
+            // 2. Resolve place name for SMS, flagging stale fixes
+            val place    = fix?.let { resolvePlaceName(it.latitude, it.longitude) }
+            val location = SmsHelper.formatSosLocation(place, now - (fix?.timestamp ?: now))
+
+            // 3. Send SMS to circle members + emergency contacts
+            members.filter { it.phone.isNotBlank() }.forEachIndexed { idx, m ->
+                val msg = SmsHelper.buildSosMessage(displayName, lat, lon, reason,
+                    recipientName = m.name, templateIndex = idx,
+                    locationLink = location) + countSuffix
+                SmsHelper.sendSms(this@LocationService, m.phone, msg)
+            }
+            emergencyContacts.forEachIndexed { idx, (contactName, contactNum) ->
+                val msg = SmsHelper.buildSosMessage(displayName, lat, lon, reason,
+                    recipientName = contactName,
+                    templateIndex = (members.size + idx),
+                    locationLink = location) + countSuffix
+                SmsHelper.sendSms(this@LocationService, contactNum, msg)
+            }
+
+            // 4. Write SOS to Firestore (needs a signed-in user — rules reject anything else)
+            if (uid == null) {
+                Log.w(TAG, "Not signed in — SOS sent by SMS only")
+                return@launch
+            }
+            val sos = OfflineQueueManager.OfflineSos(
+                userId = uid, userName = displayName,
+                latitude = lat, longitude = lon,
+                reason = reason, status = "pending", timestamp = now,
+                locationKnown = fix != null
+            )
+            if (isNetworkAvailable()) {
+                try {
+                    FirebaseRepository.submitSos(sos)
+                    Log.d(TAG, "SOS written to Firestore OK ($lat, $lon)")
+                } catch (e: Exception) {
+                    Log.e(TAG, "SOS Firestore write failed — queueing: ${e.message}")
+                    OfflineQueueManager.queueSos(this@LocationService, sos)
+                }
             } else {
-                // Cooldown expired, reset count
-                messagesSentCount = 0
+                OfflineQueueManager.queueSos(this@LocationService, sos)
+                Log.w(TAG, "SOS queued offline (no internet). Will sync when online.")
             }
         }
 
-        // Start tracking time on the first message of the set
-        if (messagesSentCount == 0) {
-            lastSosStartTime = now
-        }
-
-        messagesSentCount++
-        
-        val loc = prefs.getLastLocation() ?: return
-        val msg = "${SmsHelper.RESCUE_PREFIX}${displayName}|${loc.latitude}|${loc.longitude}" +
-                  "\n\u26A0\uFE0F $reason ($messagesSentCount/$SOS_MESSAGE_LIMIT)\n" +
-                  "https://www.openstreetmap.org/?mlat=${loc.latitude}&mlon=${loc.longitude}&zoom=16"
-
-        circleMembers.forEach { m -> SmsHelper.sendSms(this, m.phone, msg) }
-        
-        handler.post { 
-            Toast.makeText(this, "🚨 SOS $messagesSentCount Sent!", Toast.LENGTH_SHORT).show() 
-        }
+        val label = if (manual) "🚨 SOS Sent!" else "🚨 SOS ${sosLimiter.countLabel()} Sent!"
+        handler.post { Toast.makeText(this, label, Toast.LENGTH_SHORT).show() }
         vibratePhone()
         prefs.setEmergencyMode(true)
-        
-        Log.d(TAG, "SOS $messagesSentCount sent due to $reason")
+    }
+
+    /**
+     * Returns the best available fix, or null if there is none at all.
+     * Resolution order:
+     *  1. In-memory currentFix  (freshest live GPS fix)
+     *  2. SharedPrefs last saved fix  (persists across restarts)
+     *  3. FusedLocationProvider.lastLocation  (OS-cached fix)
+     *  4. FusedLocationProvider.getCurrentLocation  (active fix, up to 10 s wait)
+     */
+    @Suppress("MissingPermission")
+    private suspend fun getBestLocation(): LocationModel? {
+        // 1. In-memory (set on every onNewLocation callback)
+        currentFix?.let { return it }
+
+        // 2. Prefs (survives process death)
+        prefs.getLastLocation()?.let { return it }
+
+        // 3. FusedClient.lastLocation
+        try {
+            val loc = withTimeoutOrNull(3_000L) { fusedClient.lastLocation.await() }
+            if (loc != null) {
+                Log.d(TAG, "getBestLocation: used fused lastLocation")
+                return LocationModel(loc.latitude, loc.longitude, loc.accuracy, loc.time)
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "fused lastLocation failed: ${e.message}")
+        }
+
+        // 4. getCurrentLocation — active fix request (up to 10 s, useful for cold-start)
+        val cts = CancellationTokenSource()
+        try {
+            val loc = withTimeoutOrNull(10_000L) {
+                fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token).await()
+            }
+            if (loc != null) {
+                Log.d(TAG, "getBestLocation: used getCurrentLocation")
+                val fix = LocationModel(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
+                prefs.saveLastLocation(fix)
+                return fix
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "getCurrentLocation failed: ${e.message}")
+        } finally {
+            cts.cancel()
+        }
+
+        Log.e(TAG, "getBestLocation: no location available")
+        return null
+    }
+
+    // ─── Flush offline queue to Firestore ────────────────────────────────────
+
+    private fun flushOfflineQueue() {
+        if (!OfflineQueueManager.hasPending(this)) return
+        Log.d(TAG, "Network restored — flushing offline queue…")
+        serviceScope.launch {
+            try {
+                val (sosCount, reportCount) = FirebaseRepository.flushOfflineQueue(this@LocationService)
+                if (sosCount + reportCount > 0) handler.post {
+                    Toast.makeText(
+                        this@LocationService,
+                        "Synced $sosCount offline SOS alert(s) and $reportCount report(s) to admin",
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            } catch (e: Exception) {
+                Log.e(TAG, "Offline queue flush failed (will retry): ${e.message}")
+            }
+        }
     }
 }
