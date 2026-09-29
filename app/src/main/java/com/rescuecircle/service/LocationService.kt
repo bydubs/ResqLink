@@ -17,7 +17,6 @@ import com.google.android.gms.location.*
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
-import com.rescuecircle.model.CircleMember
 import com.rescuecircle.model.LocationModel
 import com.rescuecircle.model.LocationUpdate
 import com.rescuecircle.repository.FirestoreLocationRepository
@@ -57,8 +56,6 @@ class LocationService : Service() {
     private lateinit var crashDetector:    CrashDetector
     private lateinit var shakeDetector:    ShakeDetector
 
-    private var circleListener:  ListenerRegistration? = null
-    private var circleMembers:   List<CircleMember> = emptyList()
     private var displayName:     String             = "User"
     @Volatile private var currentFix: LocationModel? = null   // always the freshest GPS fix
 
@@ -110,10 +107,6 @@ class LocationService : Service() {
         )
 
         displayName = prefs.getDisplayName()
-        circleListener = FirebaseRepository.listenToCircle { members ->
-            circleMembers = members
-            Log.d(TAG, "Circle updated: ${members.size} members")
-        }
 
         fusedClient = LocationServices.getFusedLocationProviderClient(this)
         buildLocationCallback()
@@ -153,7 +146,6 @@ class LocationService : Service() {
         stopLocationUpdates()
         crashDetector.stop()
         shakeDetector.stop()
-        circleListener?.remove()
         serviceScope.cancel()
         try {
             unregisterReceiver(gpsStatusReceiver)
@@ -372,7 +364,7 @@ class LocationService : Service() {
     }
 
     /**
-     * Sends an SOS by SMS to circle members + emergency contacts, and to Firestore
+     * Sends an SOS by SMS to the emergency contacts, and to Firestore
      * (or the offline queue). Automatic triggers are rate-limited; [manual] ones never are.
      */
     private fun triggerSingleSos(reason: String, manual: Boolean = false) {
@@ -385,7 +377,6 @@ class LocationService : Service() {
         val uid               = FirebaseAuth.getInstance().currentUser?.uid
         val countSuffix       = if (manual) "" else " ${sosLimiter.countLabel()}"
         val emergencyContacts = prefs.getAllEmergencyContacts()   // name + number pairs
-        val members           = circleMembers.toList()
 
         // ── Do ALL heavy work (location, SMS, Firestore) off the main thread ──
         serviceScope.launch {
@@ -399,17 +390,12 @@ class LocationService : Service() {
             val place    = fix?.let { resolvePlaceName(it.latitude, it.longitude) }
             val location = SmsHelper.formatSosLocation(place, now - (fix?.timestamp ?: now))
 
-            // 3. Send SMS to circle members + emergency contacts
-            members.filter { it.phone.isNotBlank() }.forEachIndexed { idx, m ->
-                val msg = SmsHelper.buildSosMessage(displayName, lat, lon, reason,
-                    recipientName = m.name, templateIndex = idx,
-                    locationLink = location) + countSuffix
-                SmsHelper.sendSms(this@LocationService, m.phone, msg)
-            }
+            // 3. Send SMS to the user's emergency contacts
+            if (emergencyContacts.isEmpty()) Log.w(TAG, "No emergency contacts set — no SOS SMS to send")
             emergencyContacts.forEachIndexed { idx, (contactName, contactNum) ->
                 val msg = SmsHelper.buildSosMessage(displayName, lat, lon, reason,
                     recipientName = contactName,
-                    templateIndex = (members.size + idx),
+                    templateIndex = idx,
                     locationLink = location) + countSuffix
                 SmsHelper.sendSms(this@LocationService, contactNum, msg)
             }

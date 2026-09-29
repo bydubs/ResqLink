@@ -20,7 +20,7 @@ import com.rescuecircle.ui.admin.AdminDashboardActivity
  * Handles rescuecircle://sos?name=X&lat=Y&lon=Z&ts=T&reason=R deep-links
  * embedded in offline SOS SMS messages.
  *
- * When someone (admin or circle member) taps the link in the SMS,
+ * When someone (admin or emergency contact) taps the link in the SMS,
  * this activity opens, auto-saves the SOS to Firestore, and shows
  * the sender's map location.
  */

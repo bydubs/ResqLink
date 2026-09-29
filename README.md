@@ -53,7 +53,7 @@ user data, per `firestore.rules`) until approved. Approve in the Firebase consol
 
 1. Triggers: SOS button (never rate-limited), crash, shake, gesture, GPS switched off
    (automatic triggers: max 5 per 10 minutes).
-2. SMS to every circle member + emergency contact — works with no internet.
+2. SMS to each of the user's emergency contacts (up to 3, set in the profile) — works with no internet.
 3. Firestore `sos_requests` write, or queued offline and synced when the network returns.
 
 SMS format (one of three rotating templates):

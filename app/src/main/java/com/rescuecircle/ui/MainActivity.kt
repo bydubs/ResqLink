@@ -20,7 +20,6 @@ import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityMainBinding
 import com.rescuecircle.databinding.DialogSosConfirmBinding
-import com.rescuecircle.model.CircleMember
 import com.rescuecircle.model.SosStatus
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
@@ -121,11 +120,8 @@ class MainActivity : AppCompatActivity() {
         sosTrackPoints.clear()
         b.mapView.invalidate()
     }
-    private val memberMarkers     = mutableMapOf<String, Marker>()
-    private var circleListener:  ListenerRegistration? = null
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var sosStatusSubscription: Subscription? = null
-    private var circleMembers:  List<CircleMember>    = emptyList()
 
     private lateinit var gpsReceiver: BroadcastReceiver
     private var rotationOverlay: RotationGestureOverlay? = null
@@ -165,7 +161,6 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         b.mapView.onResume()
-        startCircleListener()
         startSosStatusListener()
         updateStatusCard()
     }
@@ -175,7 +170,6 @@ class MainActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         b.mapView.onDetach()
-        circleListener?.remove()
         sosStatusSubscription?.cancel()
         try { unregisterReceiver(gpsReceiver) } catch (_: Exception) {}
     }
@@ -247,28 +241,6 @@ class MainActivity : AppCompatActivity() {
         }
         myMarker!!.position = pt
         b.mapView.invalidate()
-    }
-
-    private fun addOrUpdateMemberMarker(m: CircleMember) {
-        if (m.latitude == 0.0) return
-        val pt     = GeoPoint(m.latitude, m.longitude)
-        val marker = memberMarkers.getOrPut(m.id) {
-            Marker(b.mapView).also { mk ->
-                mk.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                b.mapView.overlays.add(mk)
-            }
-        }
-        marker.position = pt
-        marker.title    = m.name + if (m.inEmergency) " 🚨" else ""
-        b.mapView.invalidate()
-    }
-
-    private fun startCircleListener() {
-        circleListener?.remove()
-        circleListener = FirebaseRepository.listenToCircle { members ->
-            circleMembers = members
-            members.forEach { addOrUpdateMemberMarker(it) }
-        }
     }
 
     // ── Listen to user's own SOS status in Firestore ─────────────────────────

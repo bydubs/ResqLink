@@ -83,7 +83,7 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 
 | ID | Test | Steps | Expected |
 |---|---|---|---|
-| SOS-01 | SOS button | Press the SOS button with internet on | SMS goes to every circle member and the emergency contact, and a `sos_requests` document is created with status `pending` |
+| SOS-01 | SOS button | Press the SOS button with internet on | SMS goes to each emergency contact, and a `sos_requests` document is created with status `pending` |
 | SOS-02 | SOS without internet | Turn on airplane mode, then Wi-Fi off and SMS available, press SOS | SMS still sends; the SOS is queued |
 | SOS-03 | Offline sync | Turn the network back on after SOS-02 | The queued SOS appears in Firestore |
 | SOS-04 | No GPS fix | Trigger SOS with location off | SMS says "Location unavailable (no GPS fix)" and never sends 0,0 |
@@ -91,7 +91,7 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 | SOS-06 | Shake trigger | Shake the phone as designed | An automatic SOS fires |
 | SOS-07 | Crash trigger | Simulate a crash detection event | An automatic SOS fires |
 | SOS-08 | Rate limit | Fire automatic triggers more than 5 times in 10 minutes | The limit stops further automatic SOS; the SOS button is never limited |
-| SOS-09 | Receive SOS text | Send a correctly formatted SOS SMS to a circle member's phone | The location appears on that member's map |
+| SOS-09 | Receive SOS text | Send a correctly formatted SOS SMS to a signed-in, online phone | The SOS appears on the admin dashboard, and the phone shows an SOS notification |
 | SOS-10 | Responder status | While an SOS is pending, have an admin tap Respond | The user's home screen shows "Incoming Responder" with the responder name |
 | SOS-11 | Completion | Admin marks the SOS done | User's home screen returns to All Clear |
 | SOS-12 | SMS relay while signed in | Signed-in online phone receives a `RESCUE\|name\|lat\|lon` text | An SOS appears in `sos_requests` with `source` `sms_received` and `relayedBy` set to that account's uid |
@@ -110,9 +110,7 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 | REP-02 | Offline report | Submit a report in airplane mode, then reconnect | The report is queued and then appears in Firestore |
 | REP-04 | Long text | Enter a description over 1000 characters and submit | The report is saved with the description cut to 1000 characters, and does not fail |
 | REP-03 | Type buttons | Open Report Incident | Six types are shown: Fire, Crime, Medical, Flood, Road Accident, Other, with icons |
-| CIR-01 | Add circle member | Add a member | The member appears on the list and the map |
-| CIR-02 | Member location | Member B moves | A sees B's marker update |
-| CIR-03 | Remove member | Remove a member | They disappear from the list and map |
+| EMC-01 | Emergency contacts | Set up to 3 emergency contacts in the profile, then trigger an SOS | Each contact receives the SOS SMS |
 | LOC-02 | Live location published | Use a user phone with sharing on and move | The `live_locations/{uid}` document updates and the admin pin follows |
 | LOC-03 | Location history | Move more than about 25 m with a good GPS fix | A point is appended under `location_history/{uid}/points`, and the SOS trail on the admin map draws from it |
 | HOT-01 | Hotlines | Open Hotlines and tap a number | The dialer opens with that number |

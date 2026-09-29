@@ -5,7 +5,6 @@ import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
-import com.rescuecircle.model.CircleMember
 import android.content.Context
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -161,44 +160,5 @@ object FirebaseRepository {
         OfflineQueueManager.removeReports(ctx, pendingReports)
         Log.d(TAG, "Flushed ${pendingSos.size} SOS + ${pendingReports.size} report(s).")
         pendingSos.size to pendingReports.size
-    }
-
-    // ── CIRCLE MEMBERS ─────────────────────────────────────────
-
-    suspend fun addCircleMember(member: CircleMember) {
-        val uid = uid ?: return
-        val ref = db.collection(COL_USERS).document(uid).collection("circle").document()
-        val withId = member.copy(id = ref.id)
-        ref.set(withId.toMap()).await()
-    }
-
-    suspend fun removeCircleMember(memberId: String) {
-        val uid = uid ?: return
-        db.collection(COL_USERS).document(uid).collection("circle").document(memberId).delete().await()
-    }
-
-    fun updateMemberLocationByPhone(phone: String, lat: Double, lon: Double) {
-        val uid = uid ?: return
-        db.collection(COL_USERS).document(uid).collection("circle")
-            .whereEqualTo("phone", phone).get()
-            .addOnSuccessListener { snap ->
-                snap.documents.firstOrNull()?.reference?.update(
-                    mapOf("latitude" to lat, "longitude" to lon,
-                          "lastSeen" to System.currentTimeMillis(), "inEmergency" to true)
-                )
-            }
-    }
-
-    fun listenToCircle(onChange: (List<CircleMember>) -> Unit): ListenerRegistration? {
-        val uid = uid ?: return null
-        return db.collection(COL_USERS).document(uid).collection("circle")
-            .addSnapshotListener { snap, err ->
-                if (err != null) return@addSnapshotListener
-                val members = snap?.documents?.mapNotNull { doc ->
-                    @Suppress("UNCHECKED_CAST")
-                    (doc.data as? Map<String, Any>)?.let { CircleMember.fromMap(doc.id, it) }
-                } ?: emptyList()
-                onChange(members)
-            }
     }
 }

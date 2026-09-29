@@ -92,11 +92,6 @@ class SmsReceiver : BroadcastReceiver() {
                 }
             }
 
-            // 2. Update Firestore member location (if logged in as user)
-            if (FirebaseRepository.currentUser != null) {
-                FirebaseRepository.updateMemberLocationByPhone(phone, lat, lon)
-            }
-
             // 3. Show heads-up SOS notification
             NotificationHelper.showSosNotification(context, name, lat, lon)
 
