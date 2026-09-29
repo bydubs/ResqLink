@@ -21,6 +21,7 @@ import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityMainBinding
 import com.rescuecircle.databinding.DialogSosConfirmBinding
 import com.rescuecircle.model.CircleMember
+import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.receiver.SmsReceiver
 import com.rescuecircle.service.LocationService
 import com.rescuecircle.utils.*
@@ -277,18 +278,18 @@ class MainActivity : AppCompatActivity() {
                 if (err != null || snap == null) return@addSnapshotListener
                 // Find the most recent non-completed request
                 val active = snap.documents
-                    .filter { it.getString("status") != "completed" }
+                    .filter { ReportStatus.fromRaw(it.getString("status")) != ReportStatus.COMPLETED }
                     .maxByOrNull { it.getLong("timestamp") ?: 0L }
-            when (active?.getString("status")) {
-                "responding" -> {
-                    val responder = active.getString("responderName") ?: "Responder"
-                    val rLat = active.getDouble("responderLat")
-                    val rLon = active.getDouble("responderLon")
+            when (ReportStatus.fromRaw(active?.getString("status"))) {
+                ReportStatus.RESPONDING -> {
+                    val responder = active?.getString("responderName") ?: "Responder"
+                    val rLat = active?.getDouble("responderLat")
+                    val rLon = active?.getDouble("responderLon")
                     val locText = if (rLat != null && rLon != null)
                         "${"%.4f".format(rLat)}, ${"%.4f".format(rLon)}" else ""
                     showResponderStatus(responder, locText)
                 }
-                "pending" -> {
+                ReportStatus.PENDING -> {
                     prefs.setEmergencyMode(true)
                     updateStatusCard()
                 }

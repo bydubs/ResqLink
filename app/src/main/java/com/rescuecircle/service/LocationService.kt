@@ -19,6 +19,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.model.CircleMember
 import com.rescuecircle.model.LocationModel
+import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.utils.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.tasks.await
@@ -414,7 +415,7 @@ class LocationService : Service() {
             val sos = OfflineQueueManager.OfflineSos(
                 userId = uid, userName = displayName,
                 latitude = lat, longitude = lon,
-                reason = reason, status = "pending", timestamp = now,
+                reason = reason, status = ReportStatus.PENDING.raw, timestamp = now,
                 locationKnown = fix != null
             )
             if (isNetworkAvailable()) {

@@ -17,6 +17,7 @@ import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityReportIncidentBinding
 import com.rescuecircle.model.IncidentType
+import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.utils.AppScope
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.OfflineQueueManager
@@ -310,7 +311,7 @@ class ReportIncidentActivity : AppCompatActivity() {
             latitude      = userLat,
             longitude     = userLon,
             address       = if (locationAcquired) SmsHelper.formatCoords(userLat, userLon) else "Unknown",
-            status        = "pending",
+            status        = ReportStatus.PENDING.raw,
             timestamp     = System.currentTimeMillis()
         )
 

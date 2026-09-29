@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
+import com.rescuecircle.model.ReportStatus
 
 /**
  * Persists pending Firestore writes (reports + SOS) to SharedPreferences when offline.
@@ -90,7 +91,7 @@ object OfflineQueueManager {
         val latitude:      Double  = 0.0,
         val longitude:     Double  = 0.0,
         val address:       String  = "",
-        val status:        String  = "pending",
+        val status:        String  = ReportStatus.PENDING.raw,
         val timestamp:     Long    = System.currentTimeMillis()
     ) {
         fun toMap(): Map<String, Any> = mapOf(
@@ -116,7 +117,7 @@ object OfflineQueueManager {
         val latitude:  Double = 0.0,
         val longitude: Double = 0.0,
         val reason:    String = "",
-        val status:    String = "pending",
+        val status:    String = ReportStatus.PENDING.raw,
         val timestamp: Long   = System.currentTimeMillis(),
         val locationKnown: Boolean = true
     ) {

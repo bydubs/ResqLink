@@ -18,6 +18,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.databinding.ActivityAdminNavigationBinding
 import com.rescuecircle.model.NavigationRequest
+import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.OpenRouteServiceHelper
 import com.rescuecircle.utils.ProximityMode
@@ -224,7 +225,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         b.btnMarkDoneNav.isEnabled = false
         db.collection(collection).document(incidentDocId)
             .update(mapOf(
-                "status"        to "completed",
+                "status"        to ReportStatus.COMPLETED.raw,
                 "responderName" to FieldValue.delete(),
                 "responderLat"  to FieldValue.delete(),
                 "responderLon"  to FieldValue.delete()

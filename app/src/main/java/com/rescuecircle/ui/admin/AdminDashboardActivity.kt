@@ -18,6 +18,7 @@ import com.google.firebase.firestore.Query
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminDashboardBinding
 import com.rescuecircle.model.IncidentType
+import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -99,7 +100,7 @@ class AdminDashboardActivity : AppCompatActivity() {
     private fun startSosListener() {
         sosListener?.remove()
         sosListener = db.collection("sos_requests")
-            .whereEqualTo("status", "pending")
+            .whereEqualTo("status", ReportStatus.PENDING.raw)
             .addSnapshotListener { snap, err ->
                 if (err != null) { Log.e("AdminDashboard", "SOS listener error: ${err.message}"); return@addSnapshotListener }
                 val docs = (snap?.documents ?: emptyList())
@@ -202,7 +203,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                             setPadding(16, 0, 0, 0)
                             setOnClickListener {
                                 db.collection("sos_requests").document(doc.id)
-                                    .update("status", "completed")
+                                    .update("status", ReportStatus.COMPLETED.raw)
                                     .addOnFailureListener { e -> Log.e("AdminDashboard", "Dismiss SOS error: ${e.message}") }
                             }
                         }
@@ -282,17 +283,19 @@ class AdminDashboardActivity : AppCompatActivity() {
                 var completed  = 0
 
                 for (doc in sosSnap) {
-                    when (doc.getString("status")) {
-                        "pending"    -> immediate++
-                        "responding" -> responding++
-                        "completed"  -> completed++
+                    when (ReportStatus.fromRaw(doc.getString("status"))) {
+                        ReportStatus.PENDING    -> immediate++
+                        ReportStatus.RESPONDING -> responding++
+                        ReportStatus.COMPLETED  -> completed++
+                        else -> {}
                     }
                 }
                 for (doc in reportsSnap) {
-                    when (doc.getString("status")) {
-                        "responding"           -> responding++
-                        "completed"            -> completed++
-                        "immediate", "pending" -> immediate++
+                    when (ReportStatus.fromRaw(doc.getString("status"))) {
+                        ReportStatus.RESPONDING -> responding++
+                        ReportStatus.COMPLETED  -> completed++
+                        ReportStatus.IMMEDIATE, ReportStatus.PENDING -> immediate++
+                        else -> {}
                     }
                 }
 
@@ -304,10 +307,10 @@ class AdminDashboardActivity : AppCompatActivity() {
                 // ── "Requesting Help" rows — mix SOS + active reports ────────────
                 // SOS pending first, then responding SOS, then active reports
                 val activeSos = sosSnap.documents
-                    .filter { it.getString("status") in listOf("pending", "responding") }
+                    .filter { ReportStatus.fromRaw(it.getString("status")) in listOf(ReportStatus.PENDING, ReportStatus.RESPONDING) }
 
                 val activeReports = reportsSnap.documents
-                    .filter { it.getString("status") !in listOf("completed", null) }
+                    .filter { ReportStatus.fromRaw(it.getString("status")).let { s -> s != null && s != ReportStatus.COMPLETED } }
 
                 // Merge: SOS first (more urgent), then reports; take up to 4
                 val combined = (activeSos + activeReports).take(4)
@@ -336,15 +339,15 @@ class AdminDashboardActivity : AppCompatActivity() {
                             row.root.visibility = View.VISIBLE
 
                             val isSosDoc = doc.reference.parent.id == "sos_requests"
-                            val status   = doc.getString("status") ?: "pending"
+                            val status   = ReportStatus.fromRaw(doc.getString("status")) ?: ReportStatus.PENDING
                             val userName = doc.getString("userName")?.takeIf { it.isNotBlank() }
                                 ?: doc.getString("userId")?.takeLast(9)
                                 ?: doc.id.take(9)
 
                             // Prefix icon:  for SOS,  for active report responding
                             val icon = when {
-                                isSosDoc && status == "pending"    -> ""
-                                isSosDoc && status == "responding" -> ""
+                                isSosDoc && status == ReportStatus.PENDING    -> ""
+                                isSosDoc && status == ReportStatus.RESPONDING -> ""
                                 else                               -> ""
                             }
                             row.userId.text  = "$icon $userName"

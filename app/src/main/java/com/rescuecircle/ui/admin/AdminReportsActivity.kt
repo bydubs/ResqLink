@@ -19,6 +19,8 @@ import com.google.firebase.firestore.Query
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminReportsBinding
 import com.rescuecircle.model.IncidentType
+import com.rescuecircle.model.Report
+import com.rescuecircle.model.ReportStatus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
@@ -170,14 +172,14 @@ class AdminReportsActivity : AppCompatActivity() {
                             repeat(reportDocs.size) { reportIsSos.add(false) }
                         }
                         "completed" -> {
-                            reportDocs.addAll(db.collection("reports").whereEqualTo("status","completed").limit(50).get().await().documents.sortedByDescending { it.getLong("timestamp") ?: 0L })
+                            reportDocs.addAll(db.collection("reports").whereEqualTo("status", ReportStatus.COMPLETED.raw).limit(50).get().await().documents.sortedByDescending { it.getLong("timestamp") ?: 0L })
                             repeat(reportDocs.size) { reportIsSos.add(false) }
                         }
                         "active" -> {
-                            val p = db.collection("reports").whereEqualTo("status","pending").limit(20).get().await()
-                            val r = db.collection("reports").whereEqualTo("status","responding").limit(20).get().await()
-                            val i = db.collection("reports").whereEqualTo("status","immediate").limit(20).get().await()
-                            reportDocs.addAll((p.documents + r.documents + i.documents).sortedByDescending { it.getLong("timestamp") ?: 0L })
+                            val active = ReportStatus.activeStatuses.flatMap { s ->
+                                db.collection("reports").whereEqualTo("status", s.raw).limit(20).get().await().documents
+                            }
+                            reportDocs.addAll(active.sortedByDescending { it.getLong("timestamp") ?: 0L })
                             repeat(reportDocs.size) { reportIsSos.add(false) }
                         }
                         IncidentType.FIRE.raw, IncidentType.CRIME.raw -> {
@@ -204,28 +206,25 @@ class AdminReportsActivity : AppCompatActivity() {
 
     // ── Detail dialog ─────────────────────────────────────────────────────────
     private fun showReportDetail(doc: DocumentSnapshot, isSos: Boolean) {
-        val ts      = doc.getLong("timestamp") ?: 0L
-        val dateStr = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(ts))
-        val lat = doc.getDouble("latitude"); val lon = doc.getDouble("longitude")
-        val locLine = if (lat != null && lon != null) "Loc: ${"%.5f".format(lat)}, ${"%.5f".format(lon)}" else "Location unavailable"
+        val r = Report.fromDocument(doc, isSos)
+        val dateStr = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(r.timestamp))
+        val locLine = if (r.hasLocation) "Loc: ${"%.5f".format(r.latitude)}, ${"%.5f".format(r.longitude)}" else "Location unavailable"
         val collection = if (isSos) "sos_requests" else "reports"
         val title: String; val message: String
         if (isSos) {
-            title   = "SOS — ${doc.getString("userName") ?: "Unknown"}"
-            message = "$locLine\nTime: $dateStr\nStatus: ${doc.getString("status") ?: "pending"}\n\n${doc.getString("reason") ?: "SOS Emergency"}"
+            title   = "SOS — ${r.userName ?: "Unknown"}"
+            message = "$locLine\nTime: $dateStr\nStatus: ${r.statusOrPending.raw}\n\n${r.description ?: "SOS Emergency"}"
         } else {
-            val userName  = doc.getString("userName")?.takeIf { it.isNotBlank() } ?: "User #${(doc.getString("userId") ?: doc.id).takeLast(6)}"
-            val type      = doc.getString("type") ?: "Incident"
-            val status    = doc.getString("status") ?: "pending"
-            val statusLabel = when (status) { "completed"->"Completed";"responding"->"Responding";"immediate"->"Immediate";else->"Pending" }
-            val responders = @Suppress("UNCHECKED_CAST") (doc.get("responders") as? List<String>)?.joinToString(", ") ?: doc.getString("department") ?: "—"
-            title   = "$userName — ${IncidentType.displayNameOf(type)}"
-            message = "$locLine\nType: ${IncidentType.displayNameOf(type)}\nResponders: $responders\nStatus: $statusLabel\nTime: $dateStr\nVictim: ${doc.getString("victimName")?:"—"}\nContact: ${doc.getString("victimContact")?:"—"}\n\n${doc.getString("description")?:"Emergency report filed."}"
+            val userName  = r.userName?.takeIf { it.isNotBlank() } ?: "User #${(r.userId ?: r.id).takeLast(6)}"
+            // ACKNOWLEDGED is SOS-only; a report that somehow has it reads as Pending, as before.
+            val statusLabel = r.statusOrPending.takeIf { it != ReportStatus.ACKNOWLEDGED }?.displayName ?: ReportStatus.PENDING.displayName
+            title   = "$userName — ${r.typeLabel}"
+            message = "$locLine\nType: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\nTime: $dateStr\nVictim: ${r.victimName?:"—"}\nContact: ${r.victimContact?:"—"}\n\n${r.description?:"Emergency report filed."}"
         }
         AlertDialog.Builder(this).setTitle(title).setMessage(message)
             .setPositiveButton("Track") { _, _ -> startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", doc.id)) }
             .setNeutralButton("Mark Complete") { _, _ ->
-                db.collection(collection).document(doc.id).update("status","completed")
+                db.collection(collection).document(doc.id).update("status", ReportStatus.COMPLETED.raw)
                     .addOnSuccessListener { Toast.makeText(this,"Marked as completed",Toast.LENGTH_SHORT).show(); loadReports() }
                     .addOnFailureListener { Toast.makeText(this,"Failed: ${it.message}",Toast.LENGTH_SHORT).show() }
             }
@@ -271,9 +270,8 @@ class AdminReportsActivity : AppCompatActivity() {
         override fun onBindViewHolder(h: VH, pos: Int) {
             val doc   = docs[pos]
             val isSos = isSosList.getOrElse(pos) { false }
-            val ts      = doc.getLong("timestamp") ?: 0L
-            val dateStr = SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(ts))
-            val lat = doc.getDouble("latitude"); val lon = doc.getDouble("longitude")
+            val r       = Report.fromDocument(doc, isSos)
+            val dateStr = SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(r.timestamp))
 
             // Checkbox visibility + state
             h.cbSelect.visibility = if (selectionMode) View.VISIBLE else View.GONE
@@ -285,29 +283,24 @@ class AdminReportsActivity : AppCompatActivity() {
             )
 
             if (isSos) {
-                val userName = doc.getString("userName") ?: "Unknown"
-                val status   = doc.getString("status") ?: "pending"
-                h.tvTitle.text    = "SOS: $userName"
-                h.tvSubtitle.text = (if (lat != null && lon != null) "${"%.4f".format(lat)}, ${"%.4f".format(lon)} · " else "") + "$dateStr · SOS"
-                h.tvDesc.text     = doc.getString("reason")?.takeIf { it.isNotBlank() } ?: "SOS Emergency"
+                h.tvTitle.text    = "SOS: ${r.userName ?: "Unknown"}"
+                h.tvSubtitle.text = (if (r.hasLocation) "${"%.4f".format(r.latitude)}, ${"%.4f".format(r.longitude)} · " else "") + "$dateStr · SOS"
+                h.tvDesc.text     = r.description?.takeIf { it.isNotBlank() } ?: "SOS Emergency"
                 h.tvDept.text     = "SOS Request"
-                val (txt, col) = if (status in listOf("completed","acknowledged")) Pair("Resolved", 0xFF4CAF50.toInt()) else Pair("SOS", 0xFFFF3B30.toInt())
+                val (txt, col) = if (r.statusOrPending.isResolved) Pair("Resolved", 0xFF4CAF50.toInt()) else Pair("SOS", 0xFFFF3B30.toInt())
                 h.tvBadge.text = txt; h.tvBadge.setTextColor(col)
             } else {
-                val userName = doc.getString("userName")?.takeIf { it.isNotBlank() } ?: "User #${(doc.getString("userId") ?: doc.id).takeLast(6)}"
-                val type     = doc.getString("type") ?: "Incident"
-                val status   = doc.getString("status") ?: "pending"
-                val address  = doc.getString("address") ?: "Unknown location"
-                val responders = @Suppress("UNCHECKED_CAST") (doc.get("responders") as? List<String>)?.joinToString(", ") ?: doc.getString("department") ?: "—"
-                h.tvTitle.text    = doc.getString("victimName")?.takeIf { it.isNotBlank() }?.let { "$userName · $it" } ?: userName
-                h.tvSubtitle.text = "$address · $dateStr · ${IncidentType.displayNameOf(type)}"
-                h.tvDesc.text     = doc.getString("description")?.takeIf { it.isNotBlank() } ?: "Emergency report filed."
-                h.tvDept.text     = "$responders – ${getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department","")}"
+                val userName = r.userName?.takeIf { it.isNotBlank() } ?: "User #${(r.userId ?: r.id).takeLast(6)}"
+                h.tvTitle.text    = r.victimName?.takeIf { it.isNotBlank() }?.let { "$userName · $it" } ?: userName
+                h.tvSubtitle.text = "${r.address ?: "Unknown location"} · $dateStr · ${r.typeLabel}"
+                h.tvDesc.text     = r.description?.takeIf { it.isNotBlank() } ?: "Emergency report filed."
+                h.tvDept.text     = "${r.respondersLabel()} – ${getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department","")}"
+                val status = r.statusOrPending
                 val (txt, col) = when (status) {
-                    "completed"           -> Pair("Completed",  0xFF4CAF50.toInt())
-                    "responding"          -> Pair("Responding", 0xFFFF9800.toInt())
-                    "immediate","pending" -> Pair(IncidentType.displayNameOf(type), 0xFFEE5533.toInt())
-                    else -> Pair(status.replaceFirstChar { it.uppercase() }, 0xFF888888.toInt())
+                    ReportStatus.COMPLETED  -> Pair(status.displayName, 0xFF4CAF50.toInt())
+                    ReportStatus.RESPONDING -> Pair(status.displayName, 0xFFFF9800.toInt())
+                    ReportStatus.IMMEDIATE, ReportStatus.PENDING -> Pair(r.typeLabel, 0xFFEE5533.toInt())
+                    else -> Pair(status.displayName, 0xFF888888.toInt())
                 }
                 h.tvBadge.text = txt; h.tvBadge.setTextColor(col)
             }

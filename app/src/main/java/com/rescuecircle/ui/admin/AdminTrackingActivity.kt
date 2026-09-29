@@ -18,6 +18,8 @@ import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminTrackingBinding
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.NavigationRequest
+import com.rescuecircle.model.Report
+import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.OpenRouteServiceHelper
 import kotlin.coroutines.resume
@@ -167,7 +169,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 // ── 1. SOS FIRST — no orderBy to avoid composite-index requirement ─
                 try {
                     val sosSnap = db.collection("sos_requests")
-                        .whereEqualTo("status", "pending")
+                        .whereEqualTo("status", ReportStatus.PENDING.raw)
                         .limit(5).get().await()
                     for (doc in sosSnap.documents) list.add(docToIncident(doc, isSos = true))
                 } catch (e: Exception) {
@@ -175,10 +177,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 }
 
                 // ── 2. Active reports — separate queries per status to avoid index ��
-                for (status in listOf("pending", "responding", "immediate")) {
+                for (status in ReportStatus.activeStatuses) {
                     try {
                         val snap = db.collection("reports")
-                            .whereEqualTo("status", status)
+                            .whereEqualTo("status", status.raw)
                             .limit(5).get().await()
                         for (doc in snap.documents) {
                             // avoid duplicates from multiple queries
@@ -250,28 +252,26 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     }
 
     private fun docToIncident(doc: DocumentSnapshot, isSos: Boolean): IncidentItem {
-        val lat = doc.getDouble("latitude") ?: 0.0
-        val lon = doc.getDouble("longitude") ?: 0.0
-        val userName = doc.getString("userName")?.takeIf { it.isNotBlank() }
+        val r = Report.fromDocument(doc, isSos)
+        val lat = r.latitude ?: 0.0
+        val lon = r.longitude ?: 0.0
+        val userName = r.userName?.takeIf { it.isNotBlank() }
             ?: if (isSos) "SOS Alert" else "Unknown User"
-        val address = doc.getString("address")?.takeIf { it.isNotBlank() }
+        val address = r.address?.takeIf { it.isNotBlank() }
             ?: if (lat != 0.0) "${"%.4f".format(lat)}, ${"%.4f".format(lon)}" else "Location unknown"
-        val type = if (isSos) "🚨 SOS" else (IncidentType.displayNameOf(doc.getString("type")))
-        val responders = @Suppress("UNCHECKED_CAST")
-            (doc.get("responders") as? List<String>)?.joinToString("/")?.takeIf { it.isNotBlank() }
-                ?: doc.getString("department") ?: "—"
+        val type = if (isSos) "🚨 SOS" else r.typeLabel
         return IncidentItem(
-            docId         = doc.id,
+            docId         = r.id,
             userName      = userName,
             address       = address,
             type          = type,
-            unit          = responders,
-            victimName    = doc.getString("victimName") ?: "",
-            victimContact = doc.getString("victimContact") ?: "",
-            description   = doc.getString("description") ?: doc.getString("reason") ?: "",
+            unit          = r.respondersLabel("/"),
+            victimName    = r.victimName ?: "",
+            victimContact = r.victimContact ?: "",
+            description   = r.description ?: "",
             lat           = lat,
             lon           = lon,
-            timestamp     = doc.getLong("timestamp") ?: 0L,
+            timestamp     = r.timestamp,
             isSos         = isSos
         )
     }
@@ -496,7 +496,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 FirebaseFirestore.getInstance()
                     .collection(collection).document(item.docId)
                     .update(mapOf(
-                        "status"       to "responding",
+                        "status"       to ReportStatus.RESPONDING.raw,
                         "responderName" to adminName,
                         "responderLat"  to adminLat,
                         "responderLon"  to adminLon
@@ -541,7 +541,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         FirebaseFirestore.getInstance()
             .collection(collection).document(item.docId)
             .update(mapOf(
-                "status"        to "completed",
+                "status"        to ReportStatus.COMPLETED.raw,
                 "responderName" to com.google.firebase.firestore.FieldValue.delete(),
                 "responderLat"  to com.google.firebase.firestore.FieldValue.delete(),
                 "responderLon"  to com.google.firebase.firestore.FieldValue.delete()
