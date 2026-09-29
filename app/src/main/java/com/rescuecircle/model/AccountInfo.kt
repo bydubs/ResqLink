@@ -17,6 +17,9 @@ data class AccountInfo(
     /** That profile has a `fullName`, i.e. the sign-up questions were completed. */
     val hasFullName: Boolean
 ) {
+    /** An admin account an approved admin (or the console) has not approved yet. */
+    val awaitingApproval: Boolean get() = isAdmin && !adminApproved
+
     companion object {
         fun admin(approved: Boolean) = AccountInfo(true, approved, hasUserProfile = false, hasFullName = false)
         fun user(hasProfile: Boolean, hasFullName: Boolean) =

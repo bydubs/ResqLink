@@ -54,11 +54,11 @@ class SplashActivity : AppCompatActivity() {
                     startActivity(Intent(this@SplashActivity, MainActivity::class.java))
                     finish()
                 }
-                info.isAdmin && info.adminApproved -> {
+                info.isAdmin && !info.awaitingApproval -> {
                     startActivity(Intent(this@SplashActivity, AdminDashboardActivity::class.java))
                     finish()
                 }
-                info.isAdmin -> {
+                info.awaitingApproval -> {
                     // Admin account not yet approved → sign out and stay on splash
                     FirebaseAuth.getInstance().signOut()
                     Toast.makeText(this@SplashActivity, "Your admin account is waiting for approval", Toast.LENGTH_LONG).show()

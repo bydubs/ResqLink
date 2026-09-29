@@ -97,6 +97,16 @@ class LoginActivity : AppCompatActivity() {
         lifecycleScope.launch {
             // Any lookup failure falls back to the user flow, as before
             val info = try { accounts.getAccountInfo(uid) } catch (e: Exception) { null }
+
+            // Same rule as the splash screen: an unapproved admin does not get in
+            if (info?.awaitingApproval == true) {
+                mAuth.signOut()
+                Toast.makeText(this@LoginActivity, "Your admin account is waiting for approval", Toast.LENGTH_LONG).show()
+                btnSignIn.isEnabled = true
+                btnSignIn.text = "Sign In"
+                return@launch
+            }
+
             val next = when {
                 info == null -> LoginSuccessActivity::class.java
                 info.isAdmin -> AdminDashboardActivity::class.java

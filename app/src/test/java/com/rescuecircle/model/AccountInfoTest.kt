@@ -17,6 +17,12 @@ class AccountInfoTest {
         assertTrue(info.isAdmin); assertFalse(info.adminApproved)
     }
 
+    @Test fun onlyAnUnapprovedAdminIsAwaitingApproval() {
+        assertTrue(AccountInfo.admin(approved = false).awaitingApproval)
+        assertFalse(AccountInfo.admin(approved = true).awaitingApproval)
+        assertFalse(AccountInfo.user(hasProfile = true, hasFullName = true).awaitingApproval)
+    }
+
     @Test fun userWithCompletedProfile() {
         val info = AccountInfo.user(hasProfile = true, hasFullName = true)
         assertFalse(info.isAdmin); assertTrue(info.hasUserProfile); assertTrue(info.hasFullName)
