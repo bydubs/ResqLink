@@ -12,6 +12,7 @@ import com.rescuecircle.repository.AccountRepository
 import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.R
 import com.rescuecircle.utils.FirebaseRepository
+import com.rescuecircle.utils.PrefsManager
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
@@ -144,6 +145,19 @@ class EditProfileActivity : AppCompatActivity() {
                 )
 
                 accounts.updateProfile(uid, updates)
+
+                // SOS texts use the numbers stored on the phone, not the Firebase profile, so
+                // keep the local copy in step or the new emergency contact would never be texted.
+                PrefsManager(this@EditProfileActivity).apply {
+                    saveDisplayName(fullName)
+                    savePhone(contact)
+                    saveHomeAddress(address)
+                    saveOccupation(updates["occupation"] as String)
+                    saveBloodType(selectedBloodType)
+                    saveAllergies(updates["allergies"] as String)
+                    saveEmergencyName(updates["emergencyName"] as String)
+                    saveEmergencyNumber(updates["emergencyNumber"] as String)
+                }
 
                 Toast.makeText(this@EditProfileActivity, "Profile updated successfully", Toast.LENGTH_SHORT).show()
                 finish()
