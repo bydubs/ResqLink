@@ -1,8 +1,15 @@
 package com.rescuecircle.utils
 
+import android.Manifest
+import android.app.PendingIntent
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import android.telephony.SmsManager
+import android.telephony.SubscriptionManager
+import androidx.core.content.ContextCompat
+import com.rescuecircle.receiver.SmsSentReceiver
 import android.util.Log
 import com.rescuecircle.BuildConfig
 import kotlinx.coroutines.launch
@@ -125,8 +132,23 @@ object SmsHelper {
     }
 
     // ── Get SmsManager ────────────────────────────────────────────────────────
+    /**
+     * The SmsManager to send with. On a dual-SIM phone whose default SMS SIM is "ask every
+     * time" there is no default subscription, and sending with the default manager can fail
+     * silently, so fall back to the first active SIM.
+     */
     @Suppress("DEPRECATION")
     private fun getSmsManager(context: Context): SmsManager {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val defaultSub = SubscriptionManager.getDefaultSmsSubscriptionId()
+            if (defaultSub != SubscriptionManager.INVALID_SUBSCRIPTION_ID) {
+                return SmsManager.getSmsManagerForSubscriptionId(defaultSub)
+            }
+            firstActiveSubscriptionId(context)?.let {
+                Log.w(TAG, "No default SMS SIM — sending with active SIM (subscription $it)")
+                return SmsManager.getSmsManagerForSubscriptionId(it)
+            }
+        }
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             context.getSystemService(SmsManager::class.java) ?: SmsManager.getDefault()
         } else {
@@ -134,13 +156,37 @@ object SmsHelper {
         }
     }
 
+    @android.annotation.SuppressLint("MissingPermission")
+    private fun firstActiveSubscriptionId(context: Context): Int? {
+        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_PHONE_STATE)
+            != PackageManager.PERMISSION_GRANTED) return null
+        return try {
+            context.getSystemService(SubscriptionManager::class.java)
+                ?.activeSubscriptionInfoList?.firstOrNull()?.subscriptionId
+        } catch (e: Exception) { null }
+    }
+
+    /** One broadcast per message part, so [SmsSentReceiver] reports each part's result. */
+    private fun sentIntents(context: Context, phone: String, count: Int): ArrayList<PendingIntent> =
+        ArrayList((0 until count).map { part ->
+            PendingIntent.getBroadcast(
+                context,
+                (phone.hashCode() * 31 + part) and 0x7fffffff,
+                Intent(context, SmsSentReceiver::class.java)
+                    .setAction(SmsSentReceiver.ACTION_SMS_SENT)
+                    .putExtra(SmsSentReceiver.EXTRA_PHONE, phone),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        })
+
     // ── Send SMS (auto-splits if > 160 chars) ─────────────────────────────────
     fun sendSms(context: Context, phone: String, message: String) {
         try {
             val sm    = getSmsManager(context)
             val parts = sm.divideMessage(message)
-            if (parts.size == 1) sm.sendTextMessage(phone, null, message, null, null)
-            else sm.sendMultipartTextMessage(phone, null, parts, null, null)
+            val sent  = sentIntents(context, phone, parts.size)
+            if (parts.size == 1) sm.sendTextMessage(phone, null, message, sent[0], null)
+            else sm.sendMultipartTextMessage(phone, null, parts, sent, null)
             if (BuildConfig.DEBUG) Log.d(TAG, "SMS -> $phone (${parts.size} part(s)): $message")
         } catch (e: Exception) {
             Log.e(TAG, "SMS failed: ${e.message}")

@@ -132,6 +132,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- ── SMS SEND RESULT (reports failed SOS texts) ── -->
+        <receiver
+            android:name=".receiver.SmsSentReceiver"
+            android:exported="false" />
+
         <!-- ── BOOT RECEIVER ─────────────────────────────── -->
         <receiver
             android:name=".receiver.BootReceiver"

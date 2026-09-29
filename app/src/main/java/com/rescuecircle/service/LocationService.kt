@@ -69,6 +69,7 @@ class LocationService : Service() {
 
     private val handler    = Handler(Looper.getMainLooper())
     private val sosLimiter = SosRateLimiter()
+    private val offlinePolicy = OfflineAlertPolicy()
     private var isGpsEnabled = false
 
     // Receiver for GPS status changes (System Settings)
@@ -83,12 +84,18 @@ class LocationService : Service() {
     // Network callback for real-time connectivity updates
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
-            handler.post { updateNotificationStatus(prefs.getLastLocation()?.accuracy) }
+            handler.post {
+                offlinePolicy.onConnectivity(true, System.currentTimeMillis())
+                updateNotificationStatus(prefs.getLastLocation()?.accuracy)
+            }
             // Flush any queued offline reports / SOS now that we're back online
             flushOfflineQueue()
         }
         override fun onLost(network: Network) {
-            handler.post { updateNotificationStatus(prefs.getLastLocation()?.accuracy) }
+            handler.post {
+                updateNotificationStatus(prefs.getLastLocation()?.accuracy)
+                onPossiblyOffline()
+            }
         }
     }
 
@@ -281,6 +288,25 @@ class LocationService : Service() {
 
         isGpsEnabled = currentlyEnabled
         updateNotificationStatus(prefs.getLastLocation()?.accuracy)
+    }
+
+    /**
+     * A network was lost. If that leaves the phone with no data and no Wi-Fi at all, start the
+     * grace period; if it is still offline when it ends, text the emergency contacts (once per
+     * outage). Losing just one of Wi-Fi/data while the other still works does nothing.
+     */
+    private fun onPossiblyOffline() {
+        if (isNetworkAvailable()) return
+        offlinePolicy.onConnectivity(false, System.currentTimeMillis())
+        handler.postDelayed({
+            val now = System.currentTimeMillis()
+            if (!isNetworkAvailable() && offlinePolicy.shouldAlert(now)) {
+                Log.w(TAG, "Offline for ${OfflineAlertPolicy.DEFAULT_GRACE_MS / 1000}s — sending SOS SMS")
+                triggerSingleSos("NO INTERNET — data and Wi-Fi are off")
+                val n = prefs.getAllEmergencyNumbers().size
+                if (n > 0) Toast.makeText(this, "No internet: SOS text sent to $n contact(s)", Toast.LENGTH_LONG).show()
+            }
+        }, OfflineAlertPolicy.DEFAULT_GRACE_MS + 1_000L)
     }
 
     private fun isNetworkAvailable(): Boolean {
