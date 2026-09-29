@@ -35,6 +35,7 @@ class AdminDashboardActivity : AppCompatActivity() {
     private lateinit var b: ActivityAdminDashboardBinding
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var sosSubscription: Subscription? = null
+    private var reportsSubscription: Subscription? = null
     private var dashboardJob: Job? = null
 
     // The SOS pin (fixed at press point) and the breadcrumb trail the sender has left since,
@@ -55,14 +56,6 @@ class AdminDashboardActivity : AppCompatActivity() {
         val root: View
     )
 
-    private data class PlaceholderIncident(
-        val type: String,
-        val address: String,
-        val lat: Double,
-        val lon: Double,
-        val dept: String
-    )
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Configuration.getInstance().userAgentValue = packageName
@@ -73,6 +66,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         setupMap()
         loadDashboardData()
         startSosListener()
+        startReportsListener()
 
         b.tvSeeAll.setOnClickListener {
             startActivity(Intent(this, AdminReportsActivity::class.java))
@@ -95,6 +89,15 @@ class AdminDashboardActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         sosSubscription?.cancel()
+        reportsSubscription?.cancel()
+    }
+
+    /** A new (or completed) incident report reloads the dashboard, as an SOS already does. */
+    private fun startReportsListener() {
+        reportsSubscription?.cancel()
+        reportsSubscription = repository.observeActiveReports(
+            onError = { e -> Log.e("AdminDashboard", "Reports listener error: ${e.message}") }
+        ) { loadDashboardData() }
     }
 
     private fun startSosListener() {
@@ -243,7 +246,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         b.adminMapView.setTileSource(TileSourceFactory.MAPNIK)
         b.adminMapView.setMultiTouchControls(true)
         b.adminMapView.controller.setZoom(13.0)
-        b.adminMapView.controller.setCenter(GeoPoint(14.5580, 121.0650)) // Center near Taguig placeholders
+        b.adminMapView.controller.setCenter(GeoPoint(14.5580, 121.0650)) // Taguig, until an incident or the admin's position moves it
 
         b.adminMapView.isTilesScaledToDpi = true
         
@@ -292,7 +295,6 @@ class AdminDashboardActivity : AppCompatActivity() {
 
                 if (combined.isEmpty()) {
                     rowViews.forEach { it.root.visibility = View.GONE }
-                    showPlaceholdersOnMap()
                 } else {
                     rowViews.forEachIndexed { i, row ->
                         val doc = combined.getOrNull(i)
@@ -336,7 +338,7 @@ class AdminDashboardActivity : AppCompatActivity() {
 
                             val lat = doc.latitude
                             val lon = doc.longitude
-                            if (lat != null && lon != null) {
+                            if (doc.hasLocation && lat != null && lon != null) {
                                 addDotToMap(lat, lon,
                                     title = if (isSosDoc) "SOS: $userName" else doc.typeLabel,
                                     docId = doc.id, reportIdx = i, isSos = isSosDoc,
@@ -352,20 +354,9 @@ class AdminDashboardActivity : AppCompatActivity() {
 
             } catch (e: Exception) {
                 Log.e("AdminDashboard", "Error loading dashboard: ${e.message}")
-                showPlaceholdersOnMap()
+                b.tvAdminCurrentAddress.text = "Couldn't load incidents"
                 b.adminMapView.invalidate()
             }
-        }
-    }
-
-    private fun showPlaceholdersOnMap() {
-        val placeholders = listOf(
-            PlaceholderIncident("Fire",    "Aguho St.",  14.5560, 121.0610, "PNP"),
-            PlaceholderIncident("Robbery", "Brembo St.", 14.5480, 121.0550, "BFP"),
-            PlaceholderIncident("Medical", "Shemele St.",14.5620, 121.0700, "DOH")
-        )
-        placeholders.forEachIndexed { i, p ->
-            addDotToMap(p.lat, p.lon, p.type, docId = "placeholder_$i", isSos = false, type = p.type)
         }
     }
 

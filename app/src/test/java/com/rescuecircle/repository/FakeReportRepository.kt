@@ -45,6 +45,24 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
         return tracks[userId] ?: emptyList()
     }
 
+    private val reportSubscribers = mutableListOf<(List<Report>) -> Unit>()
+
+    private fun activeReports() =
+        stored.filter { !it.isSos && it.status?.isActive == true }.newestFirst()
+
+    override fun observeActiveReports(onError: (Exception) -> Unit, onChange: (List<Report>) -> Unit): Subscription {
+        failWith?.let { onError(it); return Subscription {} }
+        reportSubscribers += onChange
+        onChange(activeReports())
+        return Subscription { reportSubscribers -= onChange }
+    }
+
+    /** Test helper: files a report and notifies watchers, like a user submitting one. */
+    fun addReport(report: Report) {
+        stored += report
+        reportSubscribers.toList().forEach { it(activeReports()) }
+    }
+
     override suspend fun getPendingSos(limit: Int): List<Report> {
         failWith?.let { throw it }
         return pendingSos().take(limit)
@@ -133,5 +151,6 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
     private fun notifySubscribers() {
         subscribers.toList().forEach { it(pendingSos()) }
         userSosSubscribers.toList().forEach { (callback, current) -> callback(current()) }
+        reportSubscribers.toList().forEach { it(activeReports()) }
     }
 }

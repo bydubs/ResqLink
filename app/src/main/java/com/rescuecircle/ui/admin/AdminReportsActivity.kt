@@ -20,6 +20,7 @@ import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.repository.Subscription
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -36,6 +37,7 @@ class AdminReportsActivity : AppCompatActivity() {
     private var selectionMode = false
     private lateinit var adapter: ReportAdapter
     private var loadJob: Job? = null
+    private var reportsSubscription: Subscription? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -55,6 +57,20 @@ class AdminReportsActivity : AppCompatActivity() {
         setupFilters()
         loadReports()
         setupBottomNav()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Reload when a report is filed or completed while this screen is open
+        reportsSubscription = repository.observeActiveReports(
+            onError = { e -> android.util.Log.e("AdminReports", "Reports listener error: ${e.message}") }
+        ) { if (!selectionMode) loadReports() }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        reportsSubscription?.cancel()
+        reportsSubscription = null
     }
 
     override fun onResume() { super.onResume(); loadReports() }

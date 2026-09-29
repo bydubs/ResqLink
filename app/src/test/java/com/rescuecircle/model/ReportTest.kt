@@ -56,4 +56,13 @@ class ReportTest {
         assertEquals(14.0, r.latitude!!, 0.0)
         assertEquals(5L, r.timestamp)
     }
+
+    @Test fun aReportFiledWithoutAGpsFixHasNoLocation() {
+        val zero = Report.fromMap("z", false, mapOf("latitude" to 0.0, "longitude" to 0.0))
+        assertFalse(zero.hasLocation)
+        val real = Report.fromMap("r", false, mapOf("latitude" to 14.5, "longitude" to 121.0))
+        assertTrue(real.hasLocation)
+        val equator = Report.fromMap("e", false, mapOf("latitude" to 0.0, "longitude" to 121.0))
+        assertTrue(equator.hasLocation)
+    }
 }

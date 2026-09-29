@@ -148,4 +148,23 @@ class ReportRepositoryTest {
         assertEquals(true, repo.relayedSosExists(sos.userId, sos.timestamp))
         assertEquals(false, repo.relayedSosExists(sos.userId, sos.timestamp + 1))
     }
+
+    @Test fun observeActiveReportsShowsNewReportsAsTheyAreFiledAndDropsCompletedOnes() {
+        val repo = FakeReportRepository(listOf(report("old", 1, "completed")))
+        val seen = mutableListOf<List<String>>()
+        val sub = repo.observeActiveReports(onError = {}) { seen += it.map { r -> r.id } }
+
+        repo.addReport(report("new", 5, "pending"))
+        sub.cancel()
+        repo.addReport(report("later", 9, "pending"))
+
+        assertEquals(listOf(emptyList<String>(), listOf("new")), seen)
+    }
+
+    @Test fun observeActiveReportsReportsErrors() {
+        val repo = FakeReportRepository().apply { failWith = IllegalStateException("denied") }
+        var error: Exception? = null
+        repo.observeActiveReports(onError = { error = it }) {}
+        assertEquals("denied", error?.message)
+    }
 }

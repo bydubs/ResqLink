@@ -45,7 +45,9 @@ data class Report(
     /** Firestore collection this report lives in. */
     val collection: String get() = if (isSos) SOS_COLLECTION else COLLECTION
 
-    val hasLocation: Boolean get() = latitude != null && longitude != null
+    /** False when there is no position, or the 0,0 placeholder a report gets when filed without a GPS fix. */
+    val hasLocation: Boolean
+        get() = latitude != null && longitude != null && !(latitude == 0.0 && longitude == 0.0)
 
     /** Responders joined by [separator], falling back to the owning department, then "—". */
     fun respondersLabel(separator: String = ", "): String =

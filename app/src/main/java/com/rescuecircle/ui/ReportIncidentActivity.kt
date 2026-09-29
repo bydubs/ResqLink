@@ -299,6 +299,13 @@ class ReportIncidentActivity : AppCompatActivity() {
         binding.btnNext.isEnabled = false
         binding.btnNext.text = "Submitting…"
 
+        // No fresh GPS fix yet: fall back to the last known position so the report can still be
+        // shown on the admin map instead of landing at 0,0.
+        val fallback = if (locationAcquired) null else prefs.getLastLocation()
+        val reportLat = fallback?.latitude ?: userLat
+        val reportLon = fallback?.longitude ?: userLon
+        val hasPosition = locationAcquired || fallback != null
+
         val report = OfflineQueueManager.OfflineReport(
             userId        = uid,
             userName      = prefs.getDisplayName().take(100),   // limits match firestore.rules
@@ -308,9 +315,9 @@ class ReportIncidentActivity : AppCompatActivity() {
             victimName    = victimName.take(100),
             victimContact = victimContact.take(50),
             description   = descriptionText.take(1000),
-            latitude      = userLat,
-            longitude     = userLon,
-            address       = if (locationAcquired) SmsHelper.formatCoords(userLat, userLon) else "Unknown",
+            latitude      = reportLat,
+            longitude     = reportLon,
+            address       = if (hasPosition) SmsHelper.formatCoords(reportLat, reportLon) else "Unknown",
             status        = ReportStatus.PENDING.raw,
             timestamp     = System.currentTimeMillis()
         )

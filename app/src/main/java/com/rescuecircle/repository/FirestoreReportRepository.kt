@@ -60,6 +60,19 @@ class FirestoreReportRepository(
         return Subscription { registration.remove() }
     }
 
+    override fun observeActiveReports(
+        onError: (Exception) -> Unit,
+        onChange: (List<Report>) -> Unit
+    ): Subscription {
+        val registration = db.collection(Report.COLLECTION)
+            .whereIn("status", ReportStatus.activeStatuses.map { it.raw })
+            .addSnapshotListener { snap, err ->
+                if (err != null) { onError(err); return@addSnapshotListener }
+                onChange((snap?.documents ?: emptyList()).map { Report.fromDocument(it, isSos = false) }.newestFirst())
+            }
+        return Subscription { registration.remove() }
+    }
+
     override suspend fun getLocationTrack(userId: String, sinceTimestamp: Long): List<Pair<Double, Double>> =
         db.collection("location_history").document(userId).collection("points")
             .whereGreaterThanOrEqualTo("timestamp", sinceTimestamp)

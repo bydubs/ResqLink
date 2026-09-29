@@ -26,6 +26,13 @@ interface ReportRepository {
      */
     fun observePendingSos(onError: (Exception) -> Unit, onChange: (List<Report>) -> Unit): Subscription
 
+    /**
+     * Live list of incident reports that are still active (pending, immediate or responding):
+     * [onChange] runs now and whenever a report is filed, taken, or completed, until the returned
+     * [Subscription] is cancelled. Newest first.
+     */
+    fun observeActiveReports(onError: (Exception) -> Unit, onChange: (List<Report>) -> Unit): Subscription
+
     /** The (latitude, longitude) breadcrumb [userId] has left since [sinceTimestamp], oldest first. */
     suspend fun getLocationTrack(userId: String, sinceTimestamp: Long): List<Pair<Double, Double>>
 
