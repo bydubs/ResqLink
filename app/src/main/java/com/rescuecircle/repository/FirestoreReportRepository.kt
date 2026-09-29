@@ -2,7 +2,9 @@ package com.rescuecircle.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.FieldValue
 import com.rescuecircle.model.IncidentType
+import com.rescuecircle.model.LiveLocation
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
@@ -67,9 +69,57 @@ class FirestoreReportRepository(
                 if (lat != null && lon != null) lat to lon else null
             }
 
+    override suspend fun getPendingSos(limit: Int): List<Report> =
+        fetch(Report.SOS_COLLECTION, isSos = true, sortClientSide = false) {
+            it.whereEqualTo("status", ReportStatus.PENDING.raw).limit(limit.toLong())
+        }
+
+    override suspend fun getReportsByStatus(status: ReportStatus, limit: Int): List<Report> =
+        fetch(Report.COLLECTION, isSos = false, sortClientSide = false) {
+            it.whereEqualTo("status", status.raw).limit(limit.toLong())
+        }
+
+    override suspend fun getReport(id: String, isSos: Boolean): Report? {
+        val doc = db.collection(if (isSos) Report.SOS_COLLECTION else Report.COLLECTION)
+            .document(id).get().await()
+        return if (doc.exists()) Report.fromDocument(doc, isSos) else null
+    }
+
+    override suspend fun findReport(id: String): Report? =
+        getReport(id, isSos = false) ?: getReport(id, isSos = true)
+
+    override fun observeLiveLocation(
+        userId: String,
+        onError: (Exception) -> Unit,
+        onChange: (LiveLocation) -> Unit
+    ): Subscription {
+        val registration = db.collection("live_locations").document(userId)
+            .addSnapshotListener { snap, err ->
+                if (err != null) { onError(err); return@addSnapshotListener }
+                val data = snap?.data ?: return@addSnapshotListener
+                LiveLocation.fromMap(data)?.let(onChange)
+            }
+        return Subscription { registration.remove() }
+    }
+
+    override suspend fun markResponding(
+        report: Report, responderName: String, responderLat: Double, responderLon: Double
+    ) {
+        db.collection(report.collection).document(report.id).update(mapOf(
+            "status"        to ReportStatus.RESPONDING.raw,
+            "responderName" to responderName,
+            "responderLat"  to responderLat,
+            "responderLon"  to responderLon
+        )).await()
+    }
+
     override suspend fun markCompleted(report: Report) {
-        db.collection(report.collection).document(report.id)
-            .update("status", ReportStatus.COMPLETED.raw).await()
+        db.collection(report.collection).document(report.id).update(mapOf(
+            "status"        to ReportStatus.COMPLETED.raw,
+            "responderName" to FieldValue.delete(),
+            "responderLat"  to FieldValue.delete(),
+            "responderLon"  to FieldValue.delete()
+        )).await()
     }
 
     override suspend fun delete(report: Report) {

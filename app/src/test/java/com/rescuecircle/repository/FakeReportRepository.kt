@@ -1,5 +1,6 @@
 package com.rescuecircle.repository
 
+import com.rescuecircle.model.LiveLocation
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
@@ -9,6 +10,10 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
     val stored = initial.toMutableList()
     var failWith: Exception? = null
     val tracks = mutableMapOf<String, List<Pair<Double, Double>>>()
+    val liveLocations = mutableMapOf<String, LiveLocation>()
+    /** Responder recorded by [markResponding], keyed by report id. */
+    val responderNames = mutableMapOf<String, String>()
+    private val liveSubscribers = mutableListOf<Pair<String, (LiveLocation) -> Unit>>()
     private val subscribers = mutableListOf<(List<Report>) -> Unit>()
 
     override suspend fun getReports(filter: ReportFilter): List<Report> {
@@ -38,10 +43,53 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
         return tracks[userId] ?: emptyList()
     }
 
+    override suspend fun getPendingSos(limit: Int): List<Report> {
+        failWith?.let { throw it }
+        return pendingSos().take(limit)
+    }
+
+    override suspend fun getReportsByStatus(status: ReportStatus, limit: Int): List<Report> {
+        failWith?.let { throw it }
+        return stored.filter { !it.isSos && it.status == status }.take(limit)
+    }
+
+    override suspend fun getReport(id: String, isSos: Boolean): Report? {
+        failWith?.let { throw it }
+        return stored.firstOrNull { it.id == id && it.isSos == isSos }
+    }
+
+    override suspend fun findReport(id: String): Report? =
+        getReport(id, isSos = false) ?: getReport(id, isSos = true)
+
+    override fun observeLiveLocation(
+        userId: String, onError: (Exception) -> Unit, onChange: (LiveLocation) -> Unit
+    ): Subscription {
+        failWith?.let { onError(it); return Subscription {} }
+        val entry = userId to onChange
+        liveSubscribers += entry
+        liveLocations[userId]?.let(onChange)
+        return Subscription { liveSubscribers -= entry }
+    }
+
+    /** Test helper: pushes a new position to everyone watching [userId]. */
+    fun emitLiveLocation(userId: String, location: LiveLocation) {
+        liveLocations[userId] = location
+        liveSubscribers.filter { it.first == userId }.forEach { it.second(location) }
+    }
+
+    override suspend fun markResponding(report: Report, responderName: String, responderLat: Double, responderLon: Double) {
+        failWith?.let { throw it }
+        val i = stored.indexOfFirst { it.id == report.id && it.isSos == report.isSos }
+        if (i >= 0) stored[i] = stored[i].copy(status = ReportStatus.RESPONDING)
+        responderNames[report.id] = responderName
+        notifySubscribers()
+    }
+
     override suspend fun markCompleted(report: Report) {
         failWith?.let { throw it }
         val i = stored.indexOfFirst { it.id == report.id && it.isSos == report.isSos }
         if (i >= 0) stored[i] = stored[i].copy(status = ReportStatus.COMPLETED)
+        responderNames.remove(report.id)
         notifySubscribers()
     }
 

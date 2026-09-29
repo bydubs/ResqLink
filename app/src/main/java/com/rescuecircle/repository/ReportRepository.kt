@@ -1,7 +1,9 @@
 package com.rescuecircle.repository
 
+import com.rescuecircle.model.LiveLocation
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
+import com.rescuecircle.model.ReportStatus
 
 /**
  * Where the admin screens get reports from and change them. Screens depend on this interface,
@@ -26,6 +28,32 @@ interface ReportRepository {
     /** The (latitude, longitude) breadcrumb [userId] has left since [sinceTimestamp], oldest first. */
     suspend fun getLocationTrack(userId: String, sinceTimestamp: Long): List<Pair<Double, Double>>
 
+    /** Up to [limit] SOS requests still `pending`, in no particular order. */
+    suspend fun getPendingSos(limit: Int): List<Report>
+
+    /** Up to [limit] incident reports with exactly [status], in no particular order. */
+    suspend fun getReportsByStatus(status: ReportStatus, limit: Int): List<Report>
+
+    /** One report or SOS by id from the collection [isSos] names, or null if it doesn't exist. */
+    suspend fun getReport(id: String, isSos: Boolean): Report?
+
+    /** Looks [id] up among reports first, then SOS requests; null if it's in neither. */
+    suspend fun findReport(id: String): Report?
+
+    /**
+     * Live position of [userId] from `live_locations`: [onChange] runs whenever a usable
+     * position arrives. Snapshots without a latitude/longitude are skipped.
+     */
+    fun observeLiveLocation(
+        userId: String,
+        onError: (Exception) -> Unit,
+        onChange: (LiveLocation) -> Unit
+    ): Subscription
+
+    /** Marks [report] as being responded to, recording who is coming and where they are. */
+    suspend fun markResponding(report: Report, responderName: String, responderLat: Double, responderLon: Double)
+
+    /** Marks [report] completed and clears the responder name/position fields. */
     suspend fun markCompleted(report: Report)
 
     suspend fun delete(report: Report)

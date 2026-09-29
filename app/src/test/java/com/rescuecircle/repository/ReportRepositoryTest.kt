@@ -1,5 +1,6 @@
 package com.rescuecircle.repository
 
+import com.rescuecircle.model.LiveLocation
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
@@ -76,5 +77,43 @@ class ReportRepositoryTest {
         val repo = FakeReportRepository().apply { tracks["u1"] = listOf(1.0 to 2.0, 3.0 to 4.0) }
         assertEquals(listOf(1.0 to 2.0, 3.0 to 4.0), repo.getLocationTrack("u1", 0L))
         assertTrue(repo.getLocationTrack("nobody", 0L).isEmpty())
+    }
+
+    @Test fun getPendingSosAndReportsByStatusHonorTheLimit() = runBlocking {
+        val repo = FakeReportRepository(listOf(
+            report("s1", 1, "pending", isSos = true), report("s2", 2, "pending", isSos = true),
+            report("a", 3, "responding"), report("b", 4, "responding"), report("c", 5, "pending")))
+        assertEquals(1, repo.getPendingSos(limit = 1).size)
+        assertEquals(setOf("a", "b"), repo.getReportsByStatus(ReportStatus.RESPONDING, limit = 5).map { it.id }.toSet())
+        assertEquals(1, repo.getReportsByStatus(ReportStatus.RESPONDING, limit = 1).size)
+    }
+
+    @Test fun getReportAndFindReportLookUpByCollection() = runBlocking {
+        val repo = FakeReportRepository(listOf(report("x", 1), report("y", 2, isSos = true)))
+        assertEquals("x", repo.getReport("x", isSos = false)?.id)
+        assertEquals(null, repo.getReport("x", isSos = true))
+        assertEquals(true, repo.findReport("y")?.isSos)
+        assertEquals(null, repo.findReport("missing"))
+    }
+
+    @Test fun markRespondingRecordsTheResponderAndCompletingClearsIt() = runBlocking {
+        val repo = FakeReportRepository(listOf(report("a", 1)))
+        repo.markResponding(repo.stored.first(), "Fire Dept", 14.5, 121.0)
+        assertEquals(ReportStatus.RESPONDING, repo.stored.first().status)
+        assertEquals("Fire Dept", repo.responderNames["a"])
+        repo.markCompleted(repo.stored.first())
+        assertEquals(ReportStatus.COMPLETED, repo.stored.first().status)
+        assertEquals(null, repo.responderNames["a"])
+    }
+
+    @Test fun observeLiveLocationDeliversUpdatesForThatUserUntilCancelled() {
+        val repo = FakeReportRepository()
+        val seen = mutableListOf<Double>()
+        val sub = repo.observeLiveLocation("u1", onError = {}) { seen += it.latitude }
+        repo.emitLiveLocation("u1", LiveLocation(1.0, 2.0, 5.0, "Ana"))
+        repo.emitLiveLocation("u2", LiveLocation(9.0, 9.0, 5.0, "Other"))
+        sub.cancel()
+        repo.emitLiveLocation("u1", LiveLocation(3.0, 4.0, 5.0, "Ana"))
+        assertEquals(listOf(1.0), seen)
     }
 }

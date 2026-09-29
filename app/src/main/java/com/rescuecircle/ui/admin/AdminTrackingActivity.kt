@@ -11,20 +11,19 @@ import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.location.*
 import com.google.android.gms.tasks.CancellationTokenSource
-import com.google.firebase.firestore.DocumentSnapshot
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminTrackingBinding
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.NavigationRequest
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.repository.FirestoreReportRepository
+import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.OpenRouteServiceHelper
 import kotlin.coroutines.resume
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -49,7 +48,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         val lat:          Double,
         val lon:          Double,
         val timestamp:    Long,
-        val isSos:        Boolean = false
+        val isSos:        Boolean = false,
+        /** The report this row was built from, for repository calls. */
+        val report:       Report
     )
     private val incidents = mutableListOf<IncidentItem>()
     private var selectedIdx = 0
@@ -84,7 +85,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
     private lateinit var fusedClient: FusedLocationProviderClient
     private lateinit var adminLocationCallback: LocationCallback
-    private var liveLocationListener: ListenerRegistration? = null
+    private val repository: ReportRepository by lazy { FirestoreReportRepository() }
+    private var liveLocationSubscription: Subscription? = null
     private var adminUpdatesStarted = false
 
     override val locationOffMessage = "Turn on Location to see your position and get routes to incidents."
@@ -163,15 +165,11 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
         lifecycleScope.launch {
             try {
-                val db = FirebaseFirestore.getInstance()
                 val list = mutableListOf<IncidentItem>()
 
                 // ── 1. SOS FIRST — no orderBy to avoid composite-index requirement ─
                 try {
-                    val sosSnap = db.collection("sos_requests")
-                        .whereEqualTo("status", ReportStatus.PENDING.raw)
-                        .limit(5).get().await()
-                    for (doc in sosSnap.documents) list.add(docToIncident(doc, isSos = true))
+                    for (sos in repository.getPendingSos(limit = 5)) list.add(reportToIncident(sos))
                 } catch (e: Exception) {
                     Log.w("AdminTracking", "SOS query failed: ${e.message}")
                 }
@@ -179,13 +177,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 // ── 2. Active reports — separate queries per status to avoid index ��
                 for (status in ReportStatus.activeStatuses) {
                     try {
-                        val snap = db.collection("reports")
-                            .whereEqualTo("status", status.raw)
-                            .limit(5).get().await()
-                        for (doc in snap.documents) {
+                        for (report in repository.getReportsByStatus(status, limit = 5)) {
                             // avoid duplicates from multiple queries
-                            if (list.none { it.docId == doc.id })
-                                list.add(docToIncident(doc, isSos = false))
+                            if (list.none { it.docId == report.id })
+                                list.add(reportToIncident(report))
                         }
                     } catch (e: Exception) {
                         Log.w("AdminTracking", "Reports[$status] query failed: ${e.message}")
@@ -205,13 +200,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                     when {
                         idx > 0 -> { val item = incidents.removeAt(idx); incidents.add(0, item) }
                         idx == -1 -> {
-                            // Try reports collection too
-                            val repDoc = db.collection("reports").document(forcedId).get().await()
-                            if (repDoc.exists()) incidents.add(0, docToIncident(repDoc, isSos = false))
-                            else {
-                                val sosDoc = db.collection("sos_requests").document(forcedId).get().await()
-                                if (sosDoc.exists()) incidents.add(0, docToIncident(sosDoc, isSos = true))
-                            }
+                            // Not among the loaded incidents: look it up directly
+                            repository.findReport(forcedId)?.let { incidents.add(0, reportToIncident(it)) }
                         }
                     }
                 }
@@ -251,8 +241,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.tvIncidentAddress.text = ""
     }
 
-    private fun docToIncident(doc: DocumentSnapshot, isSos: Boolean): IncidentItem {
-        val r = Report.fromDocument(doc, isSos)
+    private fun reportToIncident(r: Report): IncidentItem {
+        val isSos = r.isSos
         val lat = r.latitude ?: 0.0
         val lon = r.longitude ?: 0.0
         val userName = r.userName?.takeIf { it.isNotBlank() }
@@ -272,7 +262,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             lat           = lat,
             lon           = lon,
             timestamp     = r.timestamp,
-            isSos         = isSos
+            isSos         = isSos,
+            report        = r
         )
     }
 
@@ -382,28 +373,26 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // ─── Live user location listener ─────────────────────────────────────────
 
     private fun startLiveUserLocationListener(docId: String, isSos: Boolean) {
-        liveLocationListener?.remove()
+        liveLocationSubscription?.cancel()
         liveListenerUserId = null
 
         // For reports, userId is stored in the doc; for SOS we track the report doc itself
-        FirebaseFirestore.getInstance()
-            .collection(if (isSos) "sos_requests" else "reports")
-            .document(docId).get()
-            .addOnSuccessListener { doc ->
-                // Selection may have changed while this lookup was in flight — bail out.
-                if (liveListenerDocId != docId) return@addOnSuccessListener
-                val userId = doc.getString("userId") ?: return@addOnSuccessListener
-                liveListenerUserId = userId
-                liveLocationListener = FirebaseFirestore.getInstance()
-                    .collection("live_locations").document(userId)
-                    .addSnapshotListener { snap, err ->
-                        // Ignore a callback that arrives after the admin picked another incident.
-                        if (liveListenerDocId != docId) return@addSnapshotListener
-                        if (err != null || snap == null) return@addSnapshotListener
-                        val lat  = snap.getDouble("latitude")  ?: return@addSnapshotListener
-                        val lon  = snap.getDouble("longitude") ?: return@addSnapshotListener
-                        val acc  = snap.getDouble("accuracy")  ?: 999.0
-                        val name = snap.getString("userName")  ?: "User"
+        lifecycleScope.launch {
+            val userId = try { repository.getReport(docId, isSos)?.userId } catch (e: Exception) { null }
+                ?: return@launch
+            // Selection may have changed while this lookup was in flight — bail out.
+            if (liveListenerDocId != docId) return@launch
+            liveListenerUserId = userId
+            liveLocationSubscription = repository.observeLiveLocation(
+                userId,
+                onError = { e -> Log.w("AdminTracking", "Live location error: ${e.message}") }
+            ) { loc ->
+                // Ignore a callback that arrives after the admin picked another incident.
+                if (liveListenerDocId != docId) return@observeLiveLocation
+                val lat  = loc.latitude
+                val lon  = loc.longitude
+                val acc  = loc.accuracy
+                val name = loc.userName
 
                         val moved = if (destLat != 0.0 || destLon != 0.0)
                             distanceBetween(destLat, destLon, lat, lon) else Double.MAX_VALUE
@@ -488,20 +477,14 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             val item = incidents.getOrNull(selectedIdx)
             if (item != null) {
                 // Mark as responding in Firestore so the user sees "Incoming Responder"
-                val collection = if (item.isSos) "sos_requests" else "reports"
                 val adminName = com.google.firebase.auth.FirebaseAuth.getInstance()
                     .currentUser?.displayName
                     ?: getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", "Responder")
                     ?: "Responder"
-                FirebaseFirestore.getInstance()
-                    .collection(collection).document(item.docId)
-                    .update(mapOf(
-                        "status"       to ReportStatus.RESPONDING.raw,
-                        "responderName" to adminName,
-                        "responderLat"  to adminLat,
-                        "responderLon"  to adminLon
-                    ))
-                    .addOnFailureListener { e -> Log.e("AdminTracking", "Respond update failed: ${e.message}") }
+                lifecycleScope.launch {
+                    try { repository.markResponding(item.report, adminName, adminLat, adminLon) }
+                    catch (e: Exception) { Log.e("AdminTracking", "Respond update failed: ${e.message}") }
+                }
             }
             startActivity(Intent(this, AdminNavigationActivity::class.java).apply {
                 putExtra(NavigationRequest.EXTRA_KEY, NavigationRequest(
@@ -537,24 +520,17 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
     /** Mark the incident as completed in Firestore, then reload the list */
     private fun markIncidentCompleted(item: IncidentItem) {
-        val collection = if (item.isSos) "sos_requests" else "reports"
-        FirebaseFirestore.getInstance()
-            .collection(collection).document(item.docId)
-            .update(mapOf(
-                "status"        to ReportStatus.COMPLETED.raw,
-                "responderName" to com.google.firebase.firestore.FieldValue.delete(),
-                "responderLat"  to com.google.firebase.firestore.FieldValue.delete(),
-                "responderLon"  to com.google.firebase.firestore.FieldValue.delete()
-            ))
-            .addOnSuccessListener {
-                Toast.makeText(this, "✅ Incident marked as done", Toast.LENGTH_SHORT).show()
-                liveLocationListener?.remove()
-                liveLocationListener = null
+        lifecycleScope.launch {
+            try {
+                repository.markCompleted(item.report)
+                Toast.makeText(this@AdminTrackingActivity, "✅ Incident marked as done", Toast.LENGTH_SHORT).show()
+                liveLocationSubscription?.cancel()
+                liveLocationSubscription = null
                 loadIncidents()
+            } catch (e: Exception) {
+                Toast.makeText(this@AdminTrackingActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
             }
-            .addOnFailureListener { e ->
-                Toast.makeText(this, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
+        }
     }
 
     // ─── Admin GPS ───────────────────────────────────────────────────────────
@@ -799,7 +775,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     override fun onDestroy() {
         super.onDestroy()
         if (::adminLocationCallback.isInitialized) fusedClient.removeLocationUpdates(adminLocationCallback)
-        liveLocationListener?.remove()
+        liveLocationSubscription?.cancel()
     }
 
     private fun setupBottomNav() {
