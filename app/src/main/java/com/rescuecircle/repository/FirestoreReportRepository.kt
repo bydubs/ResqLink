@@ -34,6 +34,39 @@ class FirestoreReportRepository(
         ReportFilter.CRIME -> byType(IncidentType.CRIME)
     }
 
+    override suspend fun getAllReports(): List<Report> =
+        fetch(Report.COLLECTION, isSos = false, sortClientSide = false) {
+            it.orderBy("timestamp", Query.Direction.DESCENDING)
+        }
+
+    override suspend fun getAllSos(): List<Report> =
+        fetch(Report.SOS_COLLECTION, isSos = true, sortClientSide = false) {
+            it.orderBy("timestamp", Query.Direction.DESCENDING)
+        }
+
+    override fun observePendingSos(
+        onError: (Exception) -> Unit,
+        onChange: (List<Report>) -> Unit
+    ): Subscription {
+        val registration = db.collection(Report.SOS_COLLECTION)
+            .whereEqualTo("status", ReportStatus.PENDING.raw)
+            .addSnapshotListener { snap, err ->
+                if (err != null) { onError(err); return@addSnapshotListener }
+                onChange((snap?.documents ?: emptyList()).map { Report.fromDocument(it, isSos = true) }.newestFirst())
+            }
+        return Subscription { registration.remove() }
+    }
+
+    override suspend fun getLocationTrack(userId: String, sinceTimestamp: Long): List<Pair<Double, Double>> =
+        db.collection("location_history").document(userId).collection("points")
+            .whereGreaterThanOrEqualTo("timestamp", sinceTimestamp)
+            .orderBy("timestamp")
+            .get().await().documents.mapNotNull { d ->
+                val lat = d.getDouble("latitude")
+                val lon = d.getDouble("longitude")
+                if (lat != null && lon != null) lat to lon else null
+            }
+
     override suspend fun markCompleted(report: Report) {
         db.collection(report.collection).document(report.id)
             .update("status", ReportStatus.COMPLETED.raw).await()

@@ -12,17 +12,17 @@ import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
-import com.google.firebase.firestore.Query
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminDashboardBinding
+import com.rescuecircle.model.DashboardSummary
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.repository.FirestoreReportRepository
+import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
 import org.osmdroid.util.GeoPoint
@@ -33,8 +33,8 @@ import java.util.Calendar
 
 class AdminDashboardActivity : AppCompatActivity() {
     private lateinit var b: ActivityAdminDashboardBinding
-    private val db = FirebaseFirestore.getInstance()
-    private var sosListener: ListenerRegistration? = null
+    private val repository: ReportRepository by lazy { FirestoreReportRepository() }
+    private var sosSubscription: Subscription? = null
     private var dashboardJob: Job? = null
 
     // The SOS pin (fixed at press point) and the breadcrumb trail the sender has left since,
@@ -94,17 +94,14 @@ class AdminDashboardActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         super.onDestroy()
-        sosListener?.remove()
+        sosSubscription?.cancel()
     }
 
     private fun startSosListener() {
-        sosListener?.remove()
-        sosListener = db.collection("sos_requests")
-            .whereEqualTo("status", ReportStatus.PENDING.raw)
-            .addSnapshotListener { snap, err ->
-                if (err != null) { Log.e("AdminDashboard", "SOS listener error: ${err.message}"); return@addSnapshotListener }
-                val docs = (snap?.documents ?: emptyList())
-                    .sortedByDescending { it.getLong("timestamp") ?: 0L }
+        sosSubscription?.cancel()
+        sosSubscription = repository.observePendingSos(
+            onError = { e -> Log.e("AdminDashboard", "SOS listener error: ${e.message}") }
+        ) { docs ->
 
                 // ── Keep the Immediate counter card in sync in real-time ──────────
                 b.tvSosCount.text      = docs.size.toString()
@@ -122,11 +119,11 @@ class AdminDashboardActivity : AppCompatActivity() {
                     b.sosListContainer.removeAllViews()
 
                     docs.take(5).forEach { doc ->
-                        val userName  = doc.getString("userName") ?: "Unknown"
-                        val reason    = doc.getString("reason")   ?: "SOS"
-                        val lat       = doc.getDouble("latitude")
-                        val lon       = doc.getDouble("longitude")
-                        val ts        = doc.getLong("timestamp") ?: 0L
+                        val userName  = doc.userName ?: "Unknown"
+                        val reason    = doc.description ?: "SOS"
+                        val lat       = doc.latitude
+                        val lon       = doc.longitude
+                        val ts        = doc.timestamp
                         val ago       = System.currentTimeMillis() - ts
                         val timeText  = when {
                             ago < 60_000   -> "${ago / 1000}s ago"
@@ -182,7 +179,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                                 b.adminMapView.controller.animateTo(GeoPoint(lat, lon))
                                 b.adminMapView.controller.setZoom(16.0)
                                 addDotToMap(lat, lon, " SOS: $userName", docId = doc.id, isSos = true,
-                                    userId = doc.getString("userId") ?: "", sinceTimestamp = ts)
+                                    userId = doc.userId ?: "", sinceTimestamp = ts)
                                 b.adminMapView.invalidate()
                                 // Open tracking for this SOS
                                 startActivity(
@@ -202,9 +199,10 @@ class AdminDashboardActivity : AppCompatActivity() {
                             setTextColor(Color.parseColor("#30D158"))
                             setPadding(16, 0, 0, 0)
                             setOnClickListener {
-                                db.collection("sos_requests").document(doc.id)
-                                    .update("status", ReportStatus.COMPLETED.raw)
-                                    .addOnFailureListener { e -> Log.e("AdminDashboard", "Dismiss SOS error: ${e.message}") }
+                                lifecycleScope.launch {
+                                    try { repository.markCompleted(doc) }
+                                    catch (e: Exception) { Log.e("AdminDashboard", "Dismiss SOS error: ${e.message}") }
+                                }
                             }
                         }
                         row.addView(btnDismiss)
@@ -265,55 +263,18 @@ class AdminDashboardActivity : AppCompatActivity() {
         dashboardJob?.cancel()
         dashboardJob = lifecycleScope.launch {
             try {
-                // ── Fetch both collections in parallel ───────────────────────────
-                val reportsSnap = db.collection("reports")
-                    .orderBy("timestamp", Query.Direction.DESCENDING)
-                    .get().await()
+                val summary = DashboardSummary.from(
+                    sos = repository.getAllSos(),
+                    reports = repository.getAllReports()
+                )
 
-                val sosSnap = db.collection("sos_requests")
-                    .orderBy("timestamp", Query.Direction.DESCENDING)
-                    .get().await()
+                b.tvImmediateCount.text  = summary.immediate.toString()
+                b.tvRespondingCount.text = summary.responding.toString()
+                b.tvCompletedCount.text  = summary.completed.toString()
+                b.tvAdminCurrentAddress.text = "${summary.activeCount} active incidents"
 
-                // ── Counters ────────────��────────────────────────────────────────
-                // Immediate  = pending SOS requests
-                // Responding = SOS or reports currently being responded to
-                // Completed  = completed from both collections
-                var immediate  = 0
-                var responding = 0
-                var completed  = 0
-
-                for (doc in sosSnap) {
-                    when (ReportStatus.fromRaw(doc.getString("status"))) {
-                        ReportStatus.PENDING    -> immediate++
-                        ReportStatus.RESPONDING -> responding++
-                        ReportStatus.COMPLETED  -> completed++
-                        else -> {}
-                    }
-                }
-                for (doc in reportsSnap) {
-                    when (ReportStatus.fromRaw(doc.getString("status"))) {
-                        ReportStatus.RESPONDING -> responding++
-                        ReportStatus.COMPLETED  -> completed++
-                        ReportStatus.IMMEDIATE, ReportStatus.PENDING -> immediate++
-                        else -> {}
-                    }
-                }
-
-                b.tvImmediateCount.text  = immediate.toString()
-                b.tvRespondingCount.text = responding.toString()
-                b.tvCompletedCount.text  = completed.toString()
-                b.tvAdminCurrentAddress.text = "${immediate + responding} active incidents"
-
-                // ── "Requesting Help" rows — mix SOS + active reports ────────────
-                // SOS pending first, then responding SOS, then active reports
-                val activeSos = sosSnap.documents
-                    .filter { ReportStatus.fromRaw(it.getString("status")) in listOf(ReportStatus.PENDING, ReportStatus.RESPONDING) }
-
-                val activeReports = reportsSnap.documents
-                    .filter { ReportStatus.fromRaw(it.getString("status")).let { s -> s != null && s != ReportStatus.COMPLETED } }
-
-                // Merge: SOS first (more urgent), then reports; take up to 4
-                val combined = (activeSos + activeReports).take(4)
+                // "Requesting Help" rows: SOS first, then active reports (see DashboardSummary)
+                val combined = summary.incidents
 
                 val rowViews = listOf(
                     RowViews(b.tvUserId1, b.tvAddress1, b.tvDept1, b.tvTime1, b.incidentRow1),
@@ -338,10 +299,10 @@ class AdminDashboardActivity : AppCompatActivity() {
                         if (doc != null) {
                             row.root.visibility = View.VISIBLE
 
-                            val isSosDoc = doc.reference.parent.id == "sos_requests"
-                            val status   = ReportStatus.fromRaw(doc.getString("status")) ?: ReportStatus.PENDING
-                            val userName = doc.getString("userName")?.takeIf { it.isNotBlank() }
-                                ?: doc.getString("userId")?.takeLast(9)
+                            val isSosDoc = doc.isSos
+                            val status   = doc.statusOrPending
+                            val userName = doc.userName?.takeIf { it.isNotBlank() }
+                                ?: doc.userId?.takeLast(9)
                                 ?: doc.id.take(9)
 
                             // Prefix icon:  for SOS,  for active report responding
@@ -351,13 +312,13 @@ class AdminDashboardActivity : AppCompatActivity() {
                                 else                               -> ""
                             }
                             row.userId.text  = "$icon $userName"
-                            row.address.text = doc.getString("address") ?: "Location unavailable"
+                            row.address.text = doc.address ?: "Location unavailable"
                             row.dept.text    = when {
                                 isSosDoc -> "SOS"
-                                else     -> doc.getString("department") ?: "—"
+                                else     -> doc.department ?: "—"
                             }
 
-                            val ts = doc.getLong("timestamp") ?: 0L
+                            val ts = doc.timestamp
                             val ago = System.currentTimeMillis() - ts
                             row.time.text = when {
                                 ago < 60_000   -> "${ago / 1000}s"
@@ -373,14 +334,14 @@ class AdminDashboardActivity : AppCompatActivity() {
                                 )
                             }
 
-                            val lat = doc.getDouble("latitude")
-                            val lon = doc.getDouble("longitude")
+                            val lat = doc.latitude
+                            val lon = doc.longitude
                             if (lat != null && lon != null) {
                                 addDotToMap(lat, lon,
-                                    title = if (isSosDoc) "SOS: $userName" else IncidentType.displayNameOf(doc.getString("type")),
+                                    title = if (isSosDoc) "SOS: $userName" else doc.typeLabel,
                                     docId = doc.id, reportIdx = i, isSos = isSosDoc,
-                                    userId = doc.getString("userId") ?: "", sinceTimestamp = ts,
-                                    type = doc.getString("type") ?: "")
+                                    userId = doc.userId ?: "", sinceTimestamp = ts,
+                                    type = doc.type?.raw ?: "")
                             }
                         } else {
                             row.root.visibility = View.GONE
@@ -451,24 +412,15 @@ class AdminDashboardActivity : AppCompatActivity() {
         val mySeq = (sosTrackRequestSeq[docId] ?: 0) + 1
         sosTrackRequestSeq[docId] = mySeq
 
-        db.collection("location_history").document(userId).collection("points")
-            .whereGreaterThanOrEqualTo("timestamp", sinceTimestamp)
-            .orderBy("timestamp")
-            .get()
-            .addOnSuccessListener { snap ->
+        lifecycleScope.launch {
+            try {
+                val pts = repository.getLocationTrack(userId, sinceTimestamp).map { (lat, lon) -> GeoPoint(lat, lon) }
+
                 // A newer reload already superseded this fetch, or the SOS is no longer
                 // active (resolved / scrolled out) — drawing now would leave an orphaned
                 // line with no incident behind it, so skip it.
-                if (sosTrackRequestSeq[docId] != mySeq || !sosSignalMarkers.containsKey(docId)) {
-                    return@addOnSuccessListener
-                }
-
-                val pts = snap.documents.mapNotNull { d ->
-                    val lat = d.getDouble("latitude")
-                    val lon = d.getDouble("longitude")
-                    if (lat != null && lon != null) GeoPoint(lat, lon) else null
-                }
-                if (pts.size < 2) return@addOnSuccessListener
+                if (sosTrackRequestSeq[docId] != mySeq || !sosSignalMarkers.containsKey(docId)) return@launch
+                if (pts.size < 2) return@launch
 
                 sosSignalTracks[docId]?.let { b.adminMapView.overlays.remove(it) }
                 val line = Polyline(b.adminMapView).apply {
@@ -480,8 +432,10 @@ class AdminDashboardActivity : AppCompatActivity() {
                 sosSignalTracks[docId] = line
                 b.adminMapView.overlays.add(0, line) // under the SOS pin
                 b.adminMapView.invalidate()
+            } catch (e: Exception) {
+                Log.w("AdminDashboard", "SOS track fetch failed: ${e.message}")
             }
-            .addOnFailureListener { e -> Log.w("AdminDashboard", "SOS track fetch failed: ${e.message}") }
+        }
     }
 
     private fun setupBottomNav() {
