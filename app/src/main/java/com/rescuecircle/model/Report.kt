@@ -38,6 +38,9 @@ data class Report(
     /** Display text for the type, "Incident" when the document has none. */
     val typeLabel: String get() = type?.displayName ?: "Incident"
 
+    /** Firestore collection this report lives in. */
+    val collection: String get() = if (isSos) SOS_COLLECTION else COLLECTION
+
     val hasLocation: Boolean get() = latitude != null && longitude != null
 
     /** Responders joined by [separator], falling back to the owning department, then "—". */
@@ -45,6 +48,9 @@ data class Report(
         responders.joinToString(separator).takeIf { it.isNotBlank() } ?: department ?: "—"
 
     companion object {
+        const val COLLECTION = "reports"
+        const val SOS_COLLECTION = "sos_requests"
+
         /** Pure parsing step, kept free of Firestore types so it can be unit-tested. */
         fun fromMap(id: String, isSos: Boolean, data: Map<String, Any?>): Report {
             val rawType = data["type"] as? String
