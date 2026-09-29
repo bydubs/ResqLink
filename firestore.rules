@@ -48,9 +48,32 @@ service cloud.firestore {
     }
 
     // 4. REPORTS
+    // A report must be a plain, pending report filed under the writer's own account, with one
+    // of the app's incident types, sane values, and nothing extra. Only responders change it
+    // afterwards (respond, complete), so the reporter can't close or rewrite their own report.
+    function validReport(d) {
+      return d.keys().hasOnly(['userId', 'userName', 'type', 'department', 'responders',
+                               'victimName', 'victimContact', 'description', 'latitude',
+                               'longitude', 'address', 'status', 'timestamp'])
+        && d.keys().hasAll(['userId', 'type', 'latitude', 'longitude', 'status', 'timestamp'])
+        && d.status == 'pending'
+        && d.type in ['fire', 'crime', 'medical', 'flood', 'accident', 'other']
+        && d.get('userName', '') is string && d.get('userName', '').size() <= 100
+        && d.get('department', '') is string && d.get('department', '').size() <= 100
+        && d.get('responders', []) is list && d.get('responders', []).size() <= 10
+        && d.get('victimName', '') is string && d.get('victimName', '').size() <= 100
+        && d.get('victimContact', '') is string && d.get('victimContact', '').size() <= 50
+        && d.get('description', '') is string && d.get('description', '').size() <= 1000
+        && d.get('address', '') is string && d.get('address', '').size() <= 200
+        && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
+        && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
+        && d.timestamp is number;
+    }
+
     match /reports/{reportId} {
       // userId must be the writer — stops reports filed under someone else's account
-      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid;
+      allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid
+                    && validReport(request.resource.data);
       allow read: if isSignedIn() && (
         resource.data.userId == request.auth.uid || isAdmin()
       );

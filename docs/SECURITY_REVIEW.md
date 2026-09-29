@@ -83,7 +83,7 @@ The main risk for an emergency app is **false alarms**: several paths let someon
 | Finding | Status |
 |---|---|
 | H1 fake SOS creation | **Partly fixed in code, not deployed.** `sos_requests` creation now requires a valid, pending SOS. It must be your own (`userId` is the writer's uid) or a relayed one with `source` and `relayedBy` set to the writer's uid. `SmsReceiver` and `SosLinkActivity` send `relayedBy`, `SosLinkActivity` no longer claims success when the write can't happen, and both cap or validate values. **Still open:** `SmsReceiver` still accepts a `RESCUE|...` text from a number that is not in the circle, and a signed-in user can still relay a fake SOS under their own account. |
-| H2 owner edits of SOS | **Fixed in code for `sos_requests`, not deployed.** Only admins can update an SOS. **Still open:** `reports` creation and update rules. |
+| H2 owner edits of SOS and reports | **Fixed in code, not deployed.** Only admins can update an SOS or a report (reports already were admin-only). Report creation must now be a pending report with a valid incident type, only the known fields, and size limits. |
 | M4 `allowBackup` | Fixed (`false`) |
 | M6 cleartext traffic | Fixed (`false`). Anything that needs plain HTTP, such as a self-hosted OSRM server over `http://`, will now be blocked. |
 | Others (M1 to M3, M5, L1 to L4) | Open |

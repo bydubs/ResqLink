@@ -301,13 +301,13 @@ class ReportIncidentActivity : AppCompatActivity() {
 
         val report = OfflineQueueManager.OfflineReport(
             userId        = uid,
-            userName      = prefs.getDisplayName(),
+            userName      = prefs.getDisplayName().take(100),   // limits match firestore.rules
             type          = selectedType,
-            department    = selectedDepartment,
-            responders    = selectedResponders.toList(),
-            victimName    = victimName,
-            victimContact = victimContact,
-            description   = descriptionText,
+            department    = selectedDepartment.take(100),
+            responders    = selectedResponders.toList().take(10),
+            victimName    = victimName.take(100),
+            victimContact = victimContact.take(50),
+            description   = descriptionText.take(1000),
             latitude      = userLat,
             longitude     = userLon,
             address       = if (locationAcquired) SmsHelper.formatCoords(userLat, userLon) else "Unknown",
