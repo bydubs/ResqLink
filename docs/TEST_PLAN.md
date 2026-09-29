@@ -1,6 +1,6 @@
 # RescueCircle Test Plan
 
-Version 1.0 · applies to branch `main1`
+Version 1.1 · applies to branch `main1` at commit `f192e81`
 
 ## 1. Purpose and scope
 
@@ -20,16 +20,17 @@ Out of scope: load testing Firebase itself, and the third-party map and routing 
 |---|---|---|---|
 | Unit | Pure logic: models, parsing, geo maths, filters, rate limiting, SMS formatting | JUnit 4 on the JVM (`./gradlew testDebugUnitTest`) | Every commit, and in CI on every push and pull request |
 | Contract (fake) | The `ReportRepository` interface behavior, through `FakeReportRepository` | JUnit 4 | Same as unit |
+| Rules | `firestore.rules`: who may create, read, update and delete each collection | Firebase Rules Playground, later the Firebase emulator (cases in section 6) | Before every rules publish |
 | Build | The app compiles and packages | `./gradlew assembleDebug` | CI on every push and pull request |
 | Static analysis | Android Lint | `./gradlew lintDebug` | CI (report only for now, see 7) |
 | Manual functional | User and admin flows on a device | Test cases in section 5 | Before each release, and after changes to the area |
 | Manual non-functional | Permissions, offline, battery, security | Test cases in section 6 | Before each release |
 
-There are currently **no automated UI (Espresso) tests and no tests against the real Firestore code**. `FirestoreReportRepository` is only exercised manually (section 5).
+There are currently **no automated UI (Espresso) tests, no automated tests of `firestore.rules`, and no tests against the real Firestore code**. `FirestoreReportRepository`, `FirestoreAccountRepository` and `FirestoreLocationRepository` are only exercised manually (sections 5 and 6). Some unit tests act as a guard between the app and the rules: `RelayedSosTest` and `LocationUpdateTest` check that the fields the app writes are exactly the ones `firestore.rules` allow.
 
 ## 3. Automated test inventory
 
-100 unit tests in 13 test classes under `app/src/test`.
+114 unit tests in 16 test classes under `app/src/test`.
 
 | Area | Test class | Tests | Covers |
 |---|---|---|---|
@@ -45,9 +46,12 @@ There are currently **no automated UI (Espresso) tests and no tests against the 
 | Model | `DashboardSummaryTest` | 4 | Dashboard counters and top incident list |
 | Model | `SosStatusTest` | 7 | The user's home-screen state: all clear, pending, responding |
 | Model | `LiveLocationTest` | 4 | Live location parsing and defaults |
-| Repository | `ReportRepositoryTest` | 16 | Repository contract through the fake: filters, sorting, complete, delete, live updates, responder position |
+| Model | `AccountInfoTest` | 6 | Admin, approval and profile states; who is awaiting approval |
+| Model | `RelayedSosTest` | 4 | A relayed SOS uses only the fields the rules allow, is pending, and names its source and relayer |
+| Model | `LocationUpdateTest` | 3 | A location write uses only the fields the rules allow |
+| Repository | `ReportRepositoryTest` | 17 | Repository contract through the fake: filters, sorting, complete, delete, live updates, responder position, relayed SOS and duplicate detection |
 
-Not covered by unit tests: all Activities, `LocationService`, `SmsReceiver`, `BootReceiver`, `CrashDetector`, `ShakeDetector`, `OfflineQueueManager`, `FirebaseRepository` (auth, profile, circle), and `FirestoreReportRepository` itself.
+Not covered by unit tests: all Activities, `LocationService`, `SmsReceiver`, `BootReceiver`, `CrashDetector`, `ShakeDetector`, `OfflineQueueManager`, `FirebaseRepository` (auth, profile, circle), and the three `Firestore...Repository` classes themselves.
 
 ## 4. Test environment
 
@@ -68,9 +72,12 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 | ACC-01 | User registers | Register with a new email, verify the email, sign in | Account is created and the home screen opens |
 | ACC-02 | Bad credentials | Sign in with a wrong password | A clear error is shown, no crash |
 | ACC-03 | Keep signed in | Sign in, close and reopen the app | The user goes straight to home |
-| ACC-04 | Unapproved admin blocked | Sign in as the unapproved admin | The dashboard does not open |
+| ACC-04 | Unapproved admin blocked | Sign in as the unapproved admin on the normal Login screen, then also close and reopen the app while signed in | Both Login and the splash screen sign the account out and show "Your admin account is waiting for approval"; the dashboard does not open and Sign In is usable again |
 | ACC-05 | Approved admin | Sign in as the approved admin | Admin dashboard opens |
 | ACC-06 | Log out | Log out from settings | Returns to sign-in, protected screens are not reachable with Back |
+| ACC-07 | Admin sign-in screen | Sign in as the unapproved admin on the separate admin sign-in screen | Record the behavior. It has its own sign-in path that was not reviewed for the approval rule, so a Fail here is a defect to raise |
+| ACC-08 | New user without profile | Sign up, verify, then sign in before filling in profile details | The user is sent to the profile questions, not the home screen |
+| ACC-09 | Profile save and edit | Complete the profile, then edit it | Changes are saved, shown afterwards, and a save failure shows an error and re-enables the button |
 
 ### 5.2 User: SOS
 
@@ -87,6 +94,13 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 | SOS-09 | Receive SOS text | Send a correctly formatted SOS SMS to a circle member's phone | The location appears on that member's map |
 | SOS-10 | Responder status | While an SOS is pending, have an admin tap Respond | The user's home screen shows "Incoming Responder" with the responder name |
 | SOS-11 | Completion | Admin marks the SOS done | User's home screen returns to All Clear |
+| SOS-12 | SMS relay while signed in | Signed-in online phone receives a `RESCUE\|name\|lat\|lon` text | An SOS appears in `sos_requests` with `source` `sms_received` and `relayedBy` set to that account's uid |
+| SOS-13 | SMS relay while signed out | Same text on a phone with nobody signed in | No SOS is written to Firestore; the notification may still show |
+| SOS-14 | SMS with bad values | Send a `RESCUE` text with latitude 999 | It is not relayed to Firestore |
+| SOS-15 | Deep link signed in | Open `rescuecircle://sos?name=Ben&lat=14.5&lon=121.0&ts=...` while signed in | "SOS Saved to Admin" is shown and one SOS is written |
+| SOS-16 | Deep link twice | Open the same link a second time | No duplicate SOS is written |
+| SOS-17 | Deep link signed out or invalid | Open it signed out, then with `lat=999` | "Sign in to send this SOS" and "Invalid SOS link"; nothing is written |
+| SOS-18 | Sender cannot edit their own SOS | With a user account, try to change the status of their own SOS (Rules Playground, see SEC-06) | Denied |
 
 ### 5.3 User: reports, circle and other screens
 
@@ -94,10 +108,13 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 |---|---|---|---|
 | REP-01 | Submit a report | Report Incident, pick each type, add details, submit | A `reports` document is created with status `pending` and the chosen type |
 | REP-02 | Offline report | Submit a report in airplane mode, then reconnect | The report is queued and then appears in Firestore |
+| REP-04 | Long text | Enter a description over 1000 characters and submit | The report is saved with the description cut to 1000 characters, and does not fail |
 | REP-03 | Type buttons | Open Report Incident | Six types are shown: Fire, Crime, Medical, Flood, Road Accident, Other, with icons |
 | CIR-01 | Add circle member | Add a member | The member appears on the list and the map |
 | CIR-02 | Member location | Member B moves | A sees B's marker update |
 | CIR-03 | Remove member | Remove a member | They disappear from the list and map |
+| LOC-02 | Live location published | Use a user phone with sharing on and move | The `live_locations/{uid}` document updates and the admin pin follows |
+| LOC-03 | Location history | Move more than about 25 m with a good GPS fix | A point is appended under `location_history/{uid}/points`, and the SOS trail on the admin map draws from it |
 | HOT-01 | Hotlines | Open Hotlines and tap a number | The dialer opens with that number |
 | PRO-01 | Edit profile | Change name and phone | Saved and shown after reopening the app |
 
@@ -138,7 +155,16 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 | SEC-01 | Firestore rules | As a normal user, try to read another user's data or admin data | Denied by `firestore.rules` |
 | SEC-02 | Firestore rules | As an unapproved admin, try to read reports | Denied |
 | SEC-03 | Secrets | Search the repository and the built APK for API keys | No keys committed; the OpenRouteService key comes from `local.properties` or an environment variable |
-| SEC-04 | Config file | Review the committed `app/google-services.json` | Confirm the exposure is acceptable for the repository's visibility |
+| SEC-04 | Config file | Review the committed `app/google-services.json`, and check the Firebase API key in Google Cloud Console | The key is restricted to package `com.rescuecircle` and the debug and release SHA-1 fingerprints, and to the APIs the app uses |
+| SEC-05 | Rules: SOS create | Rules Playground, create `/sos_requests/x` authenticated as `userA` with `userId` `userA`, `status` `pending`, valid coordinates | Allowed |
+| SEC-06 | Rules: SOS abuse | Same, but with `userId` of another user; then with `status` `completed`; then an extra field; then latitude 999; then update the status of an existing own SOS as the owner | All denied |
+| SEC-07 | Rules: SOS relay | Create with `source` `sms_received` and `relayedBy` equal to the writer's uid; then with `relayedBy` of another uid, and with no `relayedBy` | The first is allowed, the other two denied |
+| SEC-08 | Rules: reports | Create a report as the owner with a valid type; then with type `alien`, with `status` `completed`, with a 2000-character description, and with another user's `userId` | The first is allowed, the rest denied. Only an admin can update or delete a report |
+| SEC-09 | Rules: users and admins | As an approved admin, try to write another user's profile or circle, and to delete another admin | Denied. An admin can still read a user's profile |
+| SEC-10 | Rules: locations | Write `live_locations/{uid}` as the owner with the app's fields; then as another user, and with an extra field | The first is allowed, the rest denied |
+| SEC-11 | Rules: unused collection | Try any read or write on `shared_signals` | Denied (removed rule falls to the catch-all deny) |
+| SEC-12 | Manifest | Check `allowBackup`, `usesCleartextTraffic` and the permission list of the built APK | Backup off, cleartext off, no `READ_SMS` |
+| SEC-13 | Logs | Send an SMS SOS on a release build and read logcat | No phone numbers, SMS text or coordinates are logged |
 | PERF-01 | Battery | Run location sharing for 1 hour | Battery drain is acceptable and the foreground notification is shown |
 | PERF-02 | Screens | Open the dashboard with about 50 reports | Loads without freezing |
 | BOOT-01 | Reboot | Restart the phone while location sharing is on | The service restarts as designed |
@@ -151,7 +177,7 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 2. Debug build, which must pass
 3. Lint, which is report only
 
-Lint currently reports 3 errors (for example a missing `uses-feature` tag for `SEND_SMS`) and 559 warnings. Fixing the errors and then making lint a required step is a planned improvement. Test and lint reports are uploaded as a `reports` artifact on each run.
+CI is green at commit `f192e81` (confirmed on GitHub by the project owner). Lint currently reports 3 errors (for example a missing `uses-feature` tag for `SEND_SMS`) and 559 warnings. Fixing the errors and then making lint a required step is a planned improvement. Test and lint reports are uploaded as a `reports` artifact on each run.
 
 ## 8. Entry and exit criteria
 
@@ -159,7 +185,7 @@ Lint currently reports 3 errors (for example a missing `uses-feature` tag for `S
 
 **Exit (ready to release):**
 - CI is green on the release commit
-- All P1 manual cases pass: ACC-01, ACC-05, SOS-01 to SOS-04, SOS-10, SOS-11, REP-01, ADM-01, TRK-05, TRK-06, SEC-01, SEC-02, SEC-03
+- All P1 manual cases pass: ACC-01, ACC-05, SOS-01 to SOS-04, SOS-10, SOS-11, REP-01, ADM-01, TRK-05, TRK-06, SEC-01, SEC-02, SEC-03, SEC-05 to SEC-08, ACC-04
 - No open defect of severity Critical or High
 - Every failed case has a recorded defect and a decision
 
@@ -177,7 +203,7 @@ Log defects as GitHub issues with the commit hash, device and API level, steps, 
 ## 10. Known gaps and next steps
 
 1. Add tests for `OfflineQueueManager`, `CrashDetector` and `ShakeDetector` logic.
-2. Test `FirestoreReportRepository` against the Firebase emulator.
+2. Test `firestore.rules` and the three `Firestore...Repository` classes against the Firebase emulator, so the SEC-05 to SEC-11 cases run automatically.
 3. Add a few Espresso tests for login, report submission and SOS.
 4. Add JaCoCo coverage and set a target for `model` and `utils`.
 5. Fix the lint errors and make lint a required CI step.
