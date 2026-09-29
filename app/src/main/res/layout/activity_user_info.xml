@@ -481,7 +481,7 @@
                             android:textColor="#222222"
                             android:background="@null"
                             android:inputType="textPersonName"
-                            android:autofillHints="name"/>
+                            android:importantForAutofill="no"/>
                     </LinearLayout>
                     <View android:layout_width="1dp" android:layout_height="match_parent" android:background="@color/card_light_gray"/>
                     <LinearLayout
@@ -511,7 +511,7 @@
                             android:textColor="#222222"
                             android:background="@null"
                             android:inputType="phone"
-                            android:autofillHints="phoneNumber"/>
+                            android:importantForAutofill="no"/>
                     </LinearLayout>
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
@@ -564,7 +564,7 @@
                             android:textColor="#222222"
                             android:background="@null"
                             android:inputType="textPersonName"
-                            android:autofillHints="name"/>
+                            android:importantForAutofill="no"/>
                     </LinearLayout>
                     <View android:layout_width="1dp" android:layout_height="match_parent" android:background="@color/card_light_gray"/>
                     <LinearLayout
@@ -594,7 +594,7 @@
                             android:textColor="#222222"
                             android:background="@null"
                             android:inputType="phone"
-                            android:autofillHints="phoneNumber"/>
+                            android:importantForAutofill="no"/>
                     </LinearLayout>
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
@@ -647,7 +647,7 @@
                             android:textColor="#222222"
                             android:background="@null"
                             android:inputType="textPersonName"
-                            android:autofillHints="name"/>
+                            android:importantForAutofill="no"/>
                     </LinearLayout>
                     <View android:layout_width="1dp" android:layout_height="match_parent" android:background="@color/card_light_gray"/>
                     <LinearLayout
@@ -677,7 +677,7 @@
                             android:textColor="#222222"
                             android:background="@null"
                             android:inputType="phone"
-                            android:autofillHints="phoneNumber"/>
+                            android:importantForAutofill="no"/>
                     </LinearLayout>
                 </LinearLayout>
             </androidx.cardview.widget.CardView>
