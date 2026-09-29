@@ -56,7 +56,8 @@ class LocationService : Service() {
     private lateinit var crashDetector:    CrashDetector
     private lateinit var shakeDetector:    ShakeDetector
 
-    private var displayName:     String             = "User"
+    // Read on every use, not cached: the profile can be edited while this service is running
+    private val displayName:     String get() = prefs.getDisplayName()
     @Volatile private var currentFix: LocationModel? = null   // always the freshest GPS fix
 
     // Pre-resolved place name and where it was resolved
@@ -120,7 +121,6 @@ class LocationService : Service() {
             NotificationHelper.buildServiceNotification(this, getStatusText(prefs.getLastLocation()?.accuracy))
         )
 
-        displayName = prefs.getDisplayName()
 
         fusedClient = LocationServices.getFusedLocationProviderClient(this)
         buildLocationCallback()
