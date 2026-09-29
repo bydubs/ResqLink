@@ -53,6 +53,15 @@ interface ReportRepository {
     /** Marks [report] as being responded to, recording who is coming and where they are. */
     suspend fun markResponding(report: Report, responderName: String, responderLat: Double, responderLon: Double)
 
+    /** Live position update from the responder so the reporter's app shows real movement. */
+    suspend fun updateResponderPosition(report: Report, lat: Double, lon: Double)
+
+    /**
+     * Live list of every SOS request [userId] has made (any status): [onChange] runs now and
+     * after every change until the returned [Subscription] is cancelled.
+     */
+    fun observeUserSos(userId: String, onError: (Exception) -> Unit, onChange: (List<Report>) -> Unit): Subscription
+
     /** Marks [report] completed and clears the responder name/position fields. */
     suspend fun markCompleted(report: Report)
 

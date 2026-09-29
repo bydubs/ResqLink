@@ -30,7 +30,11 @@ data class Report(
     val department: String?,
     val victimName: String?,
     val victimContact: String?,
-    val timestamp: Long
+    val timestamp: Long,
+    /** Set while a responder is on the way; cleared when the incident is completed. */
+    val responderName: String? = null,
+    val responderLat: Double? = null,
+    val responderLon: Double? = null
 ) {
     /** Status with the "no status yet means pending" default most screens apply. */
     val statusOrPending: ReportStatus get() = status ?: ReportStatus.PENDING
@@ -70,9 +74,18 @@ data class Report(
                 department    = data["department"] as? String,
                 victimName    = data["victimName"] as? String,
                 victimContact = data["victimContact"] as? String,
-                timestamp     = (data["timestamp"] as? Number)?.toLong() ?: 0L
+                timestamp     = (data["timestamp"] as? Number)?.toLong() ?: 0L,
+                responderName = data["responderName"] as? String,
+                responderLat  = (data["responderLat"] as? Number)?.toDouble(),
+                responderLon  = (data["responderLon"] as? Number)?.toDouble()
             )
         }
+
+        /**
+         * An otherwise empty report carrying only its identity, for calls that just need to
+         * address a document (e.g. Navigation only knows the doc id and whether it is an SOS).
+         */
+        fun reference(id: String, isSos: Boolean): Report = fromMap(id, isSos, emptyMap())
 
         fun fromDocument(doc: DocumentSnapshot, isSos: Boolean): Report =
             fromMap(doc.id, isSos, doc.data ?: emptyMap())

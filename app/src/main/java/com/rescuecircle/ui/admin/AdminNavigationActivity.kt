@@ -13,12 +13,12 @@ import android.os.Parcelable
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
-import com.google.firebase.firestore.FieldValue
-import com.google.firebase.firestore.FirebaseFirestore
-import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.databinding.ActivityAdminNavigationBinding
 import com.rescuecircle.model.NavigationRequest
-import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.Report
+import com.rescuecircle.repository.FirestoreReportRepository
+import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.OpenRouteServiceHelper
 import com.rescuecircle.utils.ProximityMode
@@ -87,7 +87,9 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     // Reporter (Point B) — followed live so the route keeps ending on their real position
     private var reporterUserId = ""
-    private var liveDestListener: ListenerRegistration? = null
+    private val repository: ReportRepository by lazy { FirestoreReportRepository() }
+    private var liveDestSubscription: Subscription? = null
+    private val incidentRef get() = Report.reference(incidentDocId, incidentIsSos)
 
     // Original route's average speed, used to convert remaining distance into an ETA.
     private var routeSpeedMPerSec = 10.0 / 1.0 // overwritten once real distance/duration are known
@@ -196,12 +198,12 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
      */
     private fun startLiveDestinationListener() {
         if (reporterUserId.isBlank()) return
-        liveDestListener = FirebaseFirestore.getInstance()
-            .collection("live_locations").document(reporterUserId)
-            .addSnapshotListener { snap, err ->
-                if (err != null || snap == null) return@addSnapshotListener
-                val lat = snap.getDouble("latitude")  ?: return@addSnapshotListener
-                val lon = snap.getDouble("longitude") ?: return@addSnapshotListener
+        liveDestSubscription = repository.observeLiveLocation(
+            reporterUserId,
+            onError = { e -> android.util.Log.w("AdminNav", "Live destination error: ${e.message}") }
+        ) { loc ->
+                val lat = loc.latitude
+                val lon = loc.longitude
 
                 val moved = if (destLat != 0.0 || destLon != 0.0)
                     distanceBetween(destLat, destLon, lat, lon) else Double.MAX_VALUE
@@ -220,26 +222,19 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     private fun markDoneAndClose() {
         if (incidentDocId.isBlank()) { finish(); return }
-        val collection = if (incidentIsSos) "sos_requests" else "reports"
-        val db = FirebaseFirestore.getInstance()
         b.btnMarkDoneNav.isEnabled = false
-        db.collection(collection).document(incidentDocId)
-            .update(mapOf(
-                "status"        to ReportStatus.COMPLETED.raw,
-                "responderName" to FieldValue.delete(),
-                "responderLat"  to FieldValue.delete(),
-                "responderLon"  to FieldValue.delete()
-            ))
-            .addOnSuccessListener {
-                Toast.makeText(this, "✅ Incident marked as done", Toast.LENGTH_SHORT).show()
+        lifecycleScope.launch {
+            try {
+                repository.markCompleted(incidentRef)
+                Toast.makeText(this@AdminNavigationActivity, "✅ Incident marked as done", Toast.LENGTH_SHORT).show()
                 stopLocationUpdates()
-                liveDestListener?.remove()
+                liveDestSubscription?.cancel()
                 finish()
-            }
-            .addOnFailureListener { e ->
+            } catch (e: Exception) {
                 b.btnMarkDoneNav.isEnabled = true
-                Toast.makeText(this, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@AdminNavigationActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
             }
+        }
     }
 
     private fun setupMap() {
@@ -397,14 +392,10 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         lastResponderWriteLat = currentLat
         lastResponderWriteLon = currentLon
 
-        val collection = if (incidentIsSos) "sos_requests" else "reports"
-        FirebaseFirestore.getInstance()
-            .collection(collection).document(incidentDocId)
-            .update(mapOf(
-                "responderLat" to currentLat,
-                "responderLon" to currentLon
-            ))
-            .addOnFailureListener { e -> android.util.Log.w("AdminNav", "responder pos write failed: ${e.message}") }
+        lifecycleScope.launch {
+            try { repository.updateResponderPosition(incidentRef, currentLat, currentLon) }
+            catch (e: Exception) { android.util.Log.w("AdminNav", "responder pos write failed: ${e.message}") }
+        }
     }
 
     private fun updateInstruction(current: GeoPoint) {
@@ -569,7 +560,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     override fun onDestroy() {
         super.onDestroy()
         stopLocationUpdates()
-        liveDestListener?.remove()
+        liveDestSubscription?.cancel()
     }
 }
 

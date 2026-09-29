@@ -21,7 +21,10 @@ import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityMainBinding
 import com.rescuecircle.databinding.DialogSosConfirmBinding
 import com.rescuecircle.model.CircleMember
-import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.SosStatus
+import com.rescuecircle.repository.FirestoreReportRepository
+import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.repository.Subscription
 import com.rescuecircle.receiver.SmsReceiver
 import com.rescuecircle.service.LocationService
 import com.rescuecircle.utils.*
@@ -120,7 +123,8 @@ class MainActivity : AppCompatActivity() {
     }
     private val memberMarkers     = mutableMapOf<String, Marker>()
     private var circleListener:  ListenerRegistration? = null
-    private var sosStatusListener: ListenerRegistration? = null
+    private val repository: ReportRepository by lazy { FirestoreReportRepository() }
+    private var sosStatusSubscription: Subscription? = null
     private var circleMembers:  List<CircleMember>    = emptyList()
 
     private lateinit var gpsReceiver: BroadcastReceiver
@@ -172,7 +176,7 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
         b.mapView.onDetach()
         circleListener?.remove()
-        sosStatusListener?.remove()
+        sosStatusSubscription?.cancel()
         try { unregisterReceiver(gpsReceiver) } catch (_: Exception) {}
     }
 
@@ -269,38 +273,26 @@ class MainActivity : AppCompatActivity() {
 
     // ── Listen to user's own SOS status in Firestore ─────────────────────────
     private fun startSosStatusListener() {
-        sosStatusListener?.remove()
+        sosStatusSubscription?.cancel()
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        sosStatusListener = com.google.firebase.firestore.FirebaseFirestore.getInstance()
-            .collection("sos_requests")
-            .whereEqualTo("userId", uid)
-            .addSnapshotListener { snap, err ->
-                if (err != null || snap == null) return@addSnapshotListener
-                // Find the most recent non-completed request
-                val active = snap.documents
-                    .filter { ReportStatus.fromRaw(it.getString("status")) != ReportStatus.COMPLETED }
-                    .maxByOrNull { it.getLong("timestamp") ?: 0L }
-            when (ReportStatus.fromRaw(active?.getString("status"))) {
-                ReportStatus.RESPONDING -> {
-                    val responder = active?.getString("responderName") ?: "Responder"
-                    val rLat = active?.getDouble("responderLat")
-                    val rLon = active?.getDouble("responderLon")
-                    val locText = if (rLat != null && rLon != null)
-                        "${"%.4f".format(rLat)}, ${"%.4f".format(rLon)}" else ""
-                    showResponderStatus(responder, locText)
+        sosStatusSubscription = repository.observeUserSos(uid, onError = {}) { requests ->
+            when (val status = SosStatus.from(requests)) {
+                is SosStatus.Responding -> {
+                    val locText = if (status.hasPosition)
+                        "${"%.4f".format(status.responderLat)}, ${"%.4f".format(status.responderLon)}" else ""
+                    showResponderStatus(status.responderName, locText)
                 }
-                ReportStatus.PENDING -> {
+                SosStatus.Pending -> {
                     prefs.setEmergencyMode(true)
                     updateStatusCard()
                 }
-                else -> {
-                    // null (all completed), "acknowledged", "completed", or anything else → All Clear
+                SosStatus.AllClear -> {
                     prefs.setEmergencyMode(false)
                     updateStatusCard()
                     clearSosTrack()
                 }
             }
-            }
+        }
     }
 
     private fun showResponderStatus(responderName: String, location: String) {

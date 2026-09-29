@@ -14,6 +14,7 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
     /** Responder recorded by [markResponding], keyed by report id. */
     val responderNames = mutableMapOf<String, String>()
     private val liveSubscribers = mutableListOf<Pair<String, (LiveLocation) -> Unit>>()
+    private val userSosSubscribers = mutableListOf<Pair<(List<Report>) -> Unit, () -> List<Report>>>()
     private val subscribers = mutableListOf<(List<Report>) -> Unit>()
 
     override suspend fun getReports(filter: ReportFilter): List<Report> {
@@ -85,6 +86,22 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
         notifySubscribers()
     }
 
+    /** Last responder position written by [updateResponderPosition], keyed by report id. */
+    val responderPositions = mutableMapOf<String, Pair<Double, Double>>()
+
+    override suspend fun updateResponderPosition(report: Report, lat: Double, lon: Double) {
+        failWith?.let { throw it }
+        responderPositions[report.id] = lat to lon
+    }
+
+    override fun observeUserSos(userId: String, onError: (Exception) -> Unit, onChange: (List<Report>) -> Unit): Subscription {
+        failWith?.let { onError(it); return Subscription {} }
+        val mine = { stored.filter { it.isSos && it.userId == userId } }
+        userSosSubscribers += onChange to mine
+        onChange(mine())
+        return Subscription { userSosSubscribers.removeAll { it.first === onChange } }
+    }
+
     override suspend fun markCompleted(report: Report) {
         failWith?.let { throw it }
         val i = stored.indexOfFirst { it.id == report.id && it.isSos == report.isSos }
@@ -100,5 +117,8 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
     }
 
     private fun pendingSos() = stored.filter { it.isSos && it.status == ReportStatus.PENDING }.newestFirst()
-    private fun notifySubscribers() = subscribers.toList().forEach { it(pendingSos()) }
+    private fun notifySubscribers() {
+        subscribers.toList().forEach { it(pendingSos()) }
+        userSosSubscribers.toList().forEach { (callback, current) -> callback(current()) }
+    }
 }

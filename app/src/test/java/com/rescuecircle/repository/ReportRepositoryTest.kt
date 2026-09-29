@@ -116,4 +116,25 @@ class ReportRepositoryTest {
         repo.emitLiveLocation("u1", LiveLocation(3.0, 4.0, 5.0, "Ana"))
         assertEquals(listOf(1.0), seen)
     }
+
+    @Test fun updateResponderPositionIsRecordedForTheReport() = runBlocking {
+        val repo = FakeReportRepository(listOf(report("a", 1)))
+        repo.updateResponderPosition(Report.reference("a", isSos = false), 14.5, 121.0)
+        assertEquals(14.5 to 121.0, repo.responderPositions["a"])
+    }
+
+    @Test fun observeUserSosOnlyDeliversThatUsersRequests() {
+        val mine = Report.fromMap("s1", true, mapOf("userId" to "me", "status" to "pending", "timestamp" to 1L))
+        val theirs = Report.fromMap("s2", true, mapOf("userId" to "other", "status" to "pending", "timestamp" to 2L))
+        val repo = FakeReportRepository(listOf(mine, theirs))
+        var seen: List<String> = emptyList()
+        repo.observeUserSos("me", onError = {}) { seen = it.map { r -> r.id } }
+        assertEquals(listOf("s1"), seen)
+    }
+
+    @Test fun referenceReportCarriesOnlyIdentity() {
+        val ref = Report.reference("x", isSos = true)
+        assertEquals("sos_requests", ref.collection)
+        assertEquals("x", ref.id)
+    }
 }

@@ -113,6 +113,26 @@ class FirestoreReportRepository(
         )).await()
     }
 
+    override suspend fun updateResponderPosition(report: Report, lat: Double, lon: Double) {
+        db.collection(report.collection).document(report.id)
+            .update(mapOf("responderLat" to lat, "responderLon" to lon)).await()
+    }
+
+    override fun observeUserSos(
+        userId: String,
+        onError: (Exception) -> Unit,
+        onChange: (List<Report>) -> Unit
+    ): Subscription {
+        val registration = db.collection(Report.SOS_COLLECTION)
+            .whereEqualTo("userId", userId)
+            .addSnapshotListener { snap, err ->
+                if (err != null) { onError(err); return@addSnapshotListener }
+                if (snap == null) return@addSnapshotListener
+                onChange(snap.documents.map { Report.fromDocument(it, isSos = true) })
+            }
+        return Subscription { registration.remove() }
+    }
+
     override suspend fun markCompleted(report: Report) {
         db.collection(report.collection).document(report.id).update(mapOf(
             "status"        to ReportStatus.COMPLETED.raw,
