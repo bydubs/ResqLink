@@ -440,8 +440,7 @@ class MainActivity : AppCompatActivity() {
         val needed = mutableListOf(
             Manifest.permission.ACCESS_FINE_LOCATION,
             Manifest.permission.SEND_SMS,
-            Manifest.permission.RECEIVE_SMS,
-            Manifest.permission.READ_SMS
+            Manifest.permission.RECEIVE_SMS
         ).apply {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
         }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
@@ -485,9 +484,10 @@ class MainActivity : AppCompatActivity() {
         super.onRequestPermissionsResult(code, p, r)
         when (code) {
             PERM_CODE -> {
-                val locationGranted = r.isNotEmpty() &&
-                    p.contains(Manifest.permission.ACCESS_FINE_LOCATION) &&
-                    r[p.indexOf(Manifest.permission.ACCESS_FINE_LOCATION)] == PackageManager.PERMISSION_GRANTED
+                // Ask the system, not the results array: the request only lists permissions that
+                // were still missing, so location already being granted would look "denied" here.
+                val locationGranted = ContextCompat.checkSelfPermission(
+                    this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
                 if (locationGranted) {
                     requestBackgroundLocationIfNeeded()
