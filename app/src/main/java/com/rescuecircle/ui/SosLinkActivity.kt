@@ -7,9 +7,14 @@ import android.view.Gravity
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
+import android.util.Log
+import com.rescuecircle.model.RelayedSos
+import com.rescuecircle.model.SosSource
+import com.rescuecircle.repository.FirestoreReportRepository
+import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.utils.AppScope
+import kotlinx.coroutines.launch
 import com.rescuecircle.ui.admin.AdminDashboardActivity
-import com.rescuecircle.utils.OfflineQueueManager
 
 /**
  * Handles rescuecircle://sos?name=X&lat=Y&lon=Z&ts=T&reason=R deep-links
@@ -20,6 +25,8 @@ import com.rescuecircle.utils.OfflineQueueManager
  * the sender's map location.
  */
 class SosLinkActivity : AppCompatActivity() {
+
+    private val repository: ReportRepository by lazy { FirestoreReportRepository() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -42,21 +49,21 @@ class SosLinkActivity : AppCompatActivity() {
         val saved = relayer != null && validLocation
 
         // ── Auto-save to Firestore (this device has internet) ─────────────────
-        val sosData = OfflineQueueManager.OfflineSos(
-            userId = uid, userName = name, latitude = lat, longitude = lon,
-            reason = reason, timestamp = ts
-        ).toMap() + mapOf("source" to "sms_deeplink", "relayedBy" to (relayer ?: ""))
-        val sosRequests = FirebaseFirestore.getInstance().collection("sos_requests")
-        if (saved) sosRequests
-            .whereEqualTo("userId",    uid)
-            .whereEqualTo("timestamp", ts)
-            .get()
-            .addOnSuccessListener { snap ->
-                // Not already saved — write it now
-                if (snap.isEmpty) sosRequests.add(sosData)
+        if (saved && relayer != null) {
+            val sos = RelayedSos(
+                userId = uid, userName = name, latitude = lat, longitude = lon,
+                reason = reason, timestamp = ts, source = SosSource.DEEP_LINK, relayedBy = relayer
+            )
+            // AppScope: the write must finish even if this screen is closed right away
+            AppScope.launch {
+                // Skip if already saved; if the duplicate check itself fails, write anyway
+                val alreadySaved = try { repository.relayedSosExists(uid, ts) } catch (e: Exception) { false }
+                if (!alreadySaved) {
+                    try { repository.saveRelayedSos(sos) }
+                    catch (e: Exception) { Log.w("SosLink", "Relay save failed: ${e.message}") }
+                }
             }
-            // Write anyway even if duplicate check fails
-            .addOnFailureListener { sosRequests.add(sosData) }
+        }
 
         // ── Show confirmation UI ──────────────────────────────────────────────
         val root = LinearLayout(this).apply {

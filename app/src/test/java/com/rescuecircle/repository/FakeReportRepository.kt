@@ -1,6 +1,7 @@
 package com.rescuecircle.repository
 
 import com.rescuecircle.model.LiveLocation
+import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
@@ -100,6 +101,18 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
         userSosSubscribers += onChange to mine
         onChange(mine())
         return Subscription { userSosSubscribers.removeAll { it.first === onChange } }
+    }
+
+    val relayedSos = mutableListOf<RelayedSos>()
+
+    override suspend fun saveRelayedSos(sos: RelayedSos) {
+        failWith?.let { throw it }
+        relayedSos += sos
+    }
+
+    override suspend fun relayedSosExists(userId: String, timestamp: Long): Boolean {
+        failWith?.let { throw it }
+        return relayedSos.any { it.userId == userId && it.timestamp == timestamp }
     }
 
     override suspend fun markCompleted(report: Report) {

@@ -9,7 +9,10 @@ import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
+import androidx.lifecycle.lifecycleScope
+import com.rescuecircle.repository.AccountRepository
+import com.rescuecircle.repository.FirestoreAccountRepository
+import kotlinx.coroutines.launch
 import com.rescuecircle.R
 import com.rescuecircle.ui.admin.AdminDashboardActivity
 
@@ -22,7 +25,7 @@ import com.rescuecircle.ui.admin.AdminDashboardActivity
 class LoginActivity : AppCompatActivity() {
 
     private lateinit var mAuth: FirebaseAuth
-    private lateinit var db: FirebaseFirestore
+    private val accounts: AccountRepository by lazy { FirestoreAccountRepository() }
     private lateinit var etEmail: TextInputEditText
     private lateinit var etPassword: TextInputEditText
     private lateinit var btnSignIn: MaterialButton
@@ -32,7 +35,6 @@ class LoginActivity : AppCompatActivity() {
         setContentView(R.layout.activity_login)
 
         mAuth = FirebaseAuth.getInstance()
-        db = FirebaseFirestore.getInstance()
 
         etEmail   = findViewById(R.id.etEmail)
         etPassword = findViewById(R.id.etPassword)
@@ -92,37 +94,17 @@ class LoginActivity : AppCompatActivity() {
     private fun checkProfileAndNavigate(uid: String?) {
         if (uid == null) return
 
-        // First check if user is admin (in admins collection)
-        db.collection("admins").document(uid).get()
-            .addOnSuccessListener { adminDoc ->
-                if (adminDoc.exists()) {
-                    // User is admin → go to admin dashboard
-                    startActivity(Intent(this, AdminDashboardActivity::class.java))
-                    finishAffinity()
-                } else {
-                    // Not admin, check regular user collection
-                    db.collection("users").document(uid).get()
-                        .addOnSuccessListener { userDoc ->
-                            when {
-                                userDoc.exists() && userDoc.contains("fullName") ->
-                                    startActivity(Intent(this, LoginSuccessActivity::class.java))
-                                userDoc.exists() ->
-                                    startActivity(Intent(this, UserInfoActivity::class.java))
-                                else ->
-                                    startActivity(Intent(this, UserInfoActivity::class.java))
-                            }
-                            finishAffinity()
-                        }
-                        .addOnFailureListener {
-                            startActivity(Intent(this, LoginSuccessActivity::class.java))
-                            finishAffinity()
-                        }
-                }
+        lifecycleScope.launch {
+            // Any lookup failure falls back to the user flow, as before
+            val info = try { accounts.getAccountInfo(uid) } catch (e: Exception) { null }
+            val next = when {
+                info == null -> LoginSuccessActivity::class.java
+                info.isAdmin -> AdminDashboardActivity::class.java
+                info.hasFullName -> LoginSuccessActivity::class.java
+                else -> UserInfoActivity::class.java
             }
-            .addOnFailureListener {
-                // Error checking admin, fallback to user flow
-                startActivity(Intent(this, LoginSuccessActivity::class.java))
-                finishAffinity()
-            }
+            startActivity(Intent(this@LoginActivity, next))
+            finishAffinity()
+        }
     }
 }

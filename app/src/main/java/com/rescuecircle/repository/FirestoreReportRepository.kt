@@ -5,6 +5,7 @@ import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.FieldValue
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.LiveLocation
+import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
@@ -132,6 +133,16 @@ class FirestoreReportRepository(
             }
         return Subscription { registration.remove() }
     }
+
+    override suspend fun saveRelayedSos(sos: RelayedSos) {
+        db.collection(Report.SOS_COLLECTION).add(sos.toMap()).await()
+    }
+
+    override suspend fun relayedSosExists(userId: String, timestamp: Long): Boolean =
+        !db.collection(Report.SOS_COLLECTION)
+            .whereEqualTo("userId", userId)
+            .whereEqualTo("timestamp", timestamp)
+            .get().await().isEmpty
 
     override suspend fun markCompleted(report: Report) {
         db.collection(report.collection).document(report.id).update(mapOf(

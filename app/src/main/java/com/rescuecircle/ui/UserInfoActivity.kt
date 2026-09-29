@@ -9,11 +9,16 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.cardview.widget.CardView
 import com.google.android.material.button.MaterialButton
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
+import androidx.lifecycle.lifecycleScope
+import com.rescuecircle.repository.AccountRepository
+import com.rescuecircle.repository.FirestoreAccountRepository
+import kotlinx.coroutines.launch
 import com.rescuecircle.R
 import com.rescuecircle.utils.PrefsManager
 
 class UserInfoActivity : AppCompatActivity() {
+
+    private val accounts: AccountRepository by lazy { FirestoreAccountRepository() }
 
     private lateinit var etFullName: EditText
     private lateinit var etContact: EditText
@@ -210,21 +215,21 @@ class UserInfoActivity : AppCompatActivity() {
             "updatedAt"        to System.currentTimeMillis()
         )
 
-        FirebaseFirestore.getInstance().collection("users").document(uid)
-            .set(data, com.google.firebase.firestore.SetOptions.merge())
-            .addOnSuccessListener {
+        lifecycleScope.launch {
+            try {
+                accounts.saveProfile(uid, data)
                 if (isEditMode) {
-                    Toast.makeText(this, "Profile Updated", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@UserInfoActivity, "Profile Updated", Toast.LENGTH_SHORT).show()
                     finish()
                 } else {
-                    startActivity(Intent(this, LoginSuccessActivity::class.java))
+                    startActivity(Intent(this@UserInfoActivity, LoginSuccessActivity::class.java))
                     finishAffinity()
                 }
-            }
-            .addOnFailureListener { e ->
+            } catch (e: Exception) {
                 btnContinue.isEnabled = true
                 btnContinue.text = if (isEditMode) "Save Changes" else "Continue"
-                Toast.makeText(this, e.message ?: "Failed to save profile", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@UserInfoActivity, e.message ?: "Failed to save profile", Toast.LENGTH_LONG).show()
             }
+        }
     }
 }

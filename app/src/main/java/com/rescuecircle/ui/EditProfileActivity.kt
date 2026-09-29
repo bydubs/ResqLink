@@ -8,13 +8,16 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.cardview.widget.CardView
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.button.MaterialButton
-import com.google.firebase.firestore.FirebaseFirestore
+import com.rescuecircle.repository.AccountRepository
+import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.R
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.tasks.await
 
 class EditProfileActivity : AppCompatActivity() {
+
+    private val accounts: AccountRepository by lazy { FirestoreAccountRepository() }
 
     private lateinit var etFullName: EditText
     private lateinit var etContact: EditText
@@ -140,11 +143,7 @@ class EditProfileActivity : AppCompatActivity() {
                     "updatedAt"       to System.currentTimeMillis()
                 )
 
-                FirebaseFirestore.getInstance()
-                    .collection(FirebaseRepository.COL_USERS)
-                    .document(uid)
-                    .update(updates)
-                    .await()
+                accounts.updateProfile(uid, updates)
 
                 Toast.makeText(this@EditProfileActivity, "Profile updated successfully", Toast.LENGTH_SHORT).show()
                 finish()

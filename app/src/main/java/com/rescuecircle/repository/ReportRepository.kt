@@ -1,6 +1,7 @@
 package com.rescuecircle.repository
 
 import com.rescuecircle.model.LiveLocation
+import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
@@ -61,6 +62,12 @@ interface ReportRepository {
      * after every change until the returned [Subscription] is cancelled.
      */
     fun observeUserSos(userId: String, onError: (Exception) -> Unit, onChange: (List<Report>) -> Unit): Subscription
+
+    /** Saves an SOS that arrived by SMS or link from someone else (see [RelayedSos]). */
+    suspend fun saveRelayedSos(sos: RelayedSos)
+
+    /** Whether an SOS from [userId] with exactly this [timestamp] is already saved. */
+    suspend fun relayedSosExists(userId: String, timestamp: Long): Boolean
 
     /** Marks [report] completed and clears the responder name/position fields. */
     suspend fun markCompleted(report: Report)

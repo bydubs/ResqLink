@@ -1,6 +1,8 @@
 package com.rescuecircle.repository
 
 import com.rescuecircle.model.LiveLocation
+import com.rescuecircle.model.RelayedSos
+import com.rescuecircle.model.SosSource
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
@@ -136,5 +138,14 @@ class ReportRepositoryTest {
         val ref = Report.reference("x", isSos = true)
         assertEquals("sos_requests", ref.collection)
         assertEquals("x", ref.id)
+    }
+
+    @Test fun relayedSosIsSavedAndDetectedAsADuplicate() = runBlocking {
+        val repo = FakeReportRepository()
+        val sos = RelayedSos("+639171234567", "Ben", 14.5, 121.0, "SMS SOS", 1700000000000L, SosSource.SMS, "adminUid")
+        assertEquals(false, repo.relayedSosExists(sos.userId, sos.timestamp))
+        repo.saveRelayedSos(sos)
+        assertEquals(true, repo.relayedSosExists(sos.userId, sos.timestamp))
+        assertEquals(false, repo.relayedSosExists(sos.userId, sos.timestamp + 1))
     }
 }

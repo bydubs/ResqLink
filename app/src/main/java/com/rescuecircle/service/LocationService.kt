@@ -16,10 +16,12 @@ import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.model.CircleMember
 import com.rescuecircle.model.LocationModel
+import com.rescuecircle.model.LocationUpdate
+import com.rescuecircle.repository.FirestoreLocationRepository
+import com.rescuecircle.repository.LocationRepository
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.utils.*
 import kotlinx.coroutines.*
@@ -47,6 +49,7 @@ class LocationService : Service() {
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val locationRepository: LocationRepository by lazy { FirestoreLocationRepository() }
 
     private lateinit var fusedClient:      FusedLocationProviderClient
     private lateinit var locationCallback: LocationCallback
@@ -221,15 +224,14 @@ class LocationService : Service() {
         val address = resolvePlaceName(lat, lon)
 
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        val db  = FirebaseFirestore.getInstance()
-        val data = hashMapOf<String, Any>(
-            "userId"    to uid,
-            "userName"  to displayName,
-            "latitude"  to lat,
-            "longitude" to lon,
-            "accuracy"  to fix.accuracy.toDouble(),
-            "address"   to address,
-            "timestamp" to fix.timestamp
+        val update = LocationUpdate(
+            userId    = uid,
+            userName  = displayName,
+            latitude  = lat,
+            longitude = lon,
+            accuracy  = fix.accuracy.toDouble(),
+            address   = address,
+            timestamp = fix.timestamp
         )
 
         // ── 1. Live position (overwrite — admin sees current pin) ─────────────
@@ -237,8 +239,10 @@ class LocationService : Service() {
         if (GeoUtils.shouldWrite(live?.latitude, live?.longitude, live?.timestamp ?: 0L,
                 lat, lon, fix.timestamp, LIVE_MIN_MOVE_M, LIVE_MAX_INTERVAL_MS)) {
             lastLive = fix
-            db.collection("live_locations").document(uid).set(data)
-                .addOnFailureListener { e -> Log.e(TAG, "live_locations write failed: ${e.message}") }
+            serviceScope.launch {
+                try { locationRepository.saveLiveLocation(update) }
+                catch (e: Exception) { Log.e(TAG, "live_locations write failed: ${e.message}") }
+            }
         }
 
         // ── 2. Location history (append — only GPS-quality fixes, only when moved) ──
@@ -247,8 +251,10 @@ class LocationService : Service() {
             GeoUtils.shouldWrite(hist?.latitude, hist?.longitude, hist?.timestamp ?: 0L,
                 lat, lon, fix.timestamp, HISTORY_MIN_MOVE_M, HISTORY_MAX_INTERVAL_MS)) {
             lastHistory = fix
-            db.collection("location_history").document(uid).collection("points").add(data)
-                .addOnFailureListener { e -> Log.e(TAG, "location_history write failed: ${e.message}") }
+            serviceScope.launch {
+                try { locationRepository.appendHistory(update) }
+                catch (e: Exception) { Log.e(TAG, "location_history write failed: ${e.message}") }
+            }
         }
     }
 

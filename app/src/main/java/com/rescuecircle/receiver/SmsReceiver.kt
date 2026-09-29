@@ -8,11 +8,15 @@ import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.telephony.SmsMessage
 import android.util.Log
-import com.google.firebase.firestore.FirebaseFirestore
+import com.rescuecircle.model.RelayedSos
+import com.rescuecircle.model.SosSource
+import com.rescuecircle.repository.FirestoreReportRepository
+import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.utils.AppScope
+import kotlinx.coroutines.launch
 import com.rescuecircle.BuildConfig
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.NotificationHelper
-import com.rescuecircle.utils.OfflineQueueManager
 import com.rescuecircle.utils.SmsHelper
 
 /**
@@ -27,6 +31,8 @@ import com.rescuecircle.utils.SmsHelper
  *   4. Sends a local broadcast so MainActivity refreshes the map
  */
 class SmsReceiver : BroadcastReceiver() {
+
+    private val repository: ReportRepository by lazy { FirestoreReportRepository() }
 
     companion object {
         private const val TAG = "SmsReceiver"
@@ -64,18 +70,26 @@ class SmsReceiver : BroadcastReceiver() {
             //    This bridges the gap: offline user sent SMS, admin (online) receives
             //    it and their app saves it to Firestore so dashboard shows it.
             val relayer = FirebaseRepository.uid   // rules require the relaying account's uid
-            if (relayer != null && isNetworkAvailable(context)) {
-                val sos = OfflineQueueManager.OfflineSos(
-                    userId    = phone,                  // use sender phone as id
-                    userName  = name,
+            if (relayer != null && phone.isNotEmpty() && lat in -90.0..90.0 && lon in -180.0..180.0 &&
+                isNetworkAvailable(context)) {
+                val sos = RelayedSos(
+                    userId    = phone.take(128),        // use sender phone as id
+                    userName  = name.take(100),
                     latitude  = lat,
                     longitude = lon,
-                    reason    = "SMS SOS (offline sender)"
+                    reason    = "SMS SOS (offline sender)",
+                    timestamp = System.currentTimeMillis(),
+                    source    = SosSource.SMS,
+                    relayedBy = relayer
                 )
-                FirebaseFirestore.getInstance().collection("sos_requests")
-                    .add(sos.toMap() + mapOf("source" to "sms_received", "relayedBy" to relayer))
-                    .addOnSuccessListener { Log.i(TAG, "Auto-saved offline SOS from $name to Firestore") }
-                    .addOnFailureListener { e -> Log.e(TAG, "Failed to auto-save SOS: ${e.message}") }
+                AppScope.launch {
+                    try {
+                        repository.saveRelayedSos(sos)
+                        Log.i(TAG, "Auto-saved offline SOS to Firestore")
+                    } catch (e: Exception) {
+                        Log.e(TAG, "Failed to auto-save SOS: ${e.message}")
+                    }
+                }
             }
 
             // 2. Update Firestore member location (if logged in as user)
