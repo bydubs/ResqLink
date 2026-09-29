@@ -1,0 +1,83 @@
+# RescueCircle Security Review
+
+Reviewed: branch `main1` at commit `cb7ea76` · static review only
+
+## Scope and method
+
+Read: `firestore.rules`, `AndroidManifest.xml`, `SmsReceiver`, `SosLinkActivity`, `FirebaseRepository`, `PrefsManager`, `build.gradle`, `.gitignore`, and the Git history for committed secrets.
+
+**Not done:** the rules were not run against the Firebase emulator, the release APK was not decompiled, and there was no penetration testing. Findings below are from reading the code and configuration. Each one should be confirmed before it is treated as proven.
+
+## Summary
+
+| Severity | Count |
+|---|---|
+| High | 2 |
+| Medium | 6 |
+| Low | 4 |
+
+The main risk for an emergency app is **false alarms**: several paths let someone create or change an SOS they should not be able to, which can send responders to a fake emergency or hide a real one.
+
+## What is already good
+
+- Release keystore and `local.properties` are git-ignored, and neither was ever committed (checked the whole history).
+- The OpenRouteService key is read from `local.properties` or an environment variable. It does not appear in any tracked file or in the history.
+- The Firestore rules end with a catch-all deny, so unlisted collections are closed.
+- Admin approval is enforced in the rules (`isAdmin()` requires `approved == true`), not only in the app. Admin sign-ups are forced to `approved: false`, and owners cannot approve themselves or change `role`.
+- `reports` creation must carry the writer's own `userId`.
+- `live_locations` and `location_history` can only be written by their owner.
+- Almost every Activity and service is `exported="false"`. The SMS receiver requires the `BROADCAST_SMS` permission, and the local SOS broadcast is limited to the app's own package.
+- No `http://` URLs in the app code, and no dependence on hardcoded credentials.
+
+## Findings
+
+### High
+
+**H1. Anyone can create a fake SOS, and the app trusts the input**
+- `firestore.rules`: `sos_requests` `allow create: if isSignedIn()` with no check on `userId`, `status` or other fields. Any signed-in account can create an SOS that appears to come from someone else, with any status.
+- `SosLinkActivity` is exported with a browsable `rescuecircle://sos?...` link. A malicious web page or message can open it and auto-write an SOS using attacker-chosen `name`, `lat`, `lon`, `reason`, `uid` and `ts`. It then shows "SOS Saved to Admin" even if the write was denied.
+- `SmsReceiver` accepts any SMS in the `RESCUE|name|lat|lon` format from any number. It does not check that the sender is in the user's circle. On an online device it writes an SOS to Firestore using the sender's phone number as `userId`, and it marks a matching circle member as in emergency.
+- Impact: fake or spammed emergencies, responders dispatched to false locations, and alert fatigue.
+- Fix: require the SOS `userId` to equal the writer's uid in the rules, except for a clearly separate, validated relay path. In `SosLinkActivity`, require a signed-in user and a confirmation before saving, and validate coordinates and text length. In `SmsReceiver`, accept messages only from numbers in the user's circle, and validate values.
+
+**H2. Owners can edit their own SOS and report documents freely**
+- `sos_requests` `allow update` is allowed for the owner (`resource.data.userId == request.auth.uid`) with no restriction on which fields change. A user can set `status` to `responding` or `completed`, change `userId`, or overwrite responder fields, which can hide an active SOS or fake a responder.
+- `reports` `allow create` does not restrict `status` (it can be created as `completed`), `type` or field sizes.
+- Fix: limit owner updates to a small set of fields, or make updates admin-only. Require `status == 'pending'` on create and validate `type` against the allowed list and text against a length limit.
+
+### Medium
+
+**M1. Unused rule is open to all signed-in users.** `shared_signals` allows any signed-in user to read and write. The rule's own comment says the app does not use it. Delete it.
+
+**M2. Approved admins can write to every user's profile and circle.** `users/{userId}` and `circle/{memberId}` allow `read, write` for any approved admin. Admins need to read; write access is broader than needed. Split into `read` for admins and `write` for the owner only.
+
+**M3. Any approved admin can delete other admin accounts.** `admins/{adminId}` `allow delete` includes `isAdmin()`. Consider limiting deletion to the owner or to the console.
+
+**M4. App backup is on.** `android:allowBackup="true"` lets a device backup or `adb backup` copy the app's private data (profile, phone, home and work address, blood type, allergies, emergency contacts, queued SOS). Set it to `false`, or add backup rules that exclude these preferences.
+
+**M5. Sensitive profile data is stored unencrypted on the device.** `PrefsManager` uses plain `SharedPreferences`. The app sandbox protects it, but not on a rooted device or through backup. Use `EncryptedSharedPreferences` for medical and contact data.
+
+**M6. Cleartext traffic is allowed.** `android:usesCleartextTraffic="true"`, although the code contains no `http://` URLs. Set it to `false`, and add a network security config only if you self-host OSRM over HTTP.
+
+### Low
+
+**L1. Firebase API key is committed and appears in older commits.** The key in `app/google-services.json`, and generated resource files in earlier commits, is a Firebase client key. These are identifiers and not secrets, but they are only safe when restricted. In Google Cloud Console, restrict the key to the Android app (package `com.rescuecircle` and your signing SHA-1) and to the APIs the app uses, and consider Firebase App Check. My scan for this review printed the key value into the working session's output.
+
+**L2. Personal data appears in debug logs.** `SmsReceiver` logs the sender's number and the full SMS body, and `SmsHelper` logs recipient numbers and message text. Remove or guard these with `BuildConfig.DEBUG`.
+
+**L3. Release builds are not shrunk or obfuscated.** `minifyEnabled false`. Enabling R8 with keep rules makes reverse engineering harder.
+
+**L4. No abuse limits on writes.** `location_history`, `live_locations` and `reports` have no size or rate validation, which allows cost or storage abuse by a signed-in account. Also confirm that `READ_SMS` is actually needed, because Google Play restricts SMS permissions.
+
+## Recommended order
+
+1. H1 and H2: tighten the `sos_requests` and `reports` rules, and harden the SMS and deep-link paths.
+2. M1 to M3: small rule edits (remove `shared_signals`, admin write and delete limits).
+3. M4 and M6: one-line manifest changes.
+4. L1: restrict the Firebase API key and consider App Check.
+5. M5, L2 and L3: encryption for stored data, log cleanup, and R8 for release.
+6. Add rule tests with the Firebase emulator so these fixes can be verified and stay fixed.
+
+## Notes for the test plan
+
+Cases SEC-01 to SEC-04 in `TEST_PLAN.md` should be extended to cover: creating an SOS with another user's `userId`, tapping a crafted `rescuecircle://` link, and receiving a `RESCUE|...` SMS from a number that is not in the circle.
