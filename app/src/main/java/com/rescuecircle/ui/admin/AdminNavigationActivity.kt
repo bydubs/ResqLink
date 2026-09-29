@@ -311,11 +311,21 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
         // Check arrival
         if (distToDest <= ARRIVAL_THRESHOLD_M) {
-            exitWalkingMode()
+            if (navMode is NavMode.Emergency) {
+                // Direct-line emergency route: nothing further to follow, stop as before
+                b.tvNavInstruction.text = "✅ Arrived at incident!"
+                b.tvNavStatus.text = "🚨 On scene"
+                updateDistanceEta(0.0, 0.0)
+                stopLocationUpdates()
+                return
+            }
+            // Arrived (0 m): stay in walk mode so the dashed line and status remain, and keep
+            // location updates running so the responder's position (and the line) stay live if
+            // they move around the scene or the reporter does.
+            updateWalkingMode(current, distToDest)
             b.tvNavInstruction.text = "✅ Arrived at incident!"
-            b.tvNavStatus.text = "🚨 On scene"
+            b.tvNavStatus.text = "🚶 Walking mode — on scene"
             updateDistanceEta(0.0, 0.0)
-            stopLocationUpdates()
             return
         }
 
