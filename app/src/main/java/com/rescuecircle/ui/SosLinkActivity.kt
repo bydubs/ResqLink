@@ -6,6 +6,7 @@ import android.os.Bundle
 import android.view.Gravity
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
+import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.FirebaseFirestore
 import com.rescuecircle.ui.admin.AdminDashboardActivity
 import com.rescuecircle.utils.OfflineQueueManager
@@ -26,20 +27,27 @@ class SosLinkActivity : AppCompatActivity() {
         val data: Uri? = intent?.data
         if (data == null) { finish(); return }
 
-        val name   = data.getQueryParameter("name")   ?: "Unknown"
+        // Link contents are untrusted: cap lengths to what firestore.rules accepts.
+        val name   = (data.getQueryParameter("name")?.ifBlank { null } ?: "Unknown").take(100)
         val lat    = data.getQueryParameter("lat")?.toDoubleOrNull()  ?: 0.0
         val lon    = data.getQueryParameter("lon")?.toDoubleOrNull()  ?: 0.0
         val ts     = data.getQueryParameter("ts")?.toLongOrNull()     ?: System.currentTimeMillis()
-        val reason = data.getQueryParameter("reason") ?: "SOS"
-        val uid    = data.getQueryParameter("uid")    ?: name
+        val reason = (data.getQueryParameter("reason") ?: "SOS").take(300)
+        val uid    = (data.getQueryParameter("uid")?.ifBlank { null } ?: name).take(128)
+
+        // firestore.rules only accept a relayed SOS from a signed-in account (relayedBy) with
+        // real coordinates, so don't pretend to have saved it otherwise.
+        val relayer = FirebaseAuth.getInstance().currentUser?.uid
+        val validLocation = lat in -90.0..90.0 && lon in -180.0..180.0
+        val saved = relayer != null && validLocation
 
         // ── Auto-save to Firestore (this device has internet) ─────────────────
         val sosData = OfflineQueueManager.OfflineSos(
             userId = uid, userName = name, latitude = lat, longitude = lon,
             reason = reason, timestamp = ts
-        ).toMap() + ("source" to "sms_deeplink")
+        ).toMap() + mapOf("source" to "sms_deeplink", "relayedBy" to (relayer ?: ""))
         val sosRequests = FirebaseFirestore.getInstance().collection("sos_requests")
-        sosRequests
+        if (saved) sosRequests
             .whereEqualTo("userId",    uid)
             .whereEqualTo("timestamp", ts)
             .get()
@@ -62,7 +70,11 @@ class SosLinkActivity : AppCompatActivity() {
             text = "🚨"; textSize = 60f; gravity = Gravity.CENTER
         })
         root.addView(TextView(this).apply {
-            text = "SOS Saved to Admin"; textSize = 20f; setTextColor(0xFFFFFFFF.toInt())
+            text = when {
+                saved -> "SOS Saved to Admin"
+                relayer == null -> "Sign in to send this SOS"
+                else -> "Invalid SOS link"
+            }; textSize = 20f; setTextColor(0xFFFFFFFF.toInt())
             textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER; gravity = Gravity.CENTER
             setPadding(0, 16, 0, 8)
         })

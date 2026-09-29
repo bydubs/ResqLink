@@ -58,13 +58,40 @@ service cloud.firestore {
     }
 
     // 5. SOS REQUESTS
-    // Any signed-in user may create one: SmsReceiver relays SOS texts from
-    // offline circle members, so userId is not always the writer's uid.
+    // Two ways to create one:
+    //  - your own SOS: userId is the writer's uid
+    //  - a relayed SOS: SmsReceiver / SosLinkActivity save an SOS that arrived by SMS or link
+    //    from someone else, so userId is the sender's phone or name. These must say where they
+    //    came from (source) and who relayed them (relayedBy = the writer's uid).
+    // Either way the document must be a plain, pending SOS with sane values and nothing extra.
+    function validSos(d) {
+      return d.keys().hasOnly(['userId', 'userName', 'latitude', 'longitude', 'reason',
+                               'timestamp', 'status', 'locationKnown', 'source', 'relayedBy'])
+        && d.keys().hasAll(['userId', 'userName', 'latitude', 'longitude', 'status', 'timestamp'])
+        && d.status == 'pending'
+        && d.userId is string && d.userId.size() > 0 && d.userId.size() <= 128
+        && d.userName is string && d.userName.size() <= 100
+        && d.get('reason', '') is string && d.get('reason', '').size() <= 300
+        && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
+        && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
+        && d.timestamp is number;
+    }
+    function isRelayedSos(d) {
+      return d.get('source', '') in ['sms_received', 'sms_deeplink']
+        && d.get('relayedBy', '') == request.auth.uid;
+    }
+
     match /sos_requests/{sosId} {
-      allow create: if isSignedIn();
-      allow read, update: if isSignedIn() && (
+      allow create: if isSignedIn() && validSos(request.resource.data) && (
+        request.resource.data.userId == request.auth.uid
+        || isRelayedSos(request.resource.data)
+      );
+      allow read: if isSignedIn() && (
         resource.data.userId == request.auth.uid || isAdmin()
       );
+      // Only responders change an SOS (respond, position, complete). The sender cannot
+      // edit or close their own request, so it can't be hidden or faked as answered.
+      allow update: if isAdmin();
       allow delete: if isAdmin();
     }
 

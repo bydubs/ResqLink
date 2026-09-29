@@ -62,7 +62,8 @@ class SmsReceiver : BroadcastReceiver() {
             // 1. If THIS device has internet → write SOS to Firestore directly.
             //    This bridges the gap: offline user sent SMS, admin (online) receives
             //    it and their app saves it to Firestore so dashboard shows it.
-            if (isNetworkAvailable(context)) {
+            val relayer = FirebaseRepository.uid   // rules require the relaying account's uid
+            if (relayer != null && isNetworkAvailable(context)) {
                 val sos = OfflineQueueManager.OfflineSos(
                     userId    = phone,                  // use sender phone as id
                     userName  = name,
@@ -71,7 +72,7 @@ class SmsReceiver : BroadcastReceiver() {
                     reason    = "SMS SOS (offline sender)"
                 )
                 FirebaseFirestore.getInstance().collection("sos_requests")
-                    .add(sos.toMap() + ("source" to "sms_received"))   // mark origin
+                    .add(sos.toMap() + mapOf("source" to "sms_received", "relayedBy" to relayer))
                     .addOnSuccessListener { Log.i(TAG, "Auto-saved offline SOS from $name to Firestore") }
                     .addOnFailureListener { e -> Log.e(TAG, "Failed to auto-save SOS: ${e.message}") }
             }

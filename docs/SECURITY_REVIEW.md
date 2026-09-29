@@ -78,6 +78,18 @@ The main risk for an emergency app is **false alarms**: several paths let someon
 5. M5, L2 and L3: encryption for stored data, log cleanup, and R8 for release.
 6. Add rule tests with the Firebase emulator so these fixes can be verified and stay fixed.
 
+## Fix status
+
+| Finding | Status |
+|---|---|
+| H1 fake SOS creation | **Partly fixed in code, not deployed.** `sos_requests` creation now requires a valid, pending SOS. It must be your own (`userId` is the writer's uid) or a relayed one with `source` and `relayedBy` set to the writer's uid. `SmsReceiver` and `SosLinkActivity` send `relayedBy`, `SosLinkActivity` no longer claims success when the write can't happen, and both cap or validate values. **Still open:** `SmsReceiver` still accepts a `RESCUE|...` text from a number that is not in the circle, and a signed-in user can still relay a fake SOS under their own account. |
+| H2 owner edits of SOS | **Fixed in code for `sos_requests`, not deployed.** Only admins can update an SOS. **Still open:** `reports` creation and update rules. |
+| M4 `allowBackup` | Fixed (`false`) |
+| M6 cleartext traffic | Fixed (`false`). Anything that needs plain HTTP, such as a self-hosted OSRM server over `http://`, will now be blocked. |
+| Others (M1 to M3, M5, L1 to L4) | Open |
+
+The rule changes only take effect after `firebase deploy --only firestore:rules`. They have not been run against the Firebase emulator. Deploy the rules together with the app update: an older app version that relays an SOS without `relayedBy` would be rejected.
+
 ## Notes for the test plan
 
 Cases SEC-01 to SEC-04 in `TEST_PLAN.md` should be extended to cover: creating an SOS with another user's `userId`, tapping a crafted `rescuecircle://` link, and receiving a `RESCUE|...` SMS from a number that is not in the circle.
