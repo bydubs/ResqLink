@@ -3,6 +3,7 @@ package com.rescuecircle.ui.admin
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
+import com.rescuecircle.BuildConfig
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
@@ -63,7 +64,7 @@ class AdminCreateAccountActivity : AppCompatActivity() {
 
             lifecycleScope.launch {
                 try {
-                    Log.d("AdminCreateAccount", "Creating admin account for: $email")
+                    if (BuildConfig.DEBUG) Log.d("AdminCreateAccount", "Creating admin account for: $email")
 
                     // Register admin account
                     val user = FirebaseRepository.register(email, pass, "$first $last", "", "admin")

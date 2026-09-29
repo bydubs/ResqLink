@@ -30,21 +30,20 @@ service cloud.firestore {
                       (request.auth.uid == adminId
                         && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['approved', 'role']))
                       || isAdmin());
-      allow delete: if isSignedIn() && (request.auth.uid == adminId || isAdmin());
+      // Only the owner deletes their own admin profile; an admin can't remove other admins
+      allow delete: if isSignedIn() && request.auth.uid == adminId;
     }
 
     // 2. USER PROFILES & CIRCLES
     match /users/{userId} {
-      allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      // Admins can read a user's profile and circle when responding, but only the owner edits them
+      allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+      allow write: if isSignedIn() && request.auth.uid == userId;
 
       match /circle/{memberId} {
-        allow read, write: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
+        allow write: if isSignedIn() && request.auth.uid == userId;
       }
-    }
-
-    // 3. SHARED SIGNALS (not used by the current app code)
-    match /shared_signals/{document} {
-      allow read, write: if isSignedIn();
     }
 
     // 4. REPORTS
@@ -119,16 +118,33 @@ service cloud.firestore {
     }
 
     // 6. LIVE LOCATIONS
-    // Each user writes their own current position; admins can read all
+    // Each user writes their own current position; admins can read all.
+    // Both this and the history below hold exactly what LocationService writes.
+    function validLocation(d) {
+      return d.keys().hasOnly(['userId', 'userName', 'latitude', 'longitude', 'accuracy',
+                               'address', 'timestamp'])
+        && d.keys().hasAll(['userId', 'latitude', 'longitude', 'timestamp'])
+        && d.userId == request.auth.uid
+        && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
+        && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
+        && d.get('accuracy', 0) is number
+        && d.get('userName', '') is string && d.get('userName', '').size() <= 100
+        && d.get('address', '') is string && d.get('address', '').size() <= 300
+        && d.timestamp is number;
+    }
+
     match /live_locations/{userId} {
-      allow write: if isSignedIn() && request.auth.uid == userId;
+      allow create, update: if isSignedIn() && request.auth.uid == userId
+                            && validLocation(request.resource.data);
+      allow delete: if isSignedIn() && request.auth.uid == userId;
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
     }
 
     // 7. LOCATION HISTORY
     // Each user appends their own GPS trail; admins can read all history
     match /location_history/{userId}/points/{pointId} {
-      allow create: if isSignedIn() && request.auth.uid == userId;
+      allow create: if isSignedIn() && request.auth.uid == userId
+                    && validLocation(request.resource.data);
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
       allow update, delete: if isAdmin();
     }

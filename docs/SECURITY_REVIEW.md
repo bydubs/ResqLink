@@ -86,7 +86,16 @@ The main risk for an emergency app is **false alarms**: several paths let someon
 | H2 owner edits of SOS and reports | **Fixed in code, not deployed.** Only admins can update an SOS or a report (reports already were admin-only). Report creation must now be a pending report with a valid incident type, only the known fields, and size limits. |
 | M4 `allowBackup` | Fixed (`false`) |
 | M6 cleartext traffic | Fixed (`false`). Anything that needs plain HTTP, such as a self-hosted OSRM server over `http://`, will now be blocked. |
-| Others (M1 to M3, M5, L1 to L4) | Open |
+| M1 unused `shared_signals` rule | Fixed in code (rule removed), not deployed |
+| M2 admin write to user profiles and circles | Fixed in code: admins can read, only the owner writes. Not deployed. |
+| M3 admins deleting other admins | Fixed in code: only the owner deletes their admin profile. Not deployed. |
+| M5 unencrypted profile data | **Open.** `EncryptedSharedPreferences` (androidx.security-crypto) needs minSdk 23 and the app supports API 21. `allowBackup=false` already removes the backup route. Needs a decision on the minimum Android version. |
+| L1 Firebase API key | **Open, console action.** Restrict the key in Google Cloud Console (see below). |
+| L2 personal data in logs | Fixed: SMS text, phone numbers, email and SOS coordinates are logged only in debug builds |
+| L3 no R8 shrinking | **Open, deliberately.** Enabling it needs keep rules for the Gson-serialized offline queue and must be tested on a real release build first. |
+| L4 write limits / `READ_SMS` | Partly fixed in code: `live_locations` and `location_history` writes are validated (own uid, known fields, coordinate ranges). `READ_SMS` removed because nothing reads the inbox. Rate limits are still open. |
+
+**Restricting the Firebase API key (L1):** in Google Cloud Console, open APIs & Services > Credentials for project `rescuecircle-2faa6`, edit the Android key, set **Application restrictions** to Android apps (package `com.rescuecircle` with your debug and release SHA-1 fingerprints), and set **API restrictions** to the APIs the app uses.
 
 The rule changes only take effect after `firebase deploy --only firestore:rules`. They have not been run against the Firebase emulator. Deploy the rules together with the app update: an older app version that relays an SOS without `relayedBy` would be rejected.
 

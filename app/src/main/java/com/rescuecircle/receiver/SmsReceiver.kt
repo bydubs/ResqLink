@@ -9,6 +9,7 @@ import android.net.NetworkCapabilities
 import android.telephony.SmsMessage
 import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
+import com.rescuecircle.BuildConfig
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.NotificationHelper
 import com.rescuecircle.utils.OfflineQueueManager
@@ -47,7 +48,7 @@ class SmsReceiver : BroadcastReceiver() {
             body.append(sms.messageBody)
         }
 
-        Log.d(TAG, "SMS from $phone: $body")
+        if (BuildConfig.DEBUG) Log.d(TAG, "SMS from $phone: $body")
 
         // Try to parse RESCUE protocol
         val parts = SmsHelper.parseRescueSms(body.toString()) ?: return
@@ -57,7 +58,7 @@ class SmsReceiver : BroadcastReceiver() {
             val lat  = parts[2].trim().toDouble()
             val lon  = parts[3].trim().toDouble()
 
-            Log.i(TAG, "RESCUE from $name at $lat,$lon")
+            if (BuildConfig.DEBUG) Log.i(TAG, "RESCUE from $name at $lat,$lon")
 
             // 1. If THIS device has internet → write SOS to Firestore directly.
             //    This bridges the gap: offline user sent SMS, admin (online) receives

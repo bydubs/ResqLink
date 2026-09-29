@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.telephony.SmsManager
 import android.util.Log
+import com.rescuecircle.BuildConfig
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.net.HttpURLConnection
@@ -140,7 +141,7 @@ object SmsHelper {
             val parts = sm.divideMessage(message)
             if (parts.size == 1) sm.sendTextMessage(phone, null, message, null, null)
             else sm.sendMultipartTextMessage(phone, null, parts, null, null)
-            Log.d(TAG, "SMS -> $phone (${parts.size} part(s)): $message")
+            if (BuildConfig.DEBUG) Log.d(TAG, "SMS -> $phone (${parts.size} part(s)): $message")
         } catch (e: Exception) {
             Log.e(TAG, "SMS failed: ${e.message}")
         }
@@ -163,7 +164,7 @@ object SmsHelper {
             val location = getLocationName(lat, lon)
             val msg      = "$displayName reported $typeCap.$victim $description. $location"
             sendSms(context, phone, msg)
-            Log.d(TAG, "Offline report SMS -> $phone")
+            if (BuildConfig.DEBUG) Log.d(TAG, "Offline report SMS -> $phone")
         }
     }
 

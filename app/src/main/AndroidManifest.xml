@@ -18,11 +18,10 @@
     <uses-permission android:name="android.permission.ACCESS_CELL_ID" />
 
     <!-- ═══════════════════════════════════════════════════
-         SMS — send SOS coordinates + receive from members
+         SMS — send SOS coordinates + receive from members (no inbox access needed)
     ════════════════════════════════════════════════════ -->
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
-    <uses-permission android:name="android.permission.READ_SMS" />
 
     <!-- ═══════════════════════════════════════════════════
          SERVICE + BOOT + STORAGE

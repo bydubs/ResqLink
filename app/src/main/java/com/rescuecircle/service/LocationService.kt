@@ -10,6 +10,7 @@ import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import android.os.*
 import android.util.Log
+import com.rescuecircle.BuildConfig
 import android.widget.Toast
 import androidx.core.content.ContextCompat
 import com.google.android.gms.location.*
@@ -421,7 +422,7 @@ class LocationService : Service() {
             if (isNetworkAvailable()) {
                 try {
                     FirebaseRepository.submitSos(sos)
-                    Log.d(TAG, "SOS written to Firestore OK ($lat, $lon)")
+                    if (BuildConfig.DEBUG) Log.d(TAG, "SOS written to Firestore OK ($lat, $lon)")
                 } catch (e: Exception) {
                     Log.e(TAG, "SOS Firestore write failed — queueing: ${e.message}")
                     OfflineQueueManager.queueSos(this@LocationService, sos)
