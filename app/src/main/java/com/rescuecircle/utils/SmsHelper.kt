@@ -124,6 +124,28 @@ object SmsHelper {
         }
     }
 
+    /** Automatic "the phone went dark" alerts, as opposed to a help request. */
+    enum class DeviceAlert {
+        /** Mobile data and Wi-Fi are both off (GPS still on). */
+        NO_INTERNET,
+        /** GPS is off as well as mobile data and Wi-Fi. */
+        NO_GPS_NO_INTERNET
+    }
+
+    /**
+     * Text sent to an emergency contact when the phone loses its connection. [location] is the
+     * last tracked position (see [formatSosLocation]) so the contact knows where to look.
+     */
+    fun buildDeviceAlertMessage(alert: DeviceAlert, name: String, location: String, recipientName: String = ""): String {
+        val first  = recipientName.trim().split(" ").firstOrNull().orEmpty()
+        val prefix = if (first.isNotBlank()) "$first, " else ""
+        val what = when (alert) {
+            DeviceAlert.NO_INTERNET        -> "$name has no internet (mobile data and Wi-Fi are off)."
+            DeviceAlert.NO_GPS_NO_INTERNET -> "$name's GPS and internet are both off (no GPS, mobile data or Wi-Fi)."
+        }
+        return "$prefix$what Last tracked location: $location"
+    }
+
     // ── Build full OSM URL (used outside SMS — maps, Firestore, etc.) ─────────
     fun buildOsmUrl(lat: Double, lon: Double): String {
         val latStr = fmt(lat, 6)

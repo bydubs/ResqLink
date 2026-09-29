@@ -79,4 +79,38 @@ class SmsHelperTest {
         assertTrue(SmsHelper.formatSosLocation(place, 3 * 3_600_000L).endsWith("(last known, 3 h ago)"))
         assertTrue(SmsHelper.formatSosLocation(place, 3 * 86_400_000L).endsWith("(last known, 3 days ago)"))
     }
+
+    @Test fun noInternetAlertNamesTheProblemAndLastTrackedLocation() {
+        val msg = SmsHelper.buildDeviceAlertMessage(
+            SmsHelper.DeviceAlert.NO_INTERNET, "Ana Cruz", "Rizal Ave (14.59950, 120.98420)", "Ben Reyes")
+        assertEquals(
+            "Ben, Ana Cruz has no internet (mobile data and Wi-Fi are off). " +
+                "Last tracked location: Rizal Ave (14.59950, 120.98420)", msg)
+    }
+
+    @Test fun gpsAndInternetOffAlertIsADifferentMessage() {
+        val location = "Rizal Ave (14.59950, 120.98420)"
+        val noInternet = SmsHelper.buildDeviceAlertMessage(SmsHelper.DeviceAlert.NO_INTERNET, "Ana", location)
+        val both = SmsHelper.buildDeviceAlertMessage(SmsHelper.DeviceAlert.NO_GPS_NO_INTERNET, "Ana", location)
+        assertTrue(both != noInternet)
+        assertTrue(both.contains("GPS and internet are both off"))
+        assertTrue(both.endsWith("Last tracked location: $location"))
+    }
+
+    @Test fun deviceAlertOmitsTheGreetingWhenThereIsNoRecipientName() {
+        val msg = SmsHelper.buildDeviceAlertMessage(SmsHelper.DeviceAlert.NO_INTERNET, "Ana", "somewhere")
+        assertTrue(msg.startsWith("Ana has no internet"))
+    }
+
+    @Test fun deviceAlertShowsWhenTheLocationIsStale() {
+        val location = SmsHelper.formatSosLocation("Rizal Ave", 20 * 60_000L)
+        val msg = SmsHelper.buildDeviceAlertMessage(SmsHelper.DeviceAlert.NO_INTERNET, "Ana", location)
+        assertTrue(msg.endsWith("Rizal Ave (last known, 20 min ago)"))
+    }
+
+    @Test fun deviceAlertWithNoLocationSaysSo() {
+        val msg = SmsHelper.buildDeviceAlertMessage(
+            SmsHelper.DeviceAlert.NO_INTERNET, "Ana", SmsHelper.formatSosLocation(null, 0L))
+        assertTrue(msg.endsWith("Location unavailable (no GPS fix)"))
+    }
 }

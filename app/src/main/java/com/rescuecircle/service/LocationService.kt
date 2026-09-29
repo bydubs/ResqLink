@@ -70,6 +70,10 @@ class LocationService : Service() {
     private val handler    = Handler(Looper.getMainLooper())
     private val sosLimiter = SosRateLimiter()
     private val offlinePolicy = OfflineAlertPolicy()
+    // Networks with internet access right now. Counted from the callbacks because
+    // ConnectivityManager.activeNetwork can still report a network that was just lost.
+    private val liveNetworks = mutableSetOf<Network>()
+    private var bothOffAlerted = false
     private var isGpsEnabled = false
 
     // Receiver for GPS status changes (System Settings)
@@ -84,17 +88,20 @@ class LocationService : Service() {
     // Network callback for real-time connectivity updates
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) {
+            synchronized(liveNetworks) { liveNetworks.add(network) }
             handler.post {
                 offlinePolicy.onConnectivity(true, System.currentTimeMillis())
+                bothOffAlerted = false
                 updateNotificationStatus(prefs.getLastLocation()?.accuracy)
             }
             // Flush any queued offline reports / SOS now that we're back online
             flushOfflineQueue()
         }
         override fun onLost(network: Network) {
+            synchronized(liveNetworks) { liveNetworks.remove(network) }
             handler.post {
                 updateNotificationStatus(prefs.getLastLocation()?.accuracy)
-                onPossiblyOffline()
+                onNetworkLost()
             }
         }
     }
@@ -282,31 +289,72 @@ class LocationService : Service() {
         val currentlyEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
 
         if (isGpsEnabled && !currentlyEnabled) {
-            Log.w(TAG, "GPS Provider was DISABLED. Triggering SMS Fallback...")
-            triggerGpsDisabledSms()
+            if (isOffline()) {
+                // Already without internet, so this is the "everything is off" case
+                if (!bothOffAlerted) {
+                    bothOffAlerted = true
+                    Log.w(TAG, "GPS turned off while offline — sending GPS+internet alert")
+                    sendDeviceAlert(SmsHelper.DeviceAlert.NO_GPS_NO_INTERNET)
+                }
+            } else {
+                Log.w(TAG, "GPS Provider was DISABLED. Triggering SMS Fallback...")
+                triggerGpsDisabledSms()
+            }
         }
+        if (currentlyEnabled) bothOffAlerted = false
 
         isGpsEnabled = currentlyEnabled
         updateNotificationStatus(prefs.getLastLocation()?.accuracy)
     }
+
+    private fun isOffline(): Boolean = synchronized(liveNetworks) { liveNetworks.isEmpty() }
 
     /**
      * A network was lost. If that leaves the phone with no data and no Wi-Fi at all, start the
      * grace period; if it is still offline when it ends, text the emergency contacts (once per
      * outage). Losing just one of Wi-Fi/data while the other still works does nothing.
      */
-    private fun onPossiblyOffline() {
-        if (isNetworkAvailable()) return
+    private fun onNetworkLost() {
+        if (!isOffline()) return
         offlinePolicy.onConnectivity(false, System.currentTimeMillis())
         handler.postDelayed({
-            val now = System.currentTimeMillis()
-            if (!isNetworkAvailable() && offlinePolicy.shouldAlert(now)) {
-                Log.w(TAG, "Offline for ${OfflineAlertPolicy.DEFAULT_GRACE_MS / 1000}s — sending SOS SMS")
-                triggerSingleSos("NO INTERNET — data and Wi-Fi are off")
-                val n = prefs.getAllEmergencyNumbers().size
-                if (n > 0) Toast.makeText(this, "No internet: SOS text sent to $n contact(s)", Toast.LENGTH_LONG).show()
+            if (isOffline() && offlinePolicy.shouldAlert(System.currentTimeMillis()) && !bothOffAlerted) {
+                val gpsOn = (getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+                    .isProviderEnabled(LocationManager.GPS_PROVIDER)
+                Log.w(TAG, "Offline for ${OfflineAlertPolicy.DEFAULT_GRACE_MS / 1000}s (GPS on=$gpsOn) — sending alert SMS")
+                if (!gpsOn) bothOffAlerted = true
+                sendDeviceAlert(if (gpsOn) SmsHelper.DeviceAlert.NO_INTERNET else SmsHelper.DeviceAlert.NO_GPS_NO_INTERNET)
             }
         }, OfflineAlertPolicy.DEFAULT_GRACE_MS + 1_000L)
+    }
+
+    /**
+     * Texts every emergency contact that the phone went dark, with the last tracked position.
+     * SMS only: nothing is written to Firestore, so admins don't see a stale SOS after the
+     * connection comes back.
+     */
+    private fun sendDeviceAlert(alert: SmsHelper.DeviceAlert) {
+        val contacts = prefs.getAllEmergencyContacts().filter { it.second.isNotBlank() }
+        if (contacts.isEmpty()) {
+            Log.w(TAG, "No emergency contacts set — no alert SMS to send")
+            return
+        }
+        val last     = prefs.getLastLocation()
+        val location = if (last != null) {
+            val place = cachedLocationName ?: "(${SmsHelper.formatCoords(last.latitude, last.longitude)})"
+            SmsHelper.formatSosLocation(place, System.currentTimeMillis() - last.timestamp)
+        } else {
+            SmsHelper.formatSosLocation(null, 0L)
+        }
+        serviceScope.launch {
+            contacts.forEach { (contactName, contactNum) ->
+                SmsHelper.sendSms(this@LocationService, contactNum,
+                    SmsHelper.buildDeviceAlertMessage(alert, displayName, location, contactName))
+            }
+        }
+        handler.post {
+            Toast.makeText(this, "Alert text sent to ${contacts.size} contact(s)", Toast.LENGTH_LONG).show()
+        }
     }
 
     private fun isNetworkAvailable(): Boolean {
