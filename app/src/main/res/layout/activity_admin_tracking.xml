@@ -71,79 +71,20 @@
                 android:paddingStart="16dp"
                 android:paddingEnd="16dp">
 
-                <LinearLayout
-                    android:id="@+id/pickerItem1"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:layout_marginBottom="6dp"
-                    android:background="@drawable/bg_picker_item_active"
-                    android:clickable="true"
-                    android:focusable="true">
-
-                    <View android:id="@+id/dotPicker1" android:layout_width="7dp" android:layout_height="7dp" android:background="@drawable/bg_circle_red" android:layout_marginEnd="10dp" />
-
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                        <TextView android:id="@+id/tvPicker1Name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Loading…" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvPicker1Addr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#666666" android:textSize="10sp" />
-                    </LinearLayout>
-
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#444444" android:textSize="18sp" />
-
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/pickerItem2"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
-                    android:layout_marginBottom="6dp"
-                    android:background="@drawable/bg_picker_item"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:visibility="gone">
-
-                    <View android:id="@+id/dotPicker2" android:layout_width="7dp" android:layout_height="7dp" android:background="@drawable/bg_circle_red" android:layout_marginEnd="10dp" />
-
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                        <TextView android:id="@+id/tvPicker2Name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvPicker2Addr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#666666" android:textSize="10sp" />
-                    </LinearLayout>
-
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#444444" android:textSize="18sp" />
-
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/pickerItem3"
-                    android:layout_width="match_parent"
-                    android:layout_height="56dp"
-                    android:orientation="horizontal"
-                    android:gravity="center_vertical"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp"
+                <!-- Shows about 3 cards; from the 4th incident onward it scrolls -->
+                <androidx.core.widget.NestedScrollView
+                    android:id="@+id/pickerScroll"
                     android:layout_marginBottom="12dp"
-                    android:background="@drawable/bg_picker_item"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:visibility="gone">
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:overScrollMode="ifContentScrolls">
 
-                    <View android:id="@+id/dotPicker3" android:layout_width="7dp" android:layout_height="7dp" android:background="@drawable/bg_circle_orange" android:layout_marginEnd="10dp" />
-
-                    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                        <TextView android:id="@+id/tvPicker3Name" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#FFFFFF" android:textSize="12sp" android:textStyle="bold" />
-                        <TextView android:id="@+id/tvPicker3Addr" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="" android:textColor="#666666" android:textSize="10sp" />
-                    </LinearLayout>
-
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#444444" android:textSize="18sp" />
-
-                </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/pickerContainer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical" />
+                </androidx.core.widget.NestedScrollView>
 
                 <!-- No incidents state -->
                 <TextView

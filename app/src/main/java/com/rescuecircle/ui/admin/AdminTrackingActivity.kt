@@ -13,6 +13,7 @@ import com.google.android.gms.location.*
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminTrackingBinding
+import com.rescuecircle.databinding.ItemIncidentPickerBinding
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.NavigationRequest
 import com.rescuecircle.model.Report
@@ -23,6 +24,7 @@ import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.OpenRouteServiceHelper
 import kotlin.coroutines.resume
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.TileSourceFactory
@@ -33,6 +35,14 @@ import java.text.SimpleDateFormat
 import java.util.*
 
 class AdminTrackingActivity : LocationAwareAdminActivity() {
+    private companion object {
+        /** Cards visible at once in the incident list; more scroll. */
+        const val VISIBLE_PICKER_CARDS = 3
+        /** Most incidents listed at all. */
+        const val MAX_LISTED_INCIDENTS = 30
+        /** How many of each kind one query fetches. */
+        const val INCIDENT_QUERY_LIMIT = 20
+    }
     private lateinit var b: ActivityAdminTrackingBinding
 
     // Loaded incident list (reports + sos)
@@ -57,6 +67,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // automatically, so a report coming in never steals the screen from what the admin is doing.
     private var selectedIdx = -1
     private var selectedDocId: String? = null
+    private val pickerCards = mutableListOf<ItemIncidentPickerBinding>()
+    private var loadJob: Job? = null
+    private var reportsSubscription: Subscription? = null
+    private var sosSubscription: Subscription? = null
 
     // Destination from selected incident. 0,0 means "no fix yet" — never route to it.
     private var destLat = 0.0
@@ -166,21 +180,21 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             // "Loading…" one) and no "No active incidents" line until we know it's true.
             clearDetailCard()
             b.tvSelectedLabel.text = "SELECTED: —"
-            b.pickerItem1.visibility = View.GONE
-            b.pickerItem2.visibility = View.GONE
-            b.pickerItem3.visibility = View.GONE
+            b.pickerContainer.removeAllViews()
+            pickerCards.clear()
             b.tvNoIncidents.visibility = View.GONE
         }
         // Otherwise (a reload after switching screens) keep the current cards on screen until
         // the fresh list replaces them, so nothing flashes.
 
-        lifecycleScope.launch {
+        loadJob?.cancel()   // a live update can arrive while a load is still running
+        loadJob = lifecycleScope.launch {
             try {
                 val list = mutableListOf<IncidentItem>()
 
                 // ── 1. SOS FIRST — no orderBy to avoid composite-index requirement ─
                 try {
-                    for (sos in repository.getPendingSos(limit = 5)) list.add(reportToIncident(sos))
+                    for (sos in repository.getPendingSos(limit = INCIDENT_QUERY_LIMIT)) list.add(reportToIncident(sos))
                 } catch (e: Exception) {
                     Log.w("AdminTracking", "SOS query failed: ${e.message}")
                 }
@@ -188,7 +202,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 // ── 2. Active reports — separate queries per status to avoid index ��
                 for (status in ReportStatus.activeStatuses) {
                     try {
-                        for (report in repository.getReportsByStatus(status, limit = 5)) {
+                        for (report in repository.getReportsByStatus(status, limit = INCIDENT_QUERY_LIMIT)) {
                             // avoid duplicates from multiple queries
                             if (list.none { it.docId == report.id })
                                 list.add(reportToIncident(report))
@@ -198,11 +212,11 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                     }
                 }
 
-                // Sort in memory by timestamp descending and take top 3
+                // Newest first. The picker shows 3 cards and scrolls for the rest.
                 list.sortByDescending { it.timestamp }
 
                 incidents.clear()
-                incidents.addAll(list.take(3))
+                incidents.addAll(list.take(MAX_LISTED_INCIDENTS))
 
                 // ── If a specific doc was passed from dashboard, put it first ──────
                 val forcedId = intent.getStringExtra("report_id")
@@ -235,10 +249,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
             } catch (e: Exception) {
                 Log.e("AdminTracking", "loadIncidents failed: ${e.message}")
-                // No picker card at all; the "No active incidents" line below stands in for it
-                b.pickerItem1.visibility = View.GONE
+                // No picker cards at all; the "No active incidents" line below stands in for them
+                b.pickerContainer.removeAllViews()
+                pickerCards.clear()
                 b.tvNoIncidents.visibility = View.VISIBLE
-                // Clear placeholder card
                 clearDetailCard()
             }
         }
@@ -281,48 +295,65 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         )
     }
 
-    /** Nothing selected: all picker cards unhighlighted, empty detail card, no route on the map. */
+    /** Nothing selected: no card highlighted, empty detail card, no route or pin on the map. */
     private fun showNoSelection() {
         selectedIdx = -1
         selectedDocId = null
         liveListenerDocId = null
         liveLocationSubscription?.cancel()
-        listOf(b.pickerItem1, b.pickerItem2, b.pickerItem3).forEach { it.setBackgroundResource(R.drawable.bg_picker_item) }
-        listOf(b.dotPicker1, b.dotPicker2, b.dotPicker3).forEachIndexed { i, dot ->
-            incidents.getOrNull(i)?.let {
-                dot.setBackgroundResource(if (it.isSos) R.drawable.bg_circle_red else R.drawable.bg_circle_orange)
-            }
-        }
+        highlightPicker(-1)
         clearDetailCard()
         clearRoutes()
+        // The pin (and destination) belonged to the incident that is no longer selected
+        destMarker?.let { b.trackingMapView.overlays.remove(it) }
+        destMarker = null
+        destLat = 0.0
+        destLon = 0.0
+        b.tvIncidentAddress.text = ""
+        b.trackingMapView.invalidate()
+    }
+
+    /** One card per incident in a list that shows about 3 and scrolls for the rest. */
+    private fun renderPickers() {
+        b.pickerContainer.removeAllViews()
+        pickerCards.clear()
+        incidents.forEachIndexed { i, item ->
+            val card = ItemIncidentPickerBinding.inflate(layoutInflater, b.pickerContainer, false)
+            card.tvPickerName.text = item.userName
+            card.tvPickerAddr.text = "${item.type} · ${item.address}"
+            card.dotPicker.setBackgroundResource(if (item.isSos) R.drawable.bg_circle_red else R.drawable.bg_circle_orange)
+            card.root.setOnClickListener { selectIncidentAt(i) }
+            b.pickerContainer.addView(card.root)
+            pickerCards += card
+        }
+        b.pickerScroll.post {
+            val lp = b.pickerScroll.layoutParams
+            val first = pickerCards.firstOrNull()?.root
+            lp.height = if (pickerCards.size > VISIBLE_PICKER_CARDS && first != null && first.height > 0) {
+                val perCard = first.height + (first.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.bottomMargin.let { it ?: 0 }
+                perCard * VISIBLE_PICKER_CARDS
+            } else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            b.pickerScroll.layoutParams = lp
+        }
+    }
+
+    /** Highlights card [selected] (-1 for none). */
+    private fun highlightPicker(selected: Int) {
+        pickerCards.forEachIndexed { i, card ->
+            card.root.setBackgroundResource(if (i == selected) R.drawable.bg_picker_item_active else R.drawable.bg_picker_item)
+        }
     }
 
     private fun populatePickers() {
-        val pickers = listOf(
-            Triple(b.pickerItem1, b.tvPicker1Name, b.tvPicker1Addr),
-            Triple(b.pickerItem2, b.tvPicker2Name, b.tvPicker2Addr),
-            Triple(b.pickerItem3, b.tvPicker3Name, b.tvPicker3Addr)
-        )
+        renderPickers()
 
         if (incidents.isEmpty()) {
-            // No picker card at all; the "No active incidents" line below stands in for it
-            pickers.forEach { it.first.visibility = View.GONE }
+            // No picker cards; the "No active incidents" line stands in for them
             b.tvNoIncidents.visibility = View.VISIBLE
-            clearDetailCard()
+            showNoSelection()
             return
         }
-
-        pickers.forEachIndexed { i, (picker, tvName, tvAddr) ->
-            val item = incidents.getOrNull(i)
-            if (item != null) {
-                picker.visibility = View.VISIBLE
-                tvName.text = item.userName
-                tvAddr.text = "${item.type} · ${item.address}"
-                picker.setOnClickListener { selectIncidentAt(i) }
-            } else {
-                picker.visibility = View.GONE
-            }
-        }
+        b.tvNoIncidents.visibility = View.GONE
 
         // Nothing is selected automatically. Only two cases pick an incident for the admin:
         //  - they opened Tracking from a specific incident (dashboard row / report), once
@@ -343,16 +374,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         selectedIdx = idx
         selectedDocId = item.docId
 
-        // Update picker highlights + dot colors (red=SOS, orange=report)
-        val pickers = listOf(b.pickerItem1, b.pickerItem2, b.pickerItem3)
-        val dots    = listOf(b.dotPicker1,  b.dotPicker2,  b.dotPicker3)
-        pickers.forEachIndexed { i, p ->
-            p.setBackgroundResource(if (i == idx) R.drawable.bg_picker_item_active else R.drawable.bg_picker_item)
-        }
-        incidents.forEachIndexed { i, inc ->
-            dots.getOrNull(i)?.setBackgroundResource(
-                if (inc.isSos) R.drawable.bg_circle_red else R.drawable.bg_circle_orange)
-        }
+        highlightPicker(idx)
 
         // Update selected label
         b.tvSelectedLabel.text = "SELECTED: ${item.userName.uppercase(Locale.getDefault()).take(20)}"
@@ -838,6 +860,26 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.tvRouteInfo.visibility      = View.GONE
         b.routeSelectorRow.visibility = View.GONE
         b.trackingMapView.invalidate()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        // Update the list when a report or SOS comes in, is taken, or is completed. The first
+        // snapshot of each listener just repeats what onResume already loads, so skip it.
+        var reportsReady = false
+        reportsSubscription = repository.observeActiveReports(
+            onError = { e -> Log.w("AdminTracking", "Reports listener error: ${e.message}") }
+        ) { if (reportsReady) loadIncidents(); reportsReady = true }
+        var sosReady = false
+        sosSubscription = repository.observePendingSos(
+            onError = { e -> Log.w("AdminTracking", "SOS listener error: ${e.message}") }
+        ) { if (sosReady) loadIncidents(); sosReady = true }
+    }
+
+    override fun onStop() {
+        super.onStop()
+        reportsSubscription?.cancel(); reportsSubscription = null
+        sosSubscription?.cancel(); sosSubscription = null
     }
 
     override fun onResume() {

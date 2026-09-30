@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminDashboardBinding
+import com.rescuecircle.databinding.ItemDashboardIncidentBinding
 import com.rescuecircle.model.DashboardSummary
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.ReportStatus
@@ -32,6 +33,12 @@ import org.osmdroid.views.overlay.Polyline
 import java.util.Calendar
 
 class AdminDashboardActivity : AppCompatActivity() {
+    private companion object {
+        /** Rows visible at once in the "requesting help" list; more scroll. */
+        const val VISIBLE_INCIDENT_ROWS = 3
+        /** Most incidents listed at all (the map still shows the same ones). */
+        const val MAX_LISTED_INCIDENTS = 30
+    }
     private lateinit var b: ActivityAdminDashboardBinding
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var sosSubscription: Subscription? = null
@@ -46,15 +53,6 @@ class AdminDashboardActivity : AppCompatActivity() {
     // newer reload already cleared/redrew the map — without this, a stale line for a resolved
     // or superseded SOS could get added and never cleaned up.
     private val sosTrackRequestSeq = mutableMapOf<String, Int>()
-
-    // Row view triplets: (userId TextView, address TextView, dept badge, time badge, row root)
-    private data class RowViews(
-        val userId: TextView,
-        val address: TextView,
-        val dept: TextView,
-        val time: TextView,
-        val root: View
-    )
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -262,13 +260,26 @@ class AdminDashboardActivity : AppCompatActivity() {
         }
     }
 
+    /** Shows about 3 incident rows; with more, the list scrolls inside that height. */
+    private fun capIncidentListHeight() {
+        b.incidentScroll.post {
+            val lp = b.incidentScroll.layoutParams
+            val first = b.incidentListContainer.getChildAt(0)
+            lp.height = if (b.incidentListContainer.childCount > VISIBLE_INCIDENT_ROWS && first != null && first.height > 0)
+                first.height * VISIBLE_INCIDENT_ROWS
+            else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            b.incidentScroll.layoutParams = lp
+        }
+    }
+
     private fun loadDashboardData() {
         dashboardJob?.cancel()
         dashboardJob = lifecycleScope.launch {
             try {
                 val summary = DashboardSummary.from(
                     sos = repository.getAllSos(),
-                    reports = repository.getAllReports()
+                    reports = repository.getAllReports(),
+                    maxIncidents = MAX_LISTED_INCIDENTS
                 )
 
                 b.tvImmediateCount.text  = summary.immediate.toString()
@@ -279,13 +290,6 @@ class AdminDashboardActivity : AppCompatActivity() {
                 // "Requesting Help" rows: SOS first, then active reports (see DashboardSummary)
                 val combined = summary.incidents
 
-                val rowViews = listOf(
-                    RowViews(b.tvUserId1, b.tvAddress1, b.tvDept1, b.tvTime1, b.incidentRow1),
-                    RowViews(b.tvUserId2, b.tvAddress2, b.tvDept2, b.tvTime2, b.incidentRow2),
-                    RowViews(b.tvUserId3, b.tvAddress3, b.tvDept3, b.tvTime3, b.incidentRow3),
-                    RowViews(b.tvUserId4, b.tvAddress4, b.tvDept4, b.tvTime4, b.incidentRow4)
-                )
-
                 b.adminMapView.overlays.clear()
                 // overlays.clear() detached the underlying Marker/Polyline objects — forget
                 // them too, so a still-active SOS gets a freshly re-added marker/track below
@@ -293,13 +297,12 @@ class AdminDashboardActivity : AppCompatActivity() {
                 sosSignalMarkers.clear()
                 sosSignalTracks.clear()
 
-                if (combined.isEmpty()) {
-                    rowViews.forEach { it.root.visibility = View.GONE }
-                } else {
-                    rowViews.forEachIndexed { i, row ->
-                        val doc = combined.getOrNull(i)
-                        if (doc != null) {
-                            row.root.visibility = View.VISIBLE
+                b.incidentListContainer.removeAllViews()
+                b.incidentCard.visibility = if (combined.isEmpty()) View.GONE else View.VISIBLE
+                if (combined.isNotEmpty()) {
+                    combined.forEachIndexed { i, doc ->
+                        run {
+                            val row = ItemDashboardIncidentBinding.inflate(layoutInflater, b.incidentListContainer, false)
 
                             val isSosDoc = doc.isSos
                             val status   = doc.statusOrPending
@@ -313,16 +316,16 @@ class AdminDashboardActivity : AppCompatActivity() {
                                 isSosDoc && status == ReportStatus.RESPONDING -> ""
                                 else                               -> ""
                             }
-                            row.userId.text  = "$icon $userName"
-                            row.address.text = doc.address ?: "Location unavailable"
-                            row.dept.text    = when {
+                            row.tvUserId.text  = "$icon $userName"
+                            row.tvAddress.text = doc.address ?: "Location unavailable"
+                            row.tvDept.text    = when {
                                 isSosDoc -> "SOS"
                                 else     -> doc.department ?: "—"
                             }
 
                             val ts = doc.timestamp
                             val ago = System.currentTimeMillis() - ts
-                            row.time.text = when {
+                            row.tvTime.text = when {
                                 ago < 60_000   -> "${ago / 1000}s"
                                 ago < 3600_000 -> "${ago / 60_000}m"
                                 else           -> "${ago / 3600_000}h"
@@ -345,11 +348,11 @@ class AdminDashboardActivity : AppCompatActivity() {
                                     userId = doc.userId ?: "", sinceTimestamp = ts,
                                     type = doc.type?.raw ?: "")
                             }
-                        } else {
-                            row.root.visibility = View.GONE
+                            b.incidentListContainer.addView(row.root)
                         }
                     }
                 }
+                capIncidentListHeight()
                 b.adminMapView.invalidate()
 
             } catch (e: Exception) {
