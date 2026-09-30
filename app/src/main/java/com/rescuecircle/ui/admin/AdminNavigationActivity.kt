@@ -167,14 +167,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
         b.btnCloseNav.setOnClickListener { finish() }
 
-        b.btnMarkDoneNav.setOnClickListener {
-            AlertDialog.Builder(this)
-                .setTitle("Mark as Done?")
-                .setMessage("Confirm that this incident has been resolved.")
-                .setPositiveButton("✅ Done") { _, _ -> markDoneAndClose() }
-                .setNegativeButton("Cancel", null)
-                .show()
-        }
+        b.btnMarkDoneNav.setOnClickListener { markDoneAndClose() }
 
         // No usable start point or no route was handed in — recompute as soon as the
         // first real GPS fix comes in (never route from a 0,0 placeholder). Not applicable

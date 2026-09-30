@@ -77,6 +77,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private enum class RouteMode { MAIN, ALT, EMERGENCY }
     private var routeMode = RouteMode.MAIN
     private var isFetchingRoute = false
+    // The incident+destination a route was last fetched automatically for, so a failed or
+    // empty result isn't retried on every location update. "Get Route" still refreshes by hand.
+    private var autoRouteKey: String? = null
 
     // The incident + reporter currently shown, so a stale live_locations callback from a
     // previously selected incident can never overwrite the current destination.
@@ -371,6 +374,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         // Listen to live location for this user
         liveListenerDocId = item.docId
         startLiveUserLocationListener(item.docId, item.isSos)
+
+        autoRouteKey = null   // every (re)selection gets its own automatic route, e.g. after a reload
+        tryAutoRoute()
     }
 
     // ─── Live user location listener ─────────────────────────────────────────
@@ -417,6 +423,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                         if ((mainRouteResult != null || emergencyRouteResult != null) &&
                             !isFetchingRoute && moved > 30.0) {
                             fetchRoutes()
+                        } else {
+                            tryAutoRoute()   // the incident's location may only just have arrived
                         }
                     }
             }
@@ -512,12 +520,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 Toast.makeText(this, "No incident selected", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            android.app.AlertDialog.Builder(this)
-                .setTitle("Mark as Done?")
-                .setMessage("Mark \"${item.userName}\" as completed? It will be removed from the dashboard and live tracking.")
-                .setPositiveButton("✅ Done") { _, _ -> markIncidentCompleted(item) }
-                .setNegativeButton("Cancel", null)
-                .show()
+            markIncidentCompleted(item)
         }
     }
 
@@ -557,6 +560,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 adminMarker?.position = GeoPoint(adminLat, adminLon)
                 adminMarker?.icon = resources.getDrawable(android.R.drawable.ic_menu_mylocation, theme)
                 b.trackingMapView.invalidate()
+                tryAutoRoute()   // the first GPS fix may be what the selected incident was waiting for
             }
         }
         fusedClient.requestLocationUpdates(
@@ -568,17 +572,34 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
     // ─── Route fetching ───────────────────────────────────────────────────────
 
-    private fun fetchRoutes() {
+    /**
+     * Fetches the route to the selected incident by itself as soon as everything needed is
+     * known (a real incident location, this admin's GPS fix, Location switched on), so the admin
+     * doesn't have to tap "Get Route". Quiet on failure: it just waits for the missing piece
+     * (called again on the next fix / live location) and never shows a dialog or toast.
+     */
+    private fun tryAutoRoute() {
+        val item = incidents.getOrNull(selectedIdx) ?: return
+        if (destLat == 0.0 && destLon == 0.0) return
+        if (!hasAdminFix || !isLocationServicesEnabled()) return
+        if (isFetchingRoute || mainRouteResult != null || emergencyRouteResult != null) return
+        val key = "${item.docId}@$destLat,$destLon"
+        if (autoRouteKey == key) return
+        autoRouteKey = key
+        fetchRoutes(auto = true)
+    }
+
+    private fun fetchRoutes(auto: Boolean = false) {
         // Guard: destination must be valid (incident must have a GPS fix)
         if (destLat == 0.0 && destLon == 0.0) {
-            Toast.makeText(this,
+            if (!auto) Toast.makeText(this,
                 "⚠️ Incident location not yet available.\nWait for the user's GPS to report.",
                 Toast.LENGTH_LONG).show()
             return
         }
         // Location may have been toggled off mid-session — ask again rather than routing blind.
         if (!isLocationServicesEnabled()) {
-            promptEnableLocationServices()
+            if (!auto) promptEnableLocationServices()
             return
         }
         if (isFetchingRoute) return
@@ -593,7 +614,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             refreshAdminFix()
 
             if (!hasAdminFix) {
-                Toast.makeText(this@AdminTrackingActivity,
+                if (!auto) Toast.makeText(this@AdminTrackingActivity,
                     "⚠️ Waiting for your GPS fix — try again in a moment.", Toast.LENGTH_LONG).show()
                 b.btnGetRoute.isEnabled = true
                 b.btnGetRoute.text = "Get Route"
