@@ -84,6 +84,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     // Incident to mark done
     private var incidentDocId = ""
     private var incidentIsSos = false
+    @Volatile private var markingDone = false
 
     // Reporter (Point B) — followed live so the route keeps ending on their real position
     private var reporterUserId = ""
@@ -223,6 +224,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     private fun markDoneAndClose() {
         if (incidentDocId.isBlank()) { finish(); return }
         b.btnMarkDoneNav.isEnabled = false
+        markingDone = true   // stop responder position writes from racing the completion
         lifecycleScope.launch {
             try {
                 repository.markCompleted(incidentRef)
@@ -231,6 +233,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 liveDestSubscription?.cancel()
                 finish()
             } catch (e: Exception) {
+                markingDone = false
                 b.btnMarkDoneNav.isEnabled = true
                 Toast.makeText(this@AdminNavigationActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
             }
@@ -391,7 +394,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     /** Periodically push the responder's live position so the reporter's app shows real movement. */
     private fun writeResponderPositionIfDue() {
-        if (incidentDocId.isBlank()) return
+        if (incidentDocId.isBlank() || markingDone) return
         val now = System.currentTimeMillis()
         val moved = distanceBetween(lastResponderWriteLat, lastResponderWriteLon, currentLat, currentLon)
         if (lastResponderWriteMs != 0L &&

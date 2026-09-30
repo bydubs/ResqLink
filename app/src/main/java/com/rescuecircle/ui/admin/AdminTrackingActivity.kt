@@ -200,8 +200,11 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                     when {
                         idx > 0 -> { val item = incidents.removeAt(idx); incidents.add(0, item) }
                         idx == -1 -> {
-                            // Not among the loaded incidents: look it up directly
-                            repository.findReport(forcedId)?.let { incidents.add(0, reportToIncident(it)) }
+                            // Not among the loaded incidents: look it up directly, but never bring
+                            // back an incident that was already completed
+                            repository.findReport(forcedId)
+                                ?.takeIf { it.status != ReportStatus.COMPLETED }
+                                ?.let { incidents.add(0, reportToIncident(it)) }
                         }
                     }
                 }
@@ -523,6 +526,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         lifecycleScope.launch {
             try {
                 repository.markCompleted(item.report)
+                // Stop pinning this incident to the top of the list on every reload
+                if (intent.getStringExtra("report_id") == item.docId) intent.removeExtra("report_id")
                 Toast.makeText(this@AdminTrackingActivity, "✅ Incident marked as done", Toast.LENGTH_SHORT).show()
                 liveLocationSubscription?.cancel()
                 liveLocationSubscription = null
