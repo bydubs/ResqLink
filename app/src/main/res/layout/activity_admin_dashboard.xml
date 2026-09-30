@@ -118,7 +118,7 @@
                             android:id="@+id/tvCompletedCount"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="6"
+                            android:text="0"
                             android:textColor="#4CAF50"
                             android:textSize="24sp"
                             android:textStyle="bold" />
@@ -145,7 +145,7 @@
                             android:id="@+id/tvRespondingCount"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="3"
+                            android:text="0"
                             android:textColor="#FF9800"
                             android:textSize="24sp"
                             android:textStyle="bold" />
@@ -172,7 +172,7 @@
                             android:id="@+id/tvImmediateCount"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="12"
+                            android:text="0"
                             android:textColor="@color/red_accent"
                             android:textSize="24sp"
                             android:textStyle="bold" />
@@ -294,6 +294,7 @@
                     <!-- Incident Row 1 -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/incidentRow1"
+                            android:visibility="gone"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:paddingVertical="10dp">
@@ -374,6 +375,7 @@
                     <!-- Incident Row 2 -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/incidentRow2"
+                            android:visibility="gone"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:paddingVertical="10dp">
@@ -454,6 +456,7 @@
                     <!-- Incident Row 3 -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/incidentRow3"
+                            android:visibility="gone"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:paddingVertical="10dp">
@@ -534,6 +537,7 @@
                     <!-- Incident Row 4 -->
                     <androidx.constraintlayout.widget.ConstraintLayout
                         android:id="@+id/incidentRow4"
+                            android:visibility="gone"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:paddingVertical="10dp">
@@ -683,7 +687,7 @@
                                 android:id="@+id/tvAdminCurrentAddress"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="3 active incidents"
+                                android:text=""
                                 android:textColor="@color/gray_text"
                                 android:textSize="11sp" />
                         </LinearLayout>
