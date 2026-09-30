@@ -196,11 +196,39 @@
                         <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:orientation="vertical"
+                            android:layout_weight="1.2"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
                             android:padding="12dp">
-                            <TextView android:id="@+id/tvTrackUnit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="—" android:textColor="#5588FF" android:textSize="16sp" android:textStyle="bold" />
-                            <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Unit" android:textColor="#666666" android:textSize="10sp" android:layout_marginTop="2dp" />
+
+                            <LinearLayout
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:orientation="vertical">
+                                <TextView android:id="@+id/tvTrackUnit" android:layout_width="wrap_content" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:text="—" android:textColor="#5588FF" android:textSize="16sp" android:textStyle="bold" />
+                                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Unit" android:textColor="#666666" android:textSize="10sp" android:layout_marginTop="2dp" />
+                            </LinearLayout>
+
+                            <!-- Location info sits beside the unit -->
+                            <com.google.android.material.button.MaterialButton
+                                android:id="@+id/btnLocationInfo"
+                                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                                android:layout_width="wrap_content"
+                                android:layout_height="32dp"
+                                android:layout_marginStart="6dp"
+                                android:insetTop="0dp"
+                                android:insetBottom="0dp"
+                                android:minWidth="0dp"
+                                android:paddingStart="8dp"
+                                android:paddingEnd="8dp"
+                                android:text="📍 Info"
+                                android:textAllCaps="false"
+                                android:textColor="#5588FF"
+                                android:textSize="11sp"
+                                android:letterSpacing="0"
+                                app:cornerRadius="8dp"
+                                app:strokeColor="#5588FF" />
                         </LinearLayout>
 
                     </LinearLayout>
@@ -316,34 +344,6 @@
             </LinearLayout>
 
             <!-- Action buttons row -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginBottom="8dp"
-                android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnLocationInfo"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:text="Location Info"
-                    android:textColor="#5588FF"
-                    app:strokeColor="#5588FF"
-                    app:cornerRadius="8dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:textAllCaps="false"
-                android:letterSpacing="0"
-                app:autoSizeTextType="uniform"
-                app:autoSizeMinTextSize="10sp"
-                app:autoSizeMaxTextSize="14sp" />
-
-            </LinearLayout>
-
             <!-- Respond Button -->
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnRespondNow"
