@@ -22,6 +22,7 @@ import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
+import com.rescuecircle.utils.shouldSuggestWalkMode
 import com.rescuecircle.utils.OpenRouteServiceHelper
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Job
@@ -95,6 +96,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private var routeMode = RouteMode.MAIN
     // Road route (main or alt) to return to when the direct line is switched off again
     private var lastRoadMode = RouteMode.MAIN
+    // True while walk mode is being suggested for the selected incident (responder < 15 m away):
+    // the direct line is then a walking line, not the emergency drive-through-traffic route.
+    private var walkSuggested = false
     private var isFetchingRoute = false
     // The incident+destination a route was last fetched automatically for, so a failed or
     // empty result isn't retried on every location update. Selecting the incident again retries.
@@ -126,6 +130,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         fusedClient = LocationServices.getFusedLocationProviderClient(this)
 
         setupMap()
+        b.pickerScroll.claimListDrags()
         setupButtons()
         setupBottomNav()
         ensureLocationReady()
@@ -568,7 +573,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                     docId = item?.docId ?: "",
                     isSos = item?.isSos ?: false,
                     userId = liveListenerUserId ?: "",
-                    isEmergencyDirect = routeMode == RouteMode.EMERGENCY
+                    // Walk mode (< 15 m) uses the direct line but not the emergency-drive behaviour;
+                    // Navigation then switches to walking on its own
+                    isEmergencyDirect = routeMode == RouteMode.EMERGENCY && !walkSuggested
                 ))
             })
         }
@@ -689,6 +696,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 b.routeSelectorRow.visibility = View.VISIBLE
                 selectEmergencyRoute()
             }
+            // Already right there: suggest walking instead of following a road route
+            if (shouldSuggestWalkMode(emergency.distanceM)) suggestWalkMode(emergency.distanceM)
             isFetchingRoute = false
         }
     }
@@ -784,7 +793,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
      * turn-by-turn guidance, the responder follows it using their own judgment and only
      * deviates from traffic rules where legally permitted (lights & sirens).
      */
-    private fun selectEmergencyRoute() {
+    private fun selectEmergencyRoute(warn: Boolean = true) {
         if (emergencyPolyline == null) { Toast.makeText(this, "The route is still loading", Toast.LENGTH_SHORT).show(); return }
         routeMode = RouteMode.EMERGENCY
         mainPolyline?.outlinePaint?.alpha      = 60
@@ -793,9 +802,19 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         updateRouteButtons()
         showRouteFigures(emergencyRouteResult)
         b.trackingMapView.invalidate()
-        Toast.makeText(this,
+        if (warn) Toast.makeText(this,
             "➤ Direct line selected — not a road route. Only deviate from traffic rules " +
             "where legally permitted (lights & sirens).", Toast.LENGTH_LONG).show()
+    }
+
+    /** Responder is already very close: suggest walking straight to the point instead of routing. */
+    private fun suggestWalkMode(distanceM: Double) {
+        walkSuggested = true
+        selectEmergencyRoute(warn = false)
+        val msg = "🚶 Only ${distanceM.toInt()} m away — walk mode suggested. Follow the direct line."
+        b.tvRouteInfo.text = msg
+        b.tvRouteInfo.visibility = View.VISIBLE
+        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
     }
 
     /** Main ⇄ alternate. From the direct line it returns to the road route you last had. */
@@ -857,6 +876,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         mainRouteResult = null; altRouteResult = null; emergencyRouteResult = null
         routeMode = RouteMode.MAIN
         lastRoadMode = RouteMode.MAIN
+        walkSuggested = false
         b.tvRouteInfo.visibility      = View.GONE
         b.routeSelectorRow.visibility = View.GONE
         b.trackingMapView.invalidate()

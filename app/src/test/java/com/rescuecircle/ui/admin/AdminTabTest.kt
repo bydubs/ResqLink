@@ -1,9 +1,7 @@
 package com.rescuecircle.ui.admin
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AdminTabTest {
@@ -11,13 +9,6 @@ class AdminTabTest {
     @Test fun tabsAreInBottomBarOrder() {
         assertEquals(listOf(AdminTab.HOME, AdminTab.REPORTS, AdminTab.TRACKING, AdminTab.SETTINGS),
             AdminTab.entries.toList())
-    }
-
-    @Test fun movingRightIsForwardAndMovingLeftIsBack() {
-        assertTrue(AdminTab.isForward(AdminTab.HOME, AdminTab.SETTINGS))
-        assertTrue(AdminTab.isForward(AdminTab.REPORTS, AdminTab.TRACKING))
-        assertFalse(AdminTab.isForward(AdminTab.SETTINGS, AdminTab.HOME))
-        assertFalse(AdminTab.isForward(AdminTab.TRACKING, AdminTab.REPORTS))
     }
 
     @Test fun everyTabHasItsOwnScreenAndMenuId() {

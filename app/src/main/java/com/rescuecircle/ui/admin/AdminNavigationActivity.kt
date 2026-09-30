@@ -104,7 +104,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     private val REROUTE_THRESHOLD_M = 50.0
     private val ARRIVAL_THRESHOLD_M = 8.0
-    private val WALKING_MODE_ENTER_M = 15.0
+    private val WALKING_MODE_ENTER_M = com.rescuecircle.utils.WALK_MODE_ENTER_M
     private val WALKING_MODE_EXIT_M = 30.0
     private val WALKING_SPEED_M_PER_SEC = 1.4 // ~5 km/h on foot
     private val MIN_FIX_ACCURACY_M = 50.0

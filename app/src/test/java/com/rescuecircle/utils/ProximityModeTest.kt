@@ -1,6 +1,8 @@
 package com.rescuecircle.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -97,5 +99,18 @@ class ProximityModeTest {
             mode = nextProximityMode(mode, d, enter, exit)
             assertEquals("step $i (distance=$d)", expected[i], mode)
         }
+    }
+
+    @Test fun walkModeIsSuggestedOnlyUnderFifteenMetres() {
+        assertTrue(shouldSuggestWalkMode(0.0))
+        assertTrue(shouldSuggestWalkMode(14.9))
+        assertFalse(shouldSuggestWalkMode(15.0))
+        assertFalse(shouldSuggestWalkMode(120.0))
+    }
+
+    @Test fun theSuggestionThresholdIsTheSameAsWhereNavigationEntersWalkMode() {
+        assertEquals(15.0, WALK_MODE_ENTER_M, 0.0)
+        assertEquals(ProximityMode.WALKING,
+            nextProximityMode(ProximityMode.ROAD_ROUTE, WALK_MODE_ENTER_M, WALK_MODE_ENTER_M, 30.0))
     }
 }

@@ -62,6 +62,8 @@ class AdminDashboardActivity : AppCompatActivity() {
 
         setupGreeting()
         setupMap()
+        b.sosScroll.claimListDrags()
+        b.incidentScroll.claimListDrags()
         loadDashboardData()
         startSosListener()
         startReportsListener()

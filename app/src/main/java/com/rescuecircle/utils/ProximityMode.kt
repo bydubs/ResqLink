@@ -9,6 +9,12 @@ package com.rescuecircle.utils
  */
 enum class ProximityMode { ROAD_ROUTE, WALKING }
 
+/** Distance to the destination at which navigation switches to walk mode. */
+const val WALK_MODE_ENTER_M = 15.0
+
+/** Tracking suggests walk mode when the responder is already closer than [WALK_MODE_ENTER_M]. */
+fun shouldSuggestWalkMode(distanceM: Double): Boolean = distanceM < WALK_MODE_ENTER_M
+
 /**
  * Decides the next [ProximityMode] given the [previous] one and the current distance to the
  * destination. Hysteresis: enters WALKING at [enterM], but once in WALKING only exits back to

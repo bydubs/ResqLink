@@ -2,14 +2,11 @@ package com.rescuecircle.ui.admin
 
 import android.app.Activity
 import android.content.Intent
-import android.os.Build
 import androidx.annotation.IdRes
 import com.rescuecircle.R
 
 /**
- * The four admin bottom-navigation tabs, in the order they appear left to right. The order
- * decides the slide direction: going to a tab on the right slides the new screen in from the
- * right, going to one on the left slides it in from the left.
+ * The four admin bottom-navigation tabs, in the order they appear left to right.
  */
 enum class AdminTab(@IdRes val menuId: Int, val screen: Class<out Activity>) {
     HOME(R.id.admin_nav_home, AdminDashboardActivity::class.java),
@@ -19,13 +16,10 @@ enum class AdminTab(@IdRes val menuId: Int, val screen: Class<out Activity>) {
 
     companion object {
         fun fromMenuId(@IdRes id: Int): AdminTab? = entries.firstOrNull { it.menuId == id }
-
-        /** True when [to] is to the right of [from] in the bottom bar. */
-        fun isForward(from: AdminTab, to: AdminTab): Boolean = to.ordinal > from.ordinal
     }
 }
 
-/** Opens another admin tab with a slide that follows the direction of the tab bar. */
+/** Opens another admin tab from the bottom bar. */
 object AdminTabNavigator {
 
     /**
@@ -35,21 +29,10 @@ object AdminTabNavigator {
     fun switchTo(from: Activity, current: AdminTab, @IdRes menuId: Int): Boolean {
         val target = AdminTab.fromMenuId(menuId) ?: return false
         if (target == current) return true
-        // Bring the tab's existing screen back to the front when there is one, so switching
-        // doesn't rebuild the whole screen (map included) and the slide starts at once.
+        // No custom animation: the admin tabs use the same default screen transition as the
+        // user screens. An already-open tab is brought back to the front instead of being
+        // rebuilt (map included), so switching starts at once.
         from.startActivity(Intent(from, target.screen).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
-        slide(from, forward = AdminTab.isForward(current, target))
         return true
-    }
-
-    private fun slide(activity: Activity, forward: Boolean) {
-        val enter = if (forward) R.anim.slide_in_right else R.anim.slide_in_left
-        val exit  = if (forward) R.anim.slide_out_left else R.anim.slide_out_right
-        if (Build.VERSION.SDK_INT >= 34) {
-            activity.overrideActivityTransition(Activity.OVERRIDE_TRANSITION_OPEN, enter, exit)
-        } else {
-            @Suppress("DEPRECATION")
-            activity.overridePendingTransition(enter, exit)
-        }
     }
 }
