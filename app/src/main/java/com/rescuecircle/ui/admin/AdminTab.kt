@@ -29,10 +29,11 @@ object AdminTabNavigator {
     fun switchTo(from: Activity, current: AdminTab, @IdRes menuId: Int): Boolean {
         val target = AdminTab.fromMenuId(menuId) ?: return false
         if (target == current) return true
-        // No custom animation: the admin tabs use the same default screen transition as the
-        // user screens. An already-open tab is brought back to the front instead of being
-        // rebuilt (map included), so switching starts at once.
-        from.startActivity(Intent(from, target.screen).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
+        // Exactly what the user screens do (SettingsActivity, ProfileActivity, ...): start the
+        // next screen plainly and finish this one, so the system's default screen transition
+        // plays and screens don't pile up behind each other.
+        from.startActivity(Intent(from, target.screen))
+        from.finish()
         return true
     }
 }
