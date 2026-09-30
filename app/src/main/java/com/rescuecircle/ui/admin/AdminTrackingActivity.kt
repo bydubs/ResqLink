@@ -160,6 +160,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         clearDetailCard()
         b.tvSelectedLabel.text = "SELECTED: —"
 
+        b.pickerItem1.visibility = View.VISIBLE
         b.tvPicker1Name.text = "Loading…"
         b.tvPicker1Addr.text = ""
         b.pickerItem2.visibility = View.GONE
@@ -227,8 +228,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
             } catch (e: Exception) {
                 Log.e("AdminTracking", "loadIncidents failed: ${e.message}")
-                b.tvPicker1Name.text = "No active incidents"
-                b.tvPicker1Addr.text = ""
+                // No picker card at all; the "No active incidents" line below stands in for it
+                b.pickerItem1.visibility = View.GONE
                 b.tvNoIncidents.visibility = View.VISIBLE
                 // Clear placeholder card
                 clearDetailCard()
@@ -281,8 +282,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         )
 
         if (incidents.isEmpty()) {
-            b.tvPicker1Name.text = "No active incidents"
-            b.tvPicker1Addr.text = ""
+            // No picker card at all; the "No active incidents" line below stands in for it
+            pickers.forEach { it.first.visibility = View.GONE }
             b.tvNoIncidents.visibility = View.VISIBLE
             clearDetailCard()
             return
