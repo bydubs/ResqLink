@@ -156,16 +156,18 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // ─── Load from Firestore ──────────────────────────────────────────────────
 
     private fun loadIncidents() {
-        // Clear detail card immediately so placeholder "Jessica Smith" never shows
-        clearDetailCard()
-        b.tvSelectedLabel.text = "SELECTED: —"
-
-        b.pickerItem1.visibility = View.VISIBLE
-        b.tvPicker1Name.text = "Loading…"
-        b.tvPicker1Addr.text = ""
-        b.pickerItem2.visibility = View.GONE
-        b.pickerItem3.visibility = View.GONE
-        b.tvNoIncidents.visibility = View.GONE
+        if (incidents.isEmpty()) {
+            // First load: there is nothing to show yet, so show no picker card at all (never a
+            // "Loading…" one) and no "No active incidents" line until we know it's true.
+            clearDetailCard()
+            b.tvSelectedLabel.text = "SELECTED: —"
+            b.pickerItem1.visibility = View.GONE
+            b.pickerItem2.visibility = View.GONE
+            b.pickerItem3.visibility = View.GONE
+            b.tvNoIncidents.visibility = View.GONE
+        }
+        // Otherwise (a reload after switching screens) keep the current cards on screen until
+        // the fresh list replaces them, so nothing flashes.
 
         lifecycleScope.launch {
             try {
