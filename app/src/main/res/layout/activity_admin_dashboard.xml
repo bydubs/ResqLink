@@ -229,7 +229,7 @@
                         android:textStyle="bold" />
                 </LinearLayout>
 
-                <!-- SOS List Card -->
+                <!-- SOS List Card: shows about 3 requests; from the 4th onward it scrolls -->
                 <LinearLayout
                     android:id="@+id/sosListContainer"
                     android:layout_width="match_parent"
@@ -240,7 +240,26 @@
                     android:orientation="vertical"
                     android:paddingHorizontal="16dp"
                     android:paddingVertical="8dp"
-                    android:visibility="gone" />
+                    android:visibility="gone">
+
+                    <androidx.core.widget.NestedScrollView
+                        android:id="@+id/sosScroll"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:overScrollMode="ifContentScrolls"
+                        android:scrollbars="vertical"
+                        android:fadeScrollbars="false"
+                        android:scrollbarSize="3dp"
+                        android:requiresFadingEdge="vertical"
+                        android:fadingEdgeLength="28dp">
+
+                        <LinearLayout
+                            android:id="@+id/sosRows"
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:orientation="vertical" />
+                    </androidx.core.widget.NestedScrollView>
+                </LinearLayout>
 
                 <!-- No SOS placeholder -->
                 <TextView
@@ -297,7 +316,12 @@
                         android:id="@+id/incidentScroll"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:overScrollMode="ifContentScrolls">
+                        android:overScrollMode="ifContentScrolls"
+                        android:scrollbars="vertical"
+                        android:fadeScrollbars="false"
+                        android:scrollbarSize="3dp"
+                        android:requiresFadingEdge="vertical"
+                        android:fadingEdgeLength="28dp">
 
                         <LinearLayout
                             android:id="@+id/incidentListContainer"

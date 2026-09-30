@@ -35,7 +35,9 @@ object AdminTabNavigator {
     fun switchTo(from: Activity, current: AdminTab, @IdRes menuId: Int): Boolean {
         val target = AdminTab.fromMenuId(menuId) ?: return false
         if (target == current) return true
-        from.startActivity(Intent(from, target.screen))
+        // Bring the tab's existing screen back to the front when there is one, so switching
+        // doesn't rebuild the whole screen (map included) and the slide starts at once.
+        from.startActivity(Intent(from, target.screen).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
         slide(from, forward = AdminTab.isForward(current, target))
         return true
     }

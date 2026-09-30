@@ -117,9 +117,9 @@ class AdminDashboardActivity : AppCompatActivity() {
                 } else {
                     b.tvNoSos.visibility = View.GONE
                     b.sosListContainer.visibility = View.VISIBLE
-                    b.sosListContainer.removeAllViews()
+                    b.sosRows.removeAllViews()
 
-                    docs.take(5).forEach { doc ->
+                    docs.take(MAX_LISTED_INCIDENTS).forEach { doc ->
                         val userName  = doc.userName ?: "Unknown"
                         val reason    = doc.description ?: "SOS"
                         val lat       = doc.latitude
@@ -216,9 +216,10 @@ class AdminDashboardActivity : AppCompatActivity() {
                             setBackgroundColor(Color.parseColor("#33FF3B30"))
                         }
 
-                        b.sosListContainer.addView(row)
-                        b.sosListContainer.addView(divider)
+                        b.sosRows.addView(row)
+                        b.sosRows.addView(divider)
                     }
+                    capSosListHeight()
                 }
             }
     }
@@ -257,6 +258,22 @@ class AdminDashboardActivity : AppCompatActivity() {
                 }
             }
             false
+        }
+    }
+
+    /** Shows about 3 SOS requests; with more, the list scrolls inside that height. */
+    private fun capSosListHeight() {
+        b.sosScroll.post {
+            val lp = b.sosScroll.layoutParams
+            val row = b.sosRows.getChildAt(0)
+            val divider = b.sosRows.getChildAt(1)
+            // Rows are added in pairs: the request, then its divider line
+            val pairs = b.sosRows.childCount / 2
+            lp.height = if (pairs > VISIBLE_INCIDENT_ROWS && row != null && divider != null && row.height > 0) {
+                val gap = (divider.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.topMargin ?: 0
+                (row.height + divider.height + gap) * VISIBLE_INCIDENT_ROWS
+            } else android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            b.sosScroll.layoutParams = lp
         }
     }
 
