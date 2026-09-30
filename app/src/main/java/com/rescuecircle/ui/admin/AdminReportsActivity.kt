@@ -217,15 +217,7 @@ class AdminReportsActivity : AppCompatActivity() {
     // ── Bottom nav ────────────────────────────────────────────────────────────
     private fun setupBottomNav() {
         b.adminBottomNav.selectedItemId = R.id.admin_nav_reports
-        b.adminBottomNav.setOnItemSelectedListener {
-            when (it.itemId) {
-                R.id.admin_nav_home     -> { startActivity(Intent(this, AdminDashboardActivity::class.java)); true }
-                R.id.admin_nav_reports  -> true
-                R.id.admin_nav_tracking -> { startActivity(Intent(this, AdminTrackingActivity::class.java)); true }
-                R.id.admin_nav_settings -> { startActivity(Intent(this, AdminSettingsActivity::class.java)); true }
-                else -> false
-            }
-        }
+        b.adminBottomNav.setOnItemSelectedListener { AdminTabNavigator.switchTo(this, AdminTab.REPORTS, it.itemId) }
     }
 
     // ── RecyclerView Adapter ──────────────────────────────────────────────────

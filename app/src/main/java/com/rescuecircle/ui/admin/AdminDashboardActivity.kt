@@ -431,14 +431,6 @@ class AdminDashboardActivity : AppCompatActivity() {
 
     private fun setupBottomNav() {
         b.adminBottomNav.selectedItemId = R.id.admin_nav_home
-        b.adminBottomNav.setOnItemSelectedListener {
-            when (it.itemId) {
-                R.id.admin_nav_home     -> true
-                R.id.admin_nav_reports  -> { startActivity(Intent(this, AdminReportsActivity::class.java)); true }
-                R.id.admin_nav_tracking -> { startActivity(Intent(this, AdminTrackingActivity::class.java)); true }
-                R.id.admin_nav_settings -> { startActivity(Intent(this, AdminSettingsActivity::class.java)); true }
-                else -> false
-            }
-        }
+        b.adminBottomNav.setOnItemSelectedListener { AdminTabNavigator.switchTo(this, AdminTab.HOME, it.itemId) }
     }
 }

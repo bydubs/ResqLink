@@ -517,31 +517,6 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             })
         }
 
-        b.btnMarkDone.setOnClickListener {
-            val item = incidents.getOrNull(selectedIdx)
-            if (item == null) {
-                Toast.makeText(this, "No incident selected", Toast.LENGTH_SHORT).show()
-                return@setOnClickListener
-            }
-            markIncidentCompleted(item)
-        }
-    }
-
-    /** Mark the incident as completed in Firestore, then reload the list */
-    private fun markIncidentCompleted(item: IncidentItem) {
-        lifecycleScope.launch {
-            try {
-                repository.markCompleted(item.report)
-                // Stop pinning this incident to the top of the list on every reload
-                if (intent.getStringExtra("report_id") == item.docId) intent.removeExtra("report_id")
-                Toast.makeText(this@AdminTrackingActivity, "✅ Incident marked as done", Toast.LENGTH_SHORT).show()
-                liveLocationSubscription?.cancel()
-                liveLocationSubscription = null
-                loadIncidents()
-            } catch (e: Exception) {
-                Toast.makeText(this@AdminTrackingActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
     }
 
     // ─── Admin GPS ───────────────────────────────────────────────────────────
@@ -809,14 +784,6 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
     private fun setupBottomNav() {
         b.adminBottomNav.selectedItemId = R.id.admin_nav_tracking
-        b.adminBottomNav.setOnItemSelectedListener {
-            when (it.itemId) {
-                R.id.admin_nav_home     -> { startActivity(Intent(this, AdminDashboardActivity::class.java)); true }
-                R.id.admin_nav_reports  -> { startActivity(Intent(this, AdminReportsActivity::class.java)); true }
-                R.id.admin_nav_tracking -> true
-                R.id.admin_nav_settings -> { startActivity(Intent(this, AdminSettingsActivity::class.java)); true }
-                else -> false
-            }
-        }
+        b.adminBottomNav.setOnItemSelectedListener { AdminTabNavigator.switchTo(this, AdminTab.TRACKING, it.itemId) }
     }
 }

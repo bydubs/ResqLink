@@ -388,9 +388,15 @@
                     android:layout_marginEnd="6dp"
                     android:text="Get Route"
                     android:textColor="#EE5533"
-                    android:textSize="12sp"
                     app:strokeColor="#EE5533"
-                    app:cornerRadius="8dp" />
+                    app:cornerRadius="8dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textAllCaps="false"
+                android:letterSpacing="0"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="10sp"
+                app:autoSizeMaxTextSize="14sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLocationInfo"
@@ -400,9 +406,15 @@
                     android:layout_weight="1"
                     android:text="Location Info"
                     android:textColor="#5588FF"
-                    android:textSize="12sp"
                     app:strokeColor="#5588FF"
-                    app:cornerRadius="8dp" />
+                    app:cornerRadius="8dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textAllCaps="false"
+                android:letterSpacing="0"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="10sp"
+                app:autoSizeMaxTextSize="14sp" />
 
             </LinearLayout>
 
@@ -413,30 +425,19 @@
                 android:layout_height="52dp"
                 android:layout_marginStart="16dp"
                 android:layout_marginEnd="16dp"
-                android:layout_marginBottom="8dp"
+                android:layout_marginBottom="16dp"
                 android:text="Respond Now"
                 android:textColor="#FFFFFF"
-                android:textSize="15sp"
                 android:textStyle="bold"
                 android:backgroundTint="#EE5533"
-                app:cornerRadius="10dp" />
-
-            <!-- Mark as Done Button -->
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnMarkDone"
-                style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                android:layout_width="match_parent"
-                android:layout_height="48dp"
-                android:layout_marginStart="16dp"
-                android:layout_marginEnd="16dp"
-                android:layout_marginBottom="16dp"
-                android:text="✅  Mark as Done"
-                android:textColor="#4CAF50"
-                android:textSize="14sp"
-                android:textStyle="bold"
-                app:strokeColor="#4CAF50"
-                app:cornerRadius="10dp" />
-
+                app:cornerRadius="10dp"
+                android:maxLines="1"
+                android:ellipsize="end"
+                android:textAllCaps="false"
+                android:letterSpacing="0"
+                app:autoSizeTextType="uniform"
+                app:autoSizeMinTextSize="10sp"
+                app:autoSizeMaxTextSize="16sp" />
         </LinearLayout>
     </ScrollView>
 
