@@ -53,7 +53,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         val report:       Report
     )
     private val incidents = mutableListOf<IncidentItem>()
-    private var selectedIdx = 0
+    // Index into [incidents] of the incident the admin picked, -1 when none. Nothing is selected
+    // automatically, so a report coming in never steals the screen from what the admin is doing.
+    private var selectedIdx = -1
+    private var selectedDocId: String? = null
 
     // Destination from selected incident. 0,0 means "no fix yet" — never route to it.
     private var destLat = 0.0
@@ -76,9 +79,11 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
     private enum class RouteMode { MAIN, ALT, EMERGENCY }
     private var routeMode = RouteMode.MAIN
+    // Road route (main or alt) to return to when the direct line is switched off again
+    private var lastRoadMode = RouteMode.MAIN
     private var isFetchingRoute = false
     // The incident+destination a route was last fetched automatically for, so a failed or
-    // empty result isn't retried on every location update. "Get Route" still refreshes by hand.
+    // empty result isn't retried on every location update. Selecting the incident again retries.
     private var autoRouteKey: String? = null
 
     // The incident + reporter currently shown, so a stale live_locations callback from a
@@ -129,7 +134,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         }
     }
 
-    /** Seed adminLat/Lon from the last known fix so "Get Route" isn't blocked on a cold GPS start. */
+    /** Seed adminLat/Lon from the last known fix so routing isn't blocked on a cold GPS start. */
     @Suppress("MissingPermission")
     private fun seedLastKnownAdminLocation() {
         try {
@@ -276,6 +281,22 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         )
     }
 
+    /** Nothing selected: all picker cards unhighlighted, empty detail card, no route on the map. */
+    private fun showNoSelection() {
+        selectedIdx = -1
+        selectedDocId = null
+        liveListenerDocId = null
+        liveLocationSubscription?.cancel()
+        listOf(b.pickerItem1, b.pickerItem2, b.pickerItem3).forEach { it.setBackgroundResource(R.drawable.bg_picker_item) }
+        listOf(b.dotPicker1, b.dotPicker2, b.dotPicker3).forEachIndexed { i, dot ->
+            incidents.getOrNull(i)?.let {
+                dot.setBackgroundResource(if (it.isSos) R.drawable.bg_circle_red else R.drawable.bg_circle_orange)
+            }
+        }
+        clearDetailCard()
+        clearRoutes()
+    }
+
     private fun populatePickers() {
         val pickers = listOf(
             Triple(b.pickerItem1, b.tvPicker1Name, b.tvPicker1Addr),
@@ -303,13 +324,24 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             }
         }
 
-        // Auto-select first
-        selectIncidentAt(0)
+        // Nothing is selected automatically. Only two cases pick an incident for the admin:
+        //  - they opened Tracking from a specific incident (dashboard row / report), once
+        //  - they had already picked one and it is still in the list, so a reload keeps it
+        val forced = intent.getStringExtra("report_id")
+        val keep   = selectedDocId
+        val idx = when {
+            forced != null && incidents.firstOrNull()?.docId == forced -> 0
+            keep != null -> incidents.indexOfFirst { it.docId == keep }
+            else -> -1
+        }
+        if (forced != null) intent.removeExtra("report_id")
+        if (idx >= 0) selectIncidentAt(idx) else showNoSelection()
     }
 
     private fun selectIncidentAt(idx: Int) {
-        selectedIdx = idx
         val item = incidents.getOrNull(idx) ?: return
+        selectedIdx = idx
+        selectedDocId = item.docId
 
         // Update picker highlights + dot colors (red=SOS, orange=report)
         val pickers = listOf(b.pickerItem1, b.pickerItem2, b.pickerItem3)
@@ -463,7 +495,6 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // ─── Buttons ────────────────────────────────��────────────────────────────
 
     private fun setupButtons() {
-        b.btnGetRoute.setOnClickListener { fetchRoutes() }
 
         b.btnLocationInfo.setOnClickListener {
             val item = incidents.getOrNull(selectedIdx)
@@ -474,9 +505,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 Toast.LENGTH_LONG).show()
         }
 
-        b.btnMainRoute.setOnClickListener { selectMainRoute() }
-        b.btnAltRoute.setOnClickListener  { selectAltRoute()  }
-        b.btnEmergencyRoute.setOnClickListener { selectEmergencyRoute() }
+        b.btnMainRoute.setOnClickListener { toggleRoadRoute() }
+        b.btnEmergencyRoute.setOnClickListener { toggleDirectLine() }
 
         b.btnRespondNow.setOnClickListener {
             val result = when (routeMode) {
@@ -484,11 +514,15 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 RouteMode.ALT       -> altRouteResult
                 RouteMode.EMERGENCY -> emergencyRouteResult
             }
-            if (result == null) {
-                Toast.makeText(this, "Tap 'Get Route' first", Toast.LENGTH_SHORT).show()
+            val item = incidents.getOrNull(selectedIdx)
+            if (item == null) {
+                Toast.makeText(this, "Select an incident first", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            val item = incidents.getOrNull(selectedIdx)
+            if (result == null) {
+                Toast.makeText(this, "The route is still loading", Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
             if (item != null) {
                 // Mark as responding in Firestore so the user sees "Incoming Responder"
                 val adminName = com.google.firebase.auth.FirebaseAuth.getInstance()
@@ -553,7 +587,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     /**
      * Fetches the route to the selected incident by itself as soon as everything needed is
      * known (a real incident location, this admin's GPS fix, Location switched on), so the admin
-     * doesn't have to tap "Get Route". Quiet on failure: it just waits for the missing piece
+     * doesn't have to ask for it. Quiet on failure: it just waits for the missing piece
      * (called again on the next fix / live location) and never shows a dialog or toast.
      */
     private fun tryAutoRoute() {
@@ -583,9 +617,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         if (isFetchingRoute) return
         isFetchingRoute = true
 
-        b.btnGetRoute.isEnabled = false
-        b.btnGetRoute.text = "Loading…"
         clearRoutes()
+        b.tvRouteInfo.text = "🔎 Finding the route…"
+        b.tvRouteInfo.visibility = View.VISIBLE
 
         lifecycleScope.launch {
             // Get a fresh fix before routing so Point A is never a stale/default location.
@@ -594,8 +628,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             if (!hasAdminFix) {
                 if (!auto) Toast.makeText(this@AdminTrackingActivity,
                     "⚠️ Waiting for your GPS fix — try again in a moment.", Toast.LENGTH_LONG).show()
-                b.btnGetRoute.isEnabled = true
-                b.btnGetRoute.text = "Get Route"
+                b.tvRouteInfo.visibility = View.GONE
                 isFetchingRoute = false
                 return@launch
             }
@@ -628,13 +661,12 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 selectMainRoute()
             } else {
                 Toast.makeText(this@AdminTrackingActivity,
-                    "❌ Road route unavailable — only the 🚨 Emergency direct route can be used.",
+                    "❌ Road route unavailable — only the direct line can be used.",
                     Toast.LENGTH_LONG).show()
+                b.tvRouteInfo.visibility = View.GONE
                 b.routeSelectorRow.visibility = View.VISIBLE
                 selectEmergencyRoute()
             }
-            b.btnGetRoute.isEnabled = true
-            b.btnGetRoute.text = "Get Route"
             isFetchingRoute = false
         }
     }
@@ -697,48 +729,90 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.trackingMapView.invalidate()
     }
 
+    // ─── Route buttons ────────────────────────────────────────────────────────
+    // Two buttons: one that flips between the main and the alternate road route, and one for the
+    // direct line. Pressing the direct line again goes back to the road route you had.
+
     private fun selectMainRoute() {
         if (mainPolyline == null) { Toast.makeText(this, "No road route available", Toast.LENGTH_SHORT).show(); return }
         routeMode = RouteMode.MAIN
+        lastRoadMode = RouteMode.MAIN
         mainPolyline?.outlinePaint?.alpha      = 255
         altPolyline?.outlinePaint?.alpha       = 128
         emergencyPolyline?.outlinePaint?.alpha = 60
-        setRouteButtonSelected(b.btnMainRoute, "#FF1744")
-        setRouteButtonUnselected(b.btnAltRoute, "#2196F3")
-        setRouteButtonUnselected(b.btnEmergencyRoute, "#FF6D00")
+        updateRouteButtons()
+        showRouteFigures(mainRouteResult)
         b.trackingMapView.invalidate()
     }
 
     private fun selectAltRoute() {
         if (altPolyline == null) { Toast.makeText(this, "No alternate route", Toast.LENGTH_SHORT).show(); return }
         routeMode = RouteMode.ALT
+        lastRoadMode = RouteMode.ALT
         mainPolyline?.outlinePaint?.alpha      = 128
         altPolyline?.outlinePaint?.alpha       = 255
         emergencyPolyline?.outlinePaint?.alpha = 60
-        setRouteButtonSelected(b.btnAltRoute, "#2196F3")
-        setRouteButtonUnselected(b.btnMainRoute, "#FF1744")
-        setRouteButtonUnselected(b.btnEmergencyRoute, "#FF6D00")
+        updateRouteButtons()
+        showRouteFigures(altRouteResult)
         b.trackingMapView.invalidate()
     }
 
     /**
-     * Selects the direct, ignore-the-road-graph "emergency" line. Warns every time it's
-     * picked — this is not turn-by-turn guidance, the responder follows it using their own
-     * judgment and only deviates from traffic rules where legally permitted (lights & sirens).
+     * Selects the direct, ignore-the-road-graph line. Warns each time it's picked — this is not
+     * turn-by-turn guidance, the responder follows it using their own judgment and only
+     * deviates from traffic rules where legally permitted (lights & sirens).
      */
     private fun selectEmergencyRoute() {
-        if (emergencyPolyline == null) { Toast.makeText(this, "Tap 'Get Route' first", Toast.LENGTH_SHORT).show(); return }
+        if (emergencyPolyline == null) { Toast.makeText(this, "The route is still loading", Toast.LENGTH_SHORT).show(); return }
         routeMode = RouteMode.EMERGENCY
         mainPolyline?.outlinePaint?.alpha      = 60
         altPolyline?.outlinePaint?.alpha       = 60
         emergencyPolyline?.outlinePaint?.alpha = 255
-        setRouteButtonSelected(b.btnEmergencyRoute, "#FF6D00")
-        setRouteButtonUnselected(b.btnMainRoute, "#FF1744")
-        setRouteButtonUnselected(b.btnAltRoute, "#2196F3")
+        updateRouteButtons()
+        showRouteFigures(emergencyRouteResult)
         b.trackingMapView.invalidate()
         Toast.makeText(this,
-            "🚨 Direct line selected — not a road route. Only deviate from traffic rules " +
+            "➤ Direct line selected — not a road route. Only deviate from traffic rules " +
             "where legally permitted (lights & sirens).", Toast.LENGTH_LONG).show()
+    }
+
+    /** Main ⇄ alternate. From the direct line it returns to the road route you last had. */
+    private fun toggleRoadRoute() {
+        when (routeMode) {
+            RouteMode.MAIN      -> if (altPolyline != null) selectAltRoute()
+                                   else Toast.makeText(this, "No alternate route", Toast.LENGTH_SHORT).show()
+            RouteMode.ALT       -> selectMainRoute()
+            RouteMode.EMERGENCY -> if (lastRoadMode == RouteMode.ALT && altPolyline != null) selectAltRoute()
+                                   else if (mainPolyline != null) selectMainRoute()
+                                   else Toast.makeText(this, "No road route available", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    /** Direct line on/off: pressing it again returns to the road route. */
+    private fun toggleDirectLine() {
+        if (routeMode != RouteMode.EMERGENCY) { selectEmergencyRoute(); return }
+        if (lastRoadMode == RouteMode.ALT && altPolyline != null) selectAltRoute()
+        else if (mainPolyline != null) selectMainRoute()
+        else Toast.makeText(this, "No road route available", Toast.LENGTH_SHORT).show()
+    }
+
+    /** Labels and colours for the two route buttons, from the current [routeMode]. */
+    private fun updateRouteButtons() {
+        val roadShown = if (routeMode == RouteMode.EMERGENCY) lastRoadMode else routeMode
+        val (label, color) = if (roadShown == RouteMode.ALT) "╌ Alt route" to "#2196F3" else "● Main route" to "#FF1744"
+        b.btnMainRoute.text = label
+        if (routeMode == RouteMode.EMERGENCY) setRouteButtonUnselected(b.btnMainRoute, color)
+        else setRouteButtonSelected(b.btnMainRoute, color)
+
+        if (routeMode == RouteMode.EMERGENCY) setRouteButtonSelected(b.btnEmergencyRoute, "#FF6D00")
+        else setRouteButtonUnselected(b.btnEmergencyRoute, "#FF6D00")
+    }
+
+    /** ETA and distance for the route that is currently shown. */
+    private fun showRouteFigures(route: OpenRouteServiceHelper.RouteResult?) {
+        route ?: return
+        b.tvTrackEta.text  = OpenRouteServiceHelper.formatDuration(route.durationSec)
+        b.tvTrackDist.text = OpenRouteServiceHelper.formatDistance(route.distanceM)
     }
 
     private fun setRouteButtonSelected(btn: com.google.android.material.button.MaterialButton, colorHex: String) {
@@ -749,6 +823,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private fun setRouteButtonUnselected(btn: com.google.android.material.button.MaterialButton, colorHex: String) {
         btn.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
         btn.setTextColor(Color.parseColor(colorHex))
+        btn.strokeColor = android.content.res.ColorStateList.valueOf(Color.parseColor(colorHex))
+        btn.strokeWidth = (1 * resources.displayMetrics.density).toInt()
     }
 
     private fun clearRoutes() {
@@ -758,6 +834,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         mainPolyline = null; altPolyline = null; emergencyPolyline = null
         mainRouteResult = null; altRouteResult = null; emergencyRouteResult = null
         routeMode = RouteMode.MAIN
+        lastRoadMode = RouteMode.MAIN
         b.tvRouteInfo.visibility      = View.GONE
         b.routeSelectorRow.visibility = View.GONE
         b.trackingMapView.invalidate()

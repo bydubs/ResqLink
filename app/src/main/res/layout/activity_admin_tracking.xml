@@ -320,7 +320,7 @@
                 android:textSize="11sp"
                 android:visibility="gone" />
 
-            <!-- Route selector buttons (shown after Get Route) -->
+            <!-- Route buttons (shown once the route has loaded) -->
             <LinearLayout
                 android:id="@+id/routeSelectorRow"
                 android:layout_width="match_parent"
@@ -335,38 +335,37 @@
                     android:id="@+id/btnMainRoute"
                     style="@style/Widget.MaterialComponents.Button"
                     android:layout_width="0dp"
-                    android:layout_height="36dp"
+                    android:layout_height="40dp"
                     android:layout_weight="1"
                     android:layout_marginEnd="6dp"
-                    android:text="● Main Route"
-                    android:textSize="11sp"
+                    android:text="● Main route"
                     android:backgroundTint="#FF1744"
-                    app:cornerRadius="8dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnAltRoute"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="36dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    android:text="╌╌ Alt Route"
-                    android:textSize="11sp"
-                    android:textColor="#2196F3"
-                    app:strokeColor="#2196F3"
-                    app:cornerRadius="8dp" />
+                    app:cornerRadius="8dp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textAllCaps="false"
+                    android:letterSpacing="0"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="10sp"
+                    app:autoSizeMaxTextSize="13sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnEmergencyRoute"
                     style="@style/Widget.MaterialComponents.Button.OutlinedButton"
                     android:layout_width="0dp"
-                    android:layout_height="36dp"
+                    android:layout_height="40dp"
                     android:layout_weight="1"
-                    android:text="🚨 Emergency"
-                    android:textSize="11sp"
+                    android:text="➤ Direct line"
                     android:textColor="#FF6D00"
                     app:strokeColor="#FF6D00"
-                    app:cornerRadius="8dp" />
+                    app:cornerRadius="8dp"
+                    android:maxLines="1"
+                    android:ellipsize="end"
+                    android:textAllCaps="false"
+                    android:letterSpacing="0"
+                    app:autoSizeTextType="uniform"
+                    app:autoSizeMinTextSize="10sp"
+                    app:autoSizeMaxTextSize="13sp" />
 
             </LinearLayout>
 
@@ -378,25 +377,6 @@
                 android:layout_marginEnd="16dp"
                 android:layout_marginBottom="8dp"
                 android:orientation="horizontal">
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnGetRoute"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="0dp"
-                    android:layout_height="44dp"
-                    android:layout_weight="1"
-                    android:layout_marginEnd="6dp"
-                    android:text="Get Route"
-                    android:textColor="#EE5533"
-                    app:strokeColor="#EE5533"
-                    app:cornerRadius="8dp"
-                android:maxLines="1"
-                android:ellipsize="end"
-                android:textAllCaps="false"
-                android:letterSpacing="0"
-                app:autoSizeTextType="uniform"
-                app:autoSizeMinTextSize="10sp"
-                app:autoSizeMaxTextSize="14sp" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnLocationInfo"
