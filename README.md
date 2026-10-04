@@ -49,7 +49,8 @@ user data, per `firestore.rules`) until approved. Approve in the Firebase consol
 - **Offline fallback** (`routing/graph/`): if no router can be reached, the app runs its own **A\*** on a
   road network bundled in the APK (`assets/road_graph/taguig.rcg`, ~0.7 MB, covering the same area as the
   offline map tiles). One-way streets are obeyed; travel times use modest city speeds with no live
-  traffic, so ETAs are approximate. Order tried: ORS → OSRM → bundled map → last saved route.
+  traffic, so ETAs are approximate. Order tried: ORS → OSRM → bundled map → last saved route. The dashboard's
+  incident ranking by road time falls back to the bundled map the same way (OSRM table → bundled map → straight-line estimate).
   Rebuild or extend the graph with `tools/build_road_graph.py` (instructions in its header).
   Road data © OpenStreetMap contributors (ODbL).
 

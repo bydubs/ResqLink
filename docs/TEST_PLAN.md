@@ -40,6 +40,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Routing | `ReroutePolicyTest` | 14 | When to reroute: off-route confirmation, accuracy-aware threshold, cooldown/backoff, destination drift |
 | Routing | `RouteProgressTest` | 24 | Distance off route, remaining distance, direction hint, off-route detection end to end |
 | Routing | `RoadGraphTest` | 23 | A* (optimal vs Dijkstra, one-ways, speeds), nearest node, .rcg format, local provider, real bundled graph |
+| Routing | `LocalTravelTimesTest` | 16 | One-to-many road times (offline ETA ranking): matches A*, chain fallback, real map speed |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
 | SOS | `SosRateLimiterTest` | 3 | Limit on automatic SOS triggers |

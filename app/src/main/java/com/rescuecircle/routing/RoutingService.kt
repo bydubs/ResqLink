@@ -6,6 +6,7 @@ import com.rescuecircle.BuildConfig
 import com.rescuecircle.model.RouteResult
 import com.rescuecircle.routing.graph.BundledRoadGraph
 import com.rescuecircle.routing.graph.LocalGraphRouteProvider
+import com.rescuecircle.routing.graph.LocalGraphTravelTimeProvider
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
@@ -97,7 +98,11 @@ class RoutingService(
             return RoutingService(
                 providers = listOf(ors, osrm, local),
                 alternativeProvider = ors,
-                travelTimes = OsrmTableProvider(BuildConfig.OSRM_BASE_URL),
+                // Road times to rank incidents: OSRM when online, otherwise the bundled road map
+                travelTimes = ChainedTravelTimeProvider(listOf(
+                    OsrmTableProvider(BuildConfig.OSRM_BASE_URL),
+                    LocalGraphTravelTimeProvider { BundledRoadGraph.get(context) }
+                )),
                 cache = RouteCache(PrefsRouteCacheStore(context))
             )
         }
