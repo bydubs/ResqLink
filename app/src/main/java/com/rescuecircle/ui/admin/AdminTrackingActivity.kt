@@ -39,6 +39,8 @@ import java.util.*
 
 class AdminTrackingActivity : LocationAwareAdminActivity() {
     private companion object {
+        /** Walk-mode suggestion re-arms once the responder is this far from the incident again. */
+        const val WALK_MODE_REARM_M = 30.0
         /** Cards visible at once in the incident list; more scroll. */
         const val VISIBLE_PICKER_CARDS = 3
         /** Most incidents listed at all. */
@@ -606,6 +608,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 adminMarker?.icon = resources.getDrawable(android.R.drawable.ic_menu_mylocation, theme)
                 b.trackingMapView.invalidate()
                 tryAutoRoute()   // the first GPS fix may be what the selected incident was waiting for
+                checkWalkModeProximity()
             }
         }
         fusedClient.requestLocationUpdates(
@@ -632,6 +635,22 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         if (autoRouteKey == key) return
         autoRouteKey = key
         fetchRoutes(auto = true)
+    }
+
+    /**
+     * Live version of the walk-mode rule: once routes are loaded, suggest walk mode the moment the
+     * responder comes within [com.rescuecircle.utils.WALK_MODE_ENTER_M]. It is suggested once per
+     * approach, and re-armed after moving [WALK_MODE_REARM_M] away so the responder can switch back
+     * to the road route without being pulled into walk mode again.
+     */
+    private fun checkWalkModeProximity() {
+        if (emergencyRouteResult == null || (destLat == 0.0 && destLon == 0.0)) return
+        val dist = GeoUtils.distanceMeters(adminLat, adminLon, destLat, destLon)
+        if (walkSuggested) {
+            if (dist > WALK_MODE_REARM_M) walkSuggested = false
+        } else if (shouldSuggestWalkMode(dist)) {
+            suggestWalkMode(dist)
+        }
     }
 
     private fun fetchRoutes(auto: Boolean = false) {
