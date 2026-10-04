@@ -35,4 +35,66 @@ class DashboardSummaryTest {
         assertEquals(0, summary.activeCount)
         assertEquals(emptyList<Report>(), summary.incidents)
     }
+
+    // ── Expiry (95 minutes) ─────────────────────────────────────────────────
+
+    private val now = 10_000_000_000L
+    private val min = 60_000L
+
+    private fun at(id: String, status: String, ageMin: Long, isSos: Boolean = true,
+                   lat: Double? = null, lon: Double? = null) =
+        Report.fromMap(id, isSos, buildMap {
+            put("status", status); put("timestamp", now - ageMin * min)
+            lat?.let { put("latitude", it) }; lon?.let { put("longitude", it) }
+        })
+
+    @Test fun unattendedRequestExpiresAfter95Minutes() {
+        assertEquals(false, at("a", "pending", 95).isExpired(now))   // exactly 95 is still live
+        assertEquals(true,  at("b", "pending", 96).isExpired(now))
+        assertEquals(true,  at("c", "immediate", 200, isSos = false).isExpired(now))
+    }
+
+    @Test fun respondingAndCompletedNeverExpire() {
+        assertEquals(false, at("a", "responding", 500).isExpired(now))
+        assertEquals(false, at("b", "completed", 500).isExpired(now))
+    }
+
+    @Test fun requestWithNoTimestampDoesNotExpire() {
+        assertEquals(false, r("x", "pending", true).isExpired(now))
+    }
+
+    @Test fun expiredRequestsAreNotCountedOrListed() {
+        val sos = listOf(at("old", "pending", 120), at("new", "pending", 5))
+        val reports = listOf(at("oldr", "pending", 300, isSos = false), at("resp", "responding", 300, isSos = false))
+        val s = DashboardSummary.from(sos, reports, now = now)
+        assertEquals(1, s.immediate)
+        assertEquals(1, s.responding)
+        assertEquals(setOf("new", "resp"), s.incidents.map { it.id }.toSet())
+    }
+
+    // ── Nearest first ───────────────────────────────────────────────────────
+
+    @Test fun incidentsAreOrderedNearestToResponderFirst() {
+        // Responder at 14.5547, 121.0198; roughly 0.3 km, 1.5 km and 5 km away
+        val near = at("near", "pending", 10, lat = 14.5574, lon = 121.0198)
+        val mid  = at("mid", "pending", 1, isSos = false, lat = 14.5682, lon = 121.0198)
+        val far  = at("far", "pending", 2, lat = 14.5997, lon = 121.0198)
+        val s = DashboardSummary.from(listOf(far, near), listOf(mid), now = now,
+            responderLat = 14.5547, responderLon = 121.0198)
+        assertEquals(listOf("near", "mid", "far"), s.incidents.map { it.id })
+    }
+
+    @Test fun incidentsWithoutLocationGoLastAndTiesKeepNewestFirst() {
+        val noLoc = at("noloc", "pending", 1)
+        val a = at("older", "pending", 10, lat = 14.56, lon = 121.02)
+        val b = at("newer", "pending", 2, lat = 14.56, lon = 121.02)
+        val s = DashboardSummary.from(listOf(noLoc, a, b), emptyList(), now = now,
+            responderLat = 14.5547, responderLon = 121.0198)
+        assertEquals(listOf("newer", "older", "noloc"), s.incidents.map { it.id })
+    }
+
+    @Test fun withoutResponderPositionOrderIsUnchanged() {
+        val sos = listOf(at("s1", "pending", 5, lat = 14.9, lon = 121.0), at("s2", "pending", 6, lat = 14.5, lon = 121.0))
+        assertEquals(listOf("s1", "s2"), DashboardSummary.from(sos, emptyList(), now = now).incidents.map { it.id })
+    }
 }

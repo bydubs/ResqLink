@@ -1,6 +1,7 @@
 package com.rescuecircle.model
 
 import com.google.firebase.firestore.DocumentSnapshot
+import com.rescuecircle.utils.GeoUtils
 
 /**
  * One incident report or SOS request, read out of Firestore (`reports` or `sos_requests`).
@@ -49,6 +50,21 @@ data class Report(
     val hasLocation: Boolean
         get() = latitude != null && longitude != null && !(latitude == 0.0 && longitude == 0.0)
 
+    /**
+     * An unattended (pending/immediate) request older than [EXPIRY_MS]. Nobody picked it up in
+     * that time, so the dashboard drops it rather than show a ghost request. Responding requests
+     * never expire (someone is on it), and one with no timestamp can't be judged, so it stays.
+     */
+    fun isExpired(now: Long): Boolean =
+        (statusOrPending == ReportStatus.PENDING || statusOrPending == ReportStatus.IMMEDIATE) &&
+            timestamp > 0L && now - timestamp > EXPIRY_MS
+
+    /** Straight-line metres from ([lat], [lon]) to this report, or null when it has no location. */
+    fun distanceFromM(lat: Double, lon: Double): Double? {
+        val la = latitude; val lo = longitude
+        return if (hasLocation && la != null && lo != null) GeoUtils.distanceMeters(lat, lon, la, lo) else null
+    }
+
     /** Responders joined by [separator], falling back to the owning department, then "—". */
     fun respondersLabel(separator: String = ", "): String =
         responders.joinToString(separator).takeIf { it.isNotBlank() } ?: department ?: "—"
@@ -56,6 +72,9 @@ data class Report(
     companion object {
         const val COLLECTION = "reports"
         const val SOS_COLLECTION = "sos_requests"
+
+        /** An unattended request this old is treated as expired (95 minutes). */
+        const val EXPIRY_MS = 95 * 60_000L
 
         /** Pure parsing step, kept free of Firestore types so it can be unit-tested. */
         fun fromMap(id: String, isSos: Boolean, data: Map<String, Any?>): Report {

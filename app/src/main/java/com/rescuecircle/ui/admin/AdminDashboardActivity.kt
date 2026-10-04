@@ -1,6 +1,10 @@
 package com.rescuecircle.ui.admin
 
+import android.Manifest
 import android.annotation.SuppressLint
+import android.content.pm.PackageManager
+import android.os.Handler
+import android.os.Looper
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -17,7 +21,16 @@ import com.rescuecircle.databinding.ActivityAdminDashboardBinding
 import com.rescuecircle.databinding.ItemDashboardIncidentBinding
 import com.rescuecircle.model.DashboardSummary
 import com.rescuecircle.model.IncidentType
+import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.routing.RouteFormat
+import com.rescuecircle.utils.GeoUtils
+import com.google.android.gms.location.FusedLocationProviderClient
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
@@ -38,12 +51,36 @@ class AdminDashboardActivity : AppCompatActivity() {
         const val VISIBLE_INCIDENT_ROWS = 3
         /** Most incidents listed at all (the map still shows the same ones). */
         const val MAX_LISTED_INCIDENTS = 30
+        /** How often the lists are re-checked for requests that have just passed their 95 minutes. */
+        const val EXPIRY_TICK_MS = 60_000L
+        /** Redraw/re-rank only after the responder has moved this far since the last time. */
+        const val RERANK_DISTANCE_M = 25.0
     }
     private lateinit var b: ActivityAdminDashboardBinding
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var sosSubscription: Subscription? = null
     private var reportsSubscription: Subscription? = null
     private var dashboardJob: Job? = null
+
+    // Last fetched data, so lists can be redrawn (expiry, responder moved) without refetching.
+    private var allSos: List<Report> = emptyList()
+    private var allReports: List<Report> = emptyList()
+    private var pendingSos: List<Report> = emptyList()
+
+    // This responder's position, for nearest-first ordering. Null until the first fix (or when
+    // location permission hasn't been granted), in which case the lists stay newest-first.
+    private var responderLat: Double? = null
+    private var responderLon: Double? = null
+    private var fusedClient: FusedLocationProviderClient? = null
+    private var locationCallback: LocationCallback? = null
+    private val expiryHandler = Handler(Looper.getMainLooper())
+    private val expiryTick = object : Runnable {
+        override fun run() {
+            renderSosList()
+            renderDashboard()
+            expiryHandler.postDelayed(this, EXPIRY_TICK_MS)
+        }
+    }
 
     // The SOS pin (fixed at press point) and the breadcrumb trail the sender has left since,
     // keyed by sos_requests doc id so multiple active SOS signals can show at once.
@@ -82,9 +119,66 @@ class AdminDashboardActivity : AppCompatActivity() {
         super.onResume()
         b.adminMapView.onResume()
         loadDashboardData()
+        startResponderLocation()
+        expiryHandler.postDelayed(expiryTick, EXPIRY_TICK_MS)
     }
 
-    override fun onPause() { super.onPause(); b.adminMapView.onPause() }
+    override fun onPause() {
+        super.onPause()
+        b.adminMapView.onPause()
+        stopResponderLocation()
+        expiryHandler.removeCallbacks(expiryTick)
+    }
+
+    /** The responder's position drives nearest-first ordering; skipped quietly without permission. */
+    @SuppressLint("MissingPermission")
+    private fun startResponderLocation() {
+        if (locationCallback != null) return
+        val granted = ContextCompat.checkSelfPermission(
+            this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
+            ContextCompat.checkSelfPermission(
+                this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
+        if (!granted) return
+        val client = fusedClient ?: LocationServices.getFusedLocationProviderClient(this).also { fusedClient = it }
+        val callback = object : LocationCallback() {
+            override fun onLocationResult(result: LocationResult) {
+                val loc = result.lastLocation ?: return
+                val moved = responderLat?.let { la -> responderLon?.let { lo ->
+                    GeoUtils.distanceMeters(la, lo, loc.latitude, loc.longitude) } }
+                responderLat = loc.latitude; responderLon = loc.longitude
+                if (moved == null || moved >= RERANK_DISTANCE_M) {
+                    renderSosList()
+                    renderDashboard()
+                }
+            }
+        }
+        locationCallback = callback
+        client.requestLocationUpdates(
+            LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 15_000L)
+                .setMinUpdateDistanceMeters(RERANK_DISTANCE_M.toFloat()).build(),
+            callback, Looper.getMainLooper()
+        )
+    }
+
+    private fun stopResponderLocation() {
+        locationCallback?.let { fusedClient?.removeLocationUpdates(it) }
+        locationCallback = null
+    }
+
+    /** [incidents] nearest to the responder first, or unchanged while their position is unknown. */
+    private fun rankForResponder(incidents: List<Report>): List<Report> {
+        val lat = responderLat ?: return incidents
+        val lon = responderLon ?: return incidents
+        return DashboardSummary.nearestFirst(incidents, lat, lon)
+    }
+
+    /** " · 1.2 km" after a row's text when both positions are known, else empty. */
+    private fun distanceSuffix(r: Report): String {
+        val lat = responderLat ?: return ""
+        val lon = responderLon ?: return ""
+        val m = r.distanceFromM(lat, lon) ?: return ""
+        return " · " + RouteFormat.formatDistance(m)
+    }
 
     override fun onDestroy() {
         super.onDestroy()
@@ -104,14 +198,25 @@ class AdminDashboardActivity : AppCompatActivity() {
         sosSubscription?.cancel()
         sosSubscription = repository.observePendingSos(
             onError = { e -> Log.e("AdminDashboard", "SOS listener error: ${e.message}") }
-        ) { docs ->
+        ) { all ->
+            pendingSos = all
+            // Reload full dashboard so row list + all counters refresh
+            loadDashboardData()
+            renderSosList()
+        }
+    }
 
+    /**
+     * The red SOS list at the top: pending requests that haven't expired, nearest to the responder
+     * first. Redrawn from [pendingSos] without a network call, so it also runs on the expiry tick
+     * and whenever the responder's position changes.
+     */
+    private fun renderSosList() {
+        val docs = rankForResponder(pendingSos.filterNot { it.isExpired(System.currentTimeMillis()) })
+        run {
                 // ── Keep the Immediate counter card in sync in real-time ──────────
                 b.tvSosCount.text      = docs.size.toString()
                 b.tvImmediateCount.text = docs.size.toString()
-
-                // Reload full dashboard so row list + all counters refresh
-                loadDashboardData()
 
                 if (docs.isEmpty()) {
                     b.sosListContainer.visibility = View.GONE
@@ -157,7 +262,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                             setTextColor(Color.WHITE)
                         }
                         val tvCoords = TextView(this).apply {
-                            text = if (lat != null && lon != null) " ${"%.4f".format(lat)}, ${"%.4f".format(lon)}" else " Location unavailable"
+                            text = if (lat != null && lon != null) " ${"%.4f".format(lat)}, ${"%.4f".format(lon)}${distanceSuffix(doc)}" else " Location unavailable"
                             textSize = 11f
                             setTextColor(Color.LTGRAY)
                         }
@@ -223,7 +328,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                     }
                     capSosListHeight()
                 }
-            }
+        }
     }
 
     private fun setupGreeting() {
@@ -295,10 +400,30 @@ class AdminDashboardActivity : AppCompatActivity() {
         dashboardJob?.cancel()
         dashboardJob = lifecycleScope.launch {
             try {
+                allSos = repository.getAllSos()
+                allReports = repository.getAllReports()
+                renderDashboard()
+            } catch (e: Exception) {
+                Log.e("AdminDashboard", "Error loading dashboard: ${e.message}")
+                b.tvAdminCurrentAddress.text = "Couldn't load incidents"
+                b.adminMapView.invalidate()
+            }
+        }
+    }
+
+    /**
+     * Counters, the "requesting help" rows and the map dots, drawn from the last fetched data.
+     * No network call, so it is cheap to rerun when time passes (expiry) or the responder moves.
+     */
+    private fun renderDashboard() {
+        run {
+            try {
                 val summary = DashboardSummary.from(
-                    sos = repository.getAllSos(),
-                    reports = repository.getAllReports(),
-                    maxIncidents = MAX_LISTED_INCIDENTS
+                    allSos = allSos,
+                    allReports = allReports,
+                    maxIncidents = MAX_LISTED_INCIDENTS,
+                    responderLat = responderLat,
+                    responderLon = responderLon
                 )
 
                 b.tvImmediateCount.text  = summary.immediate.toString()
@@ -306,7 +431,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                 b.tvCompletedCount.text  = summary.completed.toString()
                 b.tvAdminCurrentAddress.text = "${summary.activeCount} active incidents"
 
-                // "Requesting Help" rows: SOS first, then active reports (see DashboardSummary)
+                // "Requesting Help" rows: nearest to the responder first (see DashboardSummary)
                 val combined = summary.incidents
 
                 b.adminMapView.overlays.clear()
@@ -340,7 +465,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                             row.tvDept.text    = when {
                                 isSosDoc -> "SOS"
                                 else     -> doc.department ?: "—"
-                            }
+                            } + distanceSuffix(doc)
 
                             val ts = doc.timestamp
                             val ago = System.currentTimeMillis() - ts
