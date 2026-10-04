@@ -48,6 +48,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Utils | `SmsParsingEdgeCasesTest` | 11 | Incoming SOS text parsing: hemispheres, lookalike numbers, names, several coordinates |
 | Model | `SyncStatusTest` | 12 | Pending-sync state and wording: waiting for network, sending, retrying, counts |
 | Utils | `RetryBackoffTest` | 4 | Upload retry delays: 5 s doubling to a 5 minute cap, reset on success |
+| Utils | `PlaceNameResolverTest` | 24 | Nominatim use: reuse within 50 m, cell cache, 1 request/s, one in flight, failure/refusal backoff, response parsing |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
 | SOS | `SosRateLimiterTest` | 3 | Limit on automatic SOS triggers |

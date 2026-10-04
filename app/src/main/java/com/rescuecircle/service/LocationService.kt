@@ -41,7 +41,6 @@ class LocationService : Service() {
         const val  ACTION_SYNC_CHANGED     = "com.rescuecircle.SYNC_CHANGED"
 
         // ── Write throttling (battery, data, Firestore cost) ──────────────────
-        private const val GEOCODE_MIN_MOVE_M      = 50.0          // re-resolve place name
         private const val LIVE_MIN_MOVE_M         = 10.0          // live_locations overwrite
         private const val LIVE_MAX_INTERVAL_MS    = 60_000L
         private const val HISTORY_MIN_MOVE_M      = 25.0          // location_history append
@@ -63,8 +62,6 @@ class LocationService : Service() {
     @Volatile private var currentFix: LocationModel? = null   // always the freshest GPS fix
 
     // Pre-resolved place name and where it was resolved
-    @Volatile private var cachedLocationName: String? = null
-    @Volatile private var geocodedAt: Pair<Double, Double>? = null
 
     // Last Firestore writes (for throttling)
     private var lastLive: LocationModel? = null
@@ -273,19 +270,8 @@ class LocationService : Service() {
         }
     }
 
-    /** Returns the cached place name, re-geocoding only after moving [GEOCODE_MIN_MOVE_M]. */
-    private fun resolvePlaceName(lat: Double, lon: Double): String {
-        val at     = geocodedAt
-        val cached = cachedLocationName
-        if (cached != null && at != null &&
-            GeoUtils.distanceMeters(at.first, at.second, lat, lon) < GEOCODE_MIN_MOVE_M) {
-            return cached
-        }
-        val name = SmsHelper.getLocationName(lat, lon)
-        cachedLocationName = name
-        geocodedAt = lat to lon
-        return name
-    }
+    /** Place text for a position; cached and rate-limited by the shared resolver (see PlaceNameResolver). */
+    private fun resolvePlaceName(lat: Double, lon: Double): String = SmsHelper.getLocationName(lat, lon)
 
     private fun locationSource(): String = when {
         isGpsEnabled && isNetworkAvailable() -> "GPS+Network"
@@ -355,7 +341,8 @@ class LocationService : Service() {
         }
         val last     = prefs.getLastLocation()
         val location = if (last != null) {
-            val place = cachedLocationName ?: "(${SmsHelper.formatCoords(last.latitude, last.longitude)})"
+            // No network request: this text goes out when the phone is offline
+            val place = PlaceNames.resolver.lastKnown(last.latitude, last.longitude)
             SmsHelper.formatSosLocation(place, System.currentTimeMillis() - last.timestamp)
         } else {
             SmsHelper.formatSosLocation(null, 0L)

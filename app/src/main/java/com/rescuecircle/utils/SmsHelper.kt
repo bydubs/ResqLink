@@ -13,7 +13,7 @@ import com.rescuecircle.receiver.SmsSentReceiver
 import android.util.Log
 import com.rescuecircle.BuildConfig
 import kotlinx.coroutines.launch
-import org.json.JSONObject
+import com.google.gson.JsonParser
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
@@ -54,38 +54,55 @@ object SmsHelper {
     }
 
     // ── Reverse geocode lat/lon → human-readable place + exact coords ──────────
-    fun getLocationName(lat: Double, lon: Double): String {
-        val coords = formatCoords(lat, lon)
+    /**
+     * "Place (lat, lon)", or just "lat, lon" when no place name is available. Goes through the
+     * shared [PlaceNames] resolver, which caches and rate-limits the Nominatim requests, so it is
+     * cheap to call and never waits on the network for a position it has seen recently.
+     */
+    fun getLocationName(lat: Double, lon: Double): String = PlaceNames.resolver.resolve(lat, lon)
+
+    /** One Nominatim reverse-geocoding request. Use [getLocationName]; this does no caching or rate limiting. */
+    fun fetchPlace(lat: Double, lon: Double): Geocode {
+        var conn: HttpURLConnection? = null
         return try {
-            val url = URL(
+            conn = URL(
                 "https://nominatim.openstreetmap.org/reverse" +
                 "?lat=${fmt(lat, 5)}&lon=${fmt(lon, 5)}&format=json&addressdetails=1"
-            )
-            val conn = url.openConnection() as HttpURLConnection
-            conn.setRequestProperty("User-Agent", "RescueCircle/1.0")
-            conn.connectTimeout = 6000
-            conn.readTimeout    = 6000
-            val text = conn.inputStream.bufferedReader().readText()
-            val addr = JSONObject(text).optJSONObject("address")
-                ?: return coords
-
-            val parts = listOfNotNull(
-                addr.optString("road").takeIf       { it.isNotBlank() },
-                (addr.optString("suburb").takeIf    { it.isNotBlank() }
-                    ?: addr.optString("village").takeIf      { it.isNotBlank() }
-                    ?: addr.optString("neighbourhood").takeIf { it.isNotBlank() }),
-                (addr.optString("city").takeIf      { it.isNotBlank() }
-                    ?: addr.optString("town").takeIf         { it.isNotBlank() }
-                    ?: addr.optString("municipality").takeIf { it.isNotBlank() })
-            )
-            val placeName = parts.joinToString(", ").takeIf { it.isNotBlank() }
-                ?: return coords
-            // Return place name + exact coordinates for precision
-            "$placeName ($coords)"
+            ).openConnection() as HttpURLConnection
+            conn.setRequestProperty("User-Agent", USER_AGENT)
+            conn.setRequestProperty("Accept-Language", "en")
+            conn.connectTimeout = 4000
+            conn.readTimeout    = 4000
+            when (val code = conn.responseCode) {
+                200 -> parsePlaceName(conn.inputStream.bufferedReader().readText())
+                    ?.let { Geocode.Place(it) } ?: Geocode.NoPlace
+                429, 403 -> { Log.w(TAG, "Nominatim refused the request (HTTP $code) — backing off"); Geocode.Failed(refused = true) }
+                else -> { Log.w(TAG, "Nominatim HTTP $code"); Geocode.Failed() }
+            }
         } catch (e: Exception) {
             Log.w(TAG, "Reverse geocode failed: ${e.message}")
-            coords
+            Geocode.Failed()
+        } finally {
+            conn?.disconnect()
         }
+    }
+
+    /** Identifies the app to Nominatim, as its usage policy requires (a stock library agent is not allowed). */
+    private const val USER_AGENT = "RescueCircle/1.0 (Android emergency app)"
+
+    /** "Road, Suburb, City" from a Nominatim reverse-geocoding response, or null if it has no usable address. */
+    fun parsePlaceName(json: String): String? = try {
+        val addr = JsonParser.parseString(json).asJsonObject.getAsJsonObject("address")
+        fun field(vararg keys: String): String? = keys.firstNotNullOfOrNull { k ->
+            addr?.get(k)?.takeIf { it.isJsonPrimitive }?.asString?.takeIf { it.isNotBlank() }
+        }
+        listOfNotNull(
+            field("road"),
+            field("suburb", "village", "neighbourhood"),
+            field("city", "town", "municipality")
+        ).joinToString(", ").takeIf { it.isNotBlank() }
+    } catch (e: Exception) {
+        null
     }
 
     // ── 3 rotating message templates (coordinates only, no links) ──────────────
