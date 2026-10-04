@@ -13,6 +13,7 @@ import com.rescuecircle.model.SosSource
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.utils.AppScope
+import com.rescuecircle.utils.RelayGuard
 import kotlinx.coroutines.launch
 import com.rescuecircle.ui.admin.AdminDashboardActivity
 
@@ -46,10 +47,24 @@ class SosLinkActivity : AppCompatActivity() {
         // real coordinates, so don't pretend to have saved it otherwise.
         val relayer = FirebaseAuth.getInstance().currentUser?.uid
         val validLocation = lat in -90.0..90.0 && lon in -180.0..180.0
-        val saved = relayer != null && validLocation
+        val canTry = relayer != null && validLocation
+        // A link can carry any name/position, so repeats and floods from one sender are dropped
+        val allowed = canTry &&
+            RelayGuard.shared.tryRelay(uid, RelayGuard.fingerprint(lat, lon), System.currentTimeMillis())
+
+        // What the screen says follows what actually happened, not what we hoped would
+        val titleView = TextView(this).apply {
+            text = when {
+                relayer == null -> "Sign in to send this SOS"
+                !validLocation  -> "Invalid SOS link"
+                !allowed        -> "This SOS was already sent"
+                else            -> "Saving SOS…"
+            }
+        }
+        val statusView = TextView(this)
 
         // ── Auto-save to Firestore (this device has internet) ─────────────────
-        if (saved && relayer != null) {
+        if (allowed && relayer != null) {
             val sos = RelayedSos(
                 userId = uid, userName = name, latitude = lat, longitude = lon,
                 reason = reason, timestamp = ts, source = SosSource.DEEP_LINK, relayedBy = relayer
@@ -58,9 +73,24 @@ class SosLinkActivity : AppCompatActivity() {
             AppScope.launch {
                 // Skip if already saved; if the duplicate check itself fails, write anyway
                 val alreadySaved = try { repository.relayedSosExists(uid, ts) } catch (e: Exception) { false }
-                if (!alreadySaved) {
-                    try { repository.saveRelayedSos(sos) }
-                    catch (e: Exception) { Log.w("SosLink", "Relay save failed: ${e.message}") }
+                val outcome = when {
+                    alreadySaved -> SaveOutcome.ALREADY
+                    else -> try { repository.saveRelayedSos(sos); SaveOutcome.SAVED }
+                            catch (e: Exception) { Log.w("SosLink", "Relay save failed: ${e.message}"); SaveOutcome.FAILED }
+                }
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    titleView.text = when (outcome) {
+                        SaveOutcome.SAVED   -> "SOS Saved to Admin"
+                        SaveOutcome.ALREADY -> "This SOS was already sent"
+                        SaveOutcome.FAILED  -> "Could not send this SOS"
+                    }
+                    statusView.text = when (outcome) {
+                        SaveOutcome.SAVED   -> "✅ SOS data has been saved to the admin database"
+                        SaveOutcome.ALREADY -> "✅ The admin database already has it"
+                        SaveOutcome.FAILED  -> "⚠️ Check your connection and try again"
+                    }
+                    statusView.setTextColor(if (outcome == SaveOutcome.FAILED) 0xFFFF8A65.toInt() else 0xFF4CAF50.toInt())
                 }
             }
         }
@@ -76,12 +106,8 @@ class SosLinkActivity : AppCompatActivity() {
         root.addView(TextView(this).apply {
             text = "🚨"; textSize = 60f; gravity = Gravity.CENTER
         })
-        root.addView(TextView(this).apply {
-            text = when {
-                saved -> "SOS Saved to Admin"
-                relayer == null -> "Sign in to send this SOS"
-                else -> "Invalid SOS link"
-            }; textSize = 20f; setTextColor(0xFFFFFFFF.toInt())
+        root.addView(titleView.apply {
+            textSize = 20f; setTextColor(0xFFFFFFFF.toInt())
             textAlignment = android.view.View.TEXT_ALIGNMENT_CENTER; gravity = Gravity.CENTER
             setPadding(0, 16, 0, 8)
         })
@@ -110,8 +136,7 @@ class SosLinkActivity : AppCompatActivity() {
             }
         })
 
-        root.addView(TextView(this).apply {
-            text = "✅ SOS data has been saved to the admin database"
+        root.addView(statusView.apply {
             textSize = 12f; setTextColor(0xFF4CAF50.toInt()); gravity = Gravity.CENTER
             setPadding(0, 16, 0, 0)
         })
@@ -120,4 +145,6 @@ class SosLinkActivity : AppCompatActivity() {
     }
 }
 
+/** How saving a relayed SOS ended, so the screen can say so. */
+private enum class SaveOutcome { SAVED, ALREADY, FAILED }
 

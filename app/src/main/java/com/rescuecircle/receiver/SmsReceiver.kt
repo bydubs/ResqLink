@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import com.rescuecircle.BuildConfig
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.NotificationHelper
+import com.rescuecircle.utils.RelayGuard
 import com.rescuecircle.utils.SmsHelper
 
 /**
@@ -70,8 +71,10 @@ class SmsReceiver : BroadcastReceiver() {
             //    This bridges the gap: offline user sent SMS, admin (online) receives
             //    it and their app saves it to Firestore so dashboard shows it.
             val relayer = FirebaseRepository.uid   // rules require the relaying account's uid
+            // RelayGuard drops repeats and per-sender floods (a text can claim to be from anyone)
             if (relayer != null && phone.isNotEmpty() && lat in -90.0..90.0 && lon in -180.0..180.0 &&
-                isNetworkAvailable(context)) {
+                isNetworkAvailable(context) &&
+                RelayGuard.shared.tryRelay(phone, RelayGuard.fingerprint(lat, lon), System.currentTimeMillis())) {
                 val sos = RelayedSos(
                     userId    = phone.take(128),        // use sender phone as id
                     userName  = name.take(100),
