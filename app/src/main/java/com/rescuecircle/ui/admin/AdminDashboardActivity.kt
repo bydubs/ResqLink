@@ -24,6 +24,7 @@ import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.routing.RouteFormat
+import com.rescuecircle.routing.RoutingService
 import com.rescuecircle.utils.GeoUtils
 import com.google.android.gms.location.FusedLocationProviderClient
 import com.google.android.gms.location.LocationCallback
@@ -55,6 +56,11 @@ class AdminDashboardActivity : AppCompatActivity() {
         const val EXPIRY_TICK_MS = 60_000L
         /** Redraw/re-rank only after the responder has moved this far since the last time. */
         const val RERANK_DISTANCE_M = 25.0
+        /** Road ETAs are requested for at most this many of the nearest incidents. */
+        const val ETA_CANDIDATES = 25
+        /** Road ETAs are refetched after the responder moves this far, or after this long. */
+        const val ETA_REFETCH_DISTANCE_M = 250.0
+        const val ETA_MAX_AGE_MS = 120_000L
     }
     private lateinit var b: ActivityAdminDashboardBinding
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
@@ -71,6 +77,14 @@ class AdminDashboardActivity : AppCompatActivity() {
     // location permission hasn't been granted), in which case the lists stay newest-first.
     private var responderLat: Double? = null
     private var responderLon: Double? = null
+    // Road ETA (seconds) from the responder to each incident, keyed by Report.key. Empty until a
+    // table request succeeds (or when offline), in which case ranking uses straight-line estimates.
+    private val routing by lazy { RoutingService.create(applicationContext) }
+    private var etaByKey: Map<String, Double> = emptyMap()
+    private var etaKeys: Set<String> = emptySet()
+    private var etaOrigin: Pair<Double, Double>? = null
+    private var etaFetchedAt = 0L
+    private var etaJob: Job? = null
     private var fusedClient: FusedLocationProviderClient? = null
     private var locationCallback: LocationCallback? = null
     private val expiryHandler = Handler(Looper.getMainLooper())
@@ -149,6 +163,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                 if (moved == null || moved >= RERANK_DISTANCE_M) {
                     renderSosList()
                     renderDashboard()
+                    refreshEtas()
                 }
             }
         }
@@ -165,25 +180,58 @@ class AdminDashboardActivity : AppCompatActivity() {
         locationCallback = null
     }
 
-    /** [incidents] nearest to the responder first, or unchanged while their position is unknown. */
+    /** [incidents] quickest to reach first, or unchanged while the responder's position is unknown. */
     private fun rankForResponder(incidents: List<Report>): List<Report> {
         val lat = responderLat ?: return incidents
         val lon = responderLon ?: return incidents
-        return DashboardSummary.nearestFirst(incidents, lat, lon)
+        return DashboardSummary.nearestFirst(incidents, lat, lon, etaByKey)
     }
 
-    /** " · 1.2 km" after a row's text when both positions are known, else empty. */
+    /** " · 1.2 km · 4 min" after a row's text: distance when the position is known, plus road ETA when fetched. */
     private fun distanceSuffix(r: Report): String {
         val lat = responderLat ?: return ""
         val lon = responderLon ?: return ""
         val m = r.distanceFromM(lat, lon) ?: return ""
-        return " · " + RouteFormat.formatDistance(m)
+        val eta = etaByKey[r.key]?.let { " · " + RouteFormat.formatDuration(it) } ?: ""
+        return " · " + RouteFormat.formatDistance(m) + eta
     }
 
-    override fun onDestroy() {
-        super.onDestroy()
-        sosSubscription?.cancel()
-        reportsSubscription?.cancel()
+    /**
+     * Asks the router for the road travel time from the responder to the nearest few incidents, so
+     * the lists rank by time to reach rather than straight-line distance. Skipped when nothing has
+     * changed (same incidents, responder hasn't moved far, recent result); on any failure the old
+     * ETAs are kept and ranking falls back to straight-line estimates.
+     */
+    private fun refreshEtas() {
+        val lat = responderLat ?: return
+        val lon = responderLon ?: return
+        val now = System.currentTimeMillis()
+        val candidates = (allSos + allReports + pendingSos)
+            .filter { it.statusOrPending.isActive && !it.isExpired(now) && it.hasLocation }
+            .distinctBy { it.key }
+            .sortedBy { it.distanceFromM(lat, lon) ?: Double.MAX_VALUE }
+            .take(ETA_CANDIDATES)
+        if (candidates.isEmpty()) return
+
+        val keys = candidates.map { it.key }.toSet()
+        val origin = etaOrigin
+        val unchanged = keys == etaKeys && origin != null &&
+            GeoUtils.distanceMeters(origin.first, origin.second, lat, lon) < ETA_REFETCH_DISTANCE_M &&
+            now - etaFetchedAt < ETA_MAX_AGE_MS
+        if (unchanged) return
+
+        etaJob?.cancel()
+        etaJob = lifecycleScope.launch {
+            val durations = routing.travelTimesFrom(
+                lat, lon, candidates.map { it.latitude!! to it.longitude!! }
+            ) ?: return@launch
+            etaByKey = candidates.zip(durations).mapNotNull { (r, d) -> d?.let { r.key to it } }.toMap()
+            etaKeys = keys
+            etaOrigin = lat to lon
+            etaFetchedAt = System.currentTimeMillis()
+            renderSosList()
+            renderDashboard()
+        }
     }
 
     /** A new (or completed) incident report reloads the dashboard, as an SOS already does. */
@@ -203,6 +251,7 @@ class AdminDashboardActivity : AppCompatActivity() {
             // Reload full dashboard so row list + all counters refresh
             loadDashboardData()
             renderSosList()
+            refreshEtas()
         }
     }
 
@@ -403,6 +452,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                 allSos = repository.getAllSos()
                 allReports = repository.getAllReports()
                 renderDashboard()
+                refreshEtas()
             } catch (e: Exception) {
                 Log.e("AdminDashboard", "Error loading dashboard: ${e.message}")
                 b.tvAdminCurrentAddress.text = "Couldn't load incidents"
@@ -423,7 +473,8 @@ class AdminDashboardActivity : AppCompatActivity() {
                     allReports = allReports,
                     maxIncidents = MAX_LISTED_INCIDENTS,
                     responderLat = responderLat,
-                    responderLon = responderLon
+                    responderLon = responderLon,
+                    etaSecByKey = etaByKey
                 )
 
                 b.tvImmediateCount.text  = summary.immediate.toString()

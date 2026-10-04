@@ -17,7 +17,8 @@ import retrofit2.converter.gson.GsonConverterFactory
 class RoutingService(
     private val providers: List<RouteProvider>,
     private val alternativeProvider: AlternativeRouteProvider? = null,
-    private val direct: DirectLineRouteProvider = DirectLineRouteProvider()
+    private val direct: DirectLineRouteProvider = DirectLineRouteProvider(),
+    private val travelTimes: TravelTimeProvider? = null
 ) {
 
     /** First road route any provider can produce, or null if all fail / the destination is unset. */
@@ -51,6 +52,12 @@ class RoutingService(
             ?.connectedTo(fromLat, fromLon, toLat, toLon)
     }
 
+    /** Road seconds to each of [destinations], or null if unavailable (see [TravelTimeProvider]). */
+    suspend fun travelTimesFrom(
+        fromLat: Double, fromLon: Double,
+        destinations: List<Pair<Double, Double>>
+    ): List<Double?>? = travelTimes?.durationsFrom(fromLat, fromLon, destinations)
+
     /** Straight line, no network. */
     fun directRoute(
         fromLat: Double, fromLon: Double,
@@ -74,7 +81,11 @@ class RoutingService(
                 apiKey = BuildConfig.ORS_API_KEY
             )
             val osrm = OsrmRouteProvider(context.applicationContext, BuildConfig.OSRM_BASE_URL)
-            return RoutingService(providers = listOf(ors, osrm), alternativeProvider = ors)
+            return RoutingService(
+                providers = listOf(ors, osrm),
+                alternativeProvider = ors,
+                travelTimes = OsrmTableProvider(BuildConfig.OSRM_BASE_URL)
+            )
         }
     }
 }

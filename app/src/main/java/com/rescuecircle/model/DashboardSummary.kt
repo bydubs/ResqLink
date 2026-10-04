@@ -25,8 +25,8 @@ data class DashboardSummary(
          * Completed = completed in either. Documents with no recognized status aren't counted.
          * Unattended requests older than [Report.EXPIRY_MS] are dropped before anything is counted.
          *
-         * With a responder position, incidents are ordered by distance to it (nearest first);
-         * ones with no location go last, and equal distances keep the newest first.
+         * With a responder position, incidents are ordered quickest-to-reach first (see
+         * [nearestFirst]); ones with no location go last, and ties keep the newest first.
          */
         fun from(
             allSos: List<Report>,
@@ -34,7 +34,8 @@ data class DashboardSummary(
             maxIncidents: Int = 4,
             now: Long = System.currentTimeMillis(),
             responderLat: Double? = null,
-            responderLon: Double? = null
+            responderLon: Double? = null,
+            etaSecByKey: Map<String, Double> = emptyMap()
         ): DashboardSummary {
             val sos = allSos.filterNot { it.isExpired(now) }
             val reports = allReports.filterNot { it.isExpired(now) }
@@ -59,16 +60,28 @@ data class DashboardSummary(
             val activeReports = reports.filter { it.status != null && it.status != ReportStatus.COMPLETED }
             val active = activeSos + activeReports
             val ordered = if (responderLat != null && responderLon != null)
-                nearestFirst(active, responderLat, responderLon)
+                nearestFirst(active, responderLat, responderLon, etaSecByKey)
             else active
             return DashboardSummary(immediate, responding, completed, ordered.take(maxIncidents))
         }
 
-        /** [incidents] by distance from the responder; no location sorts last, ties newest first. */
-        fun nearestFirst(incidents: List<Report>, lat: Double, lon: Double): List<Report> =
-            incidents.sortedWith(
-                compareBy<Report> { it.distanceFromM(lat, lon) ?: Double.MAX_VALUE }
-                    .thenByDescending { it.timestamp }
-            )
+        /** Assumed average road speed (~30 km/h) to turn a straight-line distance into a time. */
+        const val FALLBACK_SPEED_M_PER_SEC = 8.3
+
+        /**
+         * [incidents] quickest to reach first. An incident's time is its road ETA from
+         * [etaSecByKey] (keyed by [Report.key]) when known, otherwise its straight-line distance at
+         * [FALLBACK_SPEED_M_PER_SEC]. No location sorts last; ties keep the newest first.
+         */
+        fun nearestFirst(
+            incidents: List<Report>, lat: Double, lon: Double,
+            etaSecByKey: Map<String, Double> = emptyMap()
+        ): List<Report> = incidents.sortedWith(
+            compareBy<Report> { r ->
+                etaSecByKey[r.key]
+                    ?: r.distanceFromM(lat, lon)?.let { it / FALLBACK_SPEED_M_PER_SEC }
+                    ?: Double.MAX_VALUE
+            }.thenByDescending { it.timestamp }
+        )
     }
 }

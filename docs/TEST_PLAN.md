@@ -35,7 +35,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Area | Test class | Tests | Covers |
 |---|---|---|---|
 | Geo | `GeoUtilsTest` | 15 | Distance and bearing calculations |
-| Routing | `RoutingTest` | 25 | Direct line, endpoint snapping, ORS parsing/requests, provider fallback |
+| Routing | `RoutingTest` | 34 | Direct line, endpoint snapping, ORS parsing/requests, provider fallback, fastest-route choice, OSRM travel-time table |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
 | SOS | `SosRateLimiterTest` | 3 | Limit on automatic SOS triggers |
@@ -43,7 +43,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Model | `ReportStatusTest` | 5 | Status parsing, active and resolved rules |
 | Model | `ReportTest` | 6 | Parsing a Firestore document into a `Report` |
 | Model | `ReportFilterTest` | 6 | What each Reports-screen filter matches |
-| Model | `DashboardSummaryTest` | 4 | Dashboard counters and top incident list |
+| Model | `DashboardSummaryTest` | 14 | Dashboard counters, top incident list, 95-minute expiry, nearest/road-ETA ordering |
 | Model | `SosStatusTest` | 7 | The user's home-screen state: all clear, pending, responding |
 | Model | `LiveLocationTest` | 4 | Live location parsing and defaults |
 | Model | `AccountInfoTest` | 6 | Admin, approval and profile states; who is awaiting approval |

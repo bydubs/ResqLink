@@ -97,4 +97,29 @@ class DashboardSummaryTest {
         val sos = listOf(at("s1", "pending", 5, lat = 14.9, lon = 121.0), at("s2", "pending", 6, lat = 14.5, lon = 121.0))
         assertEquals(listOf("s1", "s2"), DashboardSummary.from(sos, emptyList(), now = now).incidents.map { it.id })
     }
+
+    // ── Ranking by road ETA ─────────────────────────────────────────────────
+
+    @Test fun roadEtaOverridesStraightLineDistance() {
+        // "close" is nearer as the crow flies but 20 min by road; "far" is 3 km away but 5 min by road
+        val close = at("close", "pending", 5, lat = 14.5574, lon = 121.0198)
+        val far   = at("far", "pending", 5, lat = 14.5817, lon = 121.0198)
+        val etas = mapOf(close.key to 1200.0, far.key to 300.0)
+        val s = DashboardSummary.from(listOf(close, far), emptyList(), now = now,
+            responderLat = 14.5547, responderLon = 121.0198, etaSecByKey = etas)
+        assertEquals(listOf("far", "close"), s.incidents.map { it.id })
+    }
+
+    @Test fun incidentWithoutEtaFallsBackToDistanceEstimate() {
+        val withEta = at("a", "pending", 5, lat = 14.5574, lon = 121.0198)   // ~300 m
+        val noEta   = at("b", "pending", 5, lat = 14.5600, lon = 121.0198)   // ~590 m, no ETA known
+        val s = DashboardSummary.from(listOf(noEta, withEta), emptyList(), now = now,
+            responderLat = 14.5547, responderLon = 121.0198, etaSecByKey = mapOf(withEta.key to 600.0))
+        // a: 600 s road ETA; b: 590 m / 8.3 m/s ≈ 71 s estimate, so b comes first
+        assertEquals(listOf("b", "a"), s.incidents.map { it.id })
+    }
+
+    @Test fun reportAndSosWithTheSameIdHaveDifferentKeys() {
+        assertEquals(false, at("same", "pending", 1, isSos = true).key == at("same", "pending", 1, isSos = false).key)
+    }
 }

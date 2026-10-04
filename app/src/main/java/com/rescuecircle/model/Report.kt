@@ -43,6 +43,9 @@ data class Report(
     /** Display text for the type, "Incident" when the document has none. */
     val typeLabel: String get() = type?.displayName ?: "Incident"
 
+    /** Unique across both collections (an SOS and a report can share an id). */
+    val key: String get() = "$collection/$id"
+
     /** Firestore collection this report lives in. */
     val collection: String get() = if (isSos) SOS_COLLECTION else COLLECTION
 

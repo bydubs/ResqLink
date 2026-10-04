@@ -189,4 +189,79 @@ class RoutingTest {
         assertNull(RoutingService(listOf(p)).getAlternativeRoute(a.first, a.second, 0.0, 0.0))
         assertEquals(0, p.calls)
     }
+
+    // ── RouteChoice ─────────────────────────────────────────────────────────
+
+    private fun timed(sec: Double) = RouteResult(listOf(a, b), 1000.0, sec, emptyList())
+
+    @Test fun clearlyFasterAlternativeIsRecommended() {
+        val rec = RouteChoice.recommend(timed(600.0), timed(480.0))!!
+        assertEquals(RoadChoice.ALT, rec.best)
+        assertEquals(120.0, rec.savedSec, 1e-9)
+    }
+
+    @Test fun marginallyFasterAlternativeKeepsMain() {
+        // 10 s better is under both the 30 s floor and 5%
+        assertEquals(RoadChoice.MAIN, RouteChoice.recommend(timed(600.0), timed(590.0))!!.best)
+        // 4% better on a long trip is under 5% even though it is over 30 s
+        assertEquals(RoadChoice.MAIN, RouteChoice.recommend(timed(3600.0), timed(3456.0))!!.best)
+    }
+
+    @Test fun slowerAlternativeKeepsMain() {
+        val rec = RouteChoice.recommend(timed(600.0), timed(900.0))!!
+        assertEquals(RoadChoice.MAIN, rec.best)
+        assertEquals(300.0, rec.savedSec, 1e-9)
+    }
+
+    @Test fun singleRouteIsRecommendedAsIs() {
+        assertEquals(RoadChoice.MAIN, RouteChoice.recommend(timed(600.0), null)!!.best)
+        assertEquals(RoadChoice.ALT, RouteChoice.recommend(null, timed(600.0))!!.best)
+        assertNull(RouteChoice.recommend(null, null))
+    }
+
+    @Test fun routeWithoutDurationNeverBeatsOneWithIt() {
+        assertEquals(RoadChoice.MAIN, RouteChoice.recommend(timed(600.0), timed(0.0))!!.best)
+        assertEquals(RoadChoice.ALT, RouteChoice.recommend(timed(0.0), timed(600.0))!!.best)
+    }
+
+    // ── OsrmTableProvider ───────────────────────────────────────────────────
+
+    private val routePrefix = "https://host/routed-car/route/v1/driving/"
+
+    @Test fun tableUrlPutsResponderFirstAndSwapsLonLat() {
+        val url = OsrmTableProvider.buildUrl(routePrefix, 14.5, 121.0, listOf(14.6 to 121.1, 14.7 to 121.2))
+        assertEquals(
+            "https://host/routed-car/table/v1/driving/121.000000,14.500000;121.100000,14.600000;121.200000,14.700000" +
+                "?sources=0&annotations=duration",
+            url
+        )
+    }
+
+    @Test fun tableUrlNullForUnrecognisedBase() {
+        assertNull(OsrmTableProvider.buildUrl("https://host/other/", 1.0, 1.0, listOf(2.0 to 2.0)))
+    }
+
+    @Test fun parseDurationsDropsResponderColumnAndKeepsNullsAsUnreachable() {
+        val json = """{"code":"Ok","durations":[[0,120.5,null,300]]}"""
+        assertEquals(listOf(120.5, null, 300.0), OsrmTableProvider.parseDurations(json, 3))
+    }
+
+    @Test fun parseDurationsRejectsErrorsAndWrongShape() {
+        assertNull(OsrmTableProvider.parseDurations("""{"code":"InvalidQuery"}""", 1))
+        assertNull(OsrmTableProvider.parseDurations("""{"code":"Ok","durations":[[0,1]]}""", 3))
+        assertNull(OsrmTableProvider.parseDurations("not json", 1))
+    }
+
+    @Test fun serviceTravelTimesAreNullWithoutAProvider() = runBlocking {
+        assertNull(RoutingService(emptyList()).travelTimesFrom(14.5, 121.0, listOf(14.6 to 121.1)))
+    }
+
+    @Test fun serviceTravelTimesDelegateToProvider() = runBlocking {
+        val provider = object : TravelTimeProvider {
+            override suspend fun durationsFrom(fromLat: Double, fromLon: Double, destinations: List<Pair<Double, Double>>) =
+                destinations.map { 60.0 }
+        }
+        val r = RoutingService(emptyList(), travelTimes = provider).travelTimesFrom(14.5, 121.0, listOf(14.6 to 121.1, 14.7 to 121.2))
+        assertEquals(listOf(60.0, 60.0), r)
+    }
 }

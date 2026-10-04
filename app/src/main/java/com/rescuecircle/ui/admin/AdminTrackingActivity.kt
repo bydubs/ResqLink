@@ -24,6 +24,8 @@ import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.shouldSuggestWalkMode
 import com.rescuecircle.model.RouteResult
+import com.rescuecircle.routing.RoadChoice
+import com.rescuecircle.routing.RouteChoice
 import com.rescuecircle.routing.RouteFormat
 import com.rescuecircle.routing.RoutingService
 import kotlin.coroutines.resume
@@ -105,6 +107,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // True while walk mode is being suggested for the selected incident (responder < 15 m away):
     // the direct line is then a walking line, not the emergency drive-through-traffic route.
     private var walkSuggested = false
+    /** The faster of main/alt when both exist; marked with ★ on the route button. */
+    private var recommendedRoad: RoadChoice? = null
     private var isFetchingRoute = false
     // The incident+destination a route was last fetched automatically for, so a failed or
     // empty result isn't retried on every location update. Selecting the incident again retries.
@@ -698,17 +702,28 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             emergencyRouteResult = emergency
             drawPolyline(emergency.points, RouteMode.EMERGENCY)
 
+            val rec = RouteChoice.recommend(main, alt)
+            recommendedRoad = if (alt != null) rec?.best else null   // only worth flagging with two routes to choose from
             if (main != null) {
-                val distText = RouteFormat.formatDistance(main.distanceM)
-                val timeText = RouteFormat.formatDuration(main.durationSec)
-                val altText  = if (alt != null) " | Alt: ${RouteFormat.formatDistance(alt.distanceM)}" else ""
+                val useAlt   = rec?.best == RoadChoice.ALT && alt != null
+                val chosen   = if (useAlt) alt!! else main
+                val distText = RouteFormat.formatDistance(chosen.distanceM)
+                val timeText = RouteFormat.formatDuration(chosen.durationSec)
+                val otherText = when {
+                    alt == null -> ""
+                    useAlt -> " | Main: ${RouteFormat.formatDistance(main.distanceM)}"
+                    else   -> " | Alt: ${RouteFormat.formatDistance(alt.distanceM)}"
+                }
                 val emText   = " | 🚨 Direct: ${RouteFormat.formatDistance(emergency.distanceM)}"
-                b.tvRouteInfo.text    = "🚗 $distText • $timeText$altText$emText"
+                val why = when {
+                    rec == null || alt == null -> ""
+                    useAlt -> "\n★ Alt route is faster — saves ${RouteFormat.formatDuration(rec.savedSec)}"
+                    else   -> "\n★ Main route is the fastest"
+                }
+                b.tvRouteInfo.text    = "🚗 $distText • $timeText$otherText$emText$why"
                 b.tvRouteInfo.visibility = View.VISIBLE
                 b.routeSelectorRow.visibility = View.VISIBLE
-                b.tvTrackEta.text  = timeText
-                b.tvTrackDist.text = distText
-                selectMainRoute()
+                if (useAlt) selectAltRoute() else selectMainRoute()
             } else {
                 Toast.makeText(this@AdminTrackingActivity,
                     "❌ Road route unavailable — only the direct line can be used.",
@@ -862,7 +877,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private fun updateRouteButtons() {
         val roadShown = if (routeMode == RouteMode.EMERGENCY) lastRoadMode else routeMode
         val (label, color) = if (roadShown == RouteMode.ALT) "╌ Alt route" to "#2196F3" else "● Main route" to "#FF1744"
-        b.btnMainRoute.text = label
+        val star = if (recommendedRoad != null &&
+            (recommendedRoad == RoadChoice.ALT) == (roadShown == RouteMode.ALT)) " ★" else ""
+        b.btnMainRoute.text = label + star
         if (routeMode == RouteMode.EMERGENCY) setRouteButtonUnselected(b.btnMainRoute, color)
         else setRouteButtonSelected(b.btnMainRoute, color)
 
@@ -898,6 +915,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         routeMode = RouteMode.MAIN
         lastRoadMode = RouteMode.MAIN
         walkSuggested = false
+        recommendedRoad = null
         b.tvRouteInfo.visibility      = View.GONE
         b.routeSelectorRow.visibility = View.GONE
         b.trackingMapView.invalidate()
