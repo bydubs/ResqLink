@@ -37,6 +37,8 @@ class LocationService : Service() {
         private const val UPDATE_MS        = 10_000L
         private const val FASTEST_MS       = 5_000L
         const val  ACTION_LOCATION_UPDATE  = "com.rescuecircle.MY_LOCATION"
+        /** Sent (to this app only) whenever the offline queue or its upload state changes. */
+        const val  ACTION_SYNC_CHANGED     = "com.rescuecircle.SYNC_CHANGED"
 
         // ── Write throttling (battery, data, Firestore cost) ──────────────────
         private const val GEOCODE_MIN_MOVE_M      = 50.0          // re-resolve place name
@@ -73,7 +75,7 @@ class LocationService : Service() {
     private val sosDispatcher = SosDispatcher(
         sendSms  = { number, message -> SmsHelper.sendSms(this, number, message) },
         submit   = { sos -> FirebaseRepository.submitSos(sos) },
-        queue    = { sos -> OfflineQueueManager.queueSos(this, sos) },
+        queue    = { sos -> OfflineQueueManager.queueSos(this, sos); handler.post { onSosQueued() } },
         isOnline = { isNetworkAvailable() }
     )
     private val offlinePolicy = OfflineAlertPolicy()
@@ -167,6 +169,7 @@ class LocationService : Service() {
         crashDetector.stop()
         shakeDetector.stop()
         serviceScope.cancel()
+        flushRetry?.let { handler.removeCallbacks(it) }
         try {
             unregisterReceiver(gpsStatusReceiver)
         } catch (e: Exception) {
@@ -321,6 +324,11 @@ class LocationService : Service() {
      * outage). Losing just one of Wi-Fi/data while the other still works does nothing.
      */
     private fun onNetworkLost() {
+        // Nothing to retry against: stop the timer; the next onAvailable flushes straight away
+        flushRetry?.let { handler.removeCallbacks(it) }
+        flushRetry = null
+        SyncMonitor.clearFailure()
+        broadcastSync()
         if (!isOffline()) return
         offlinePolicy.onConnectivity(false, System.currentTimeMillis())
         handler.postDelayed({
@@ -382,12 +390,15 @@ class LocationService : Service() {
         val networkActive = isNetworkAvailable()
         val gpsActive = isGpsEnabled
 
-        return when {
+        val mode = when {
             gpsActive && networkActive -> "A-GPS Mode: ${accuracy?.toInt() ?: "---"}m"
             gpsActive && !networkActive -> "GPS Mode: ${accuracy?.toInt() ?: "---"}m"
             !gpsActive && !networkActive -> "SMS Fallback Mode Activated"
             else -> "GPS Disabled - Network Only"
         }
+        // Say so in the notification too when something hasn't reached the server yet
+        val unsent = OfflineQueueManager.getPendingSos(this).size + OfflineQueueManager.getPendingReports(this).size
+        return if (unsent > 0) "$mode · $unsent unsent" else mode
     }
 
     private fun updateNotificationStatus(accuracy: Float?) {
@@ -531,12 +542,46 @@ class LocationService : Service() {
 
     // ─── Flush offline queue to Firestore ────────────────────────────────────
 
+    private val flushBackoff = RetryBackoff()
+    @Volatile private var flushing = false
+    /** Something was queued while a flush was already running; go round again when it ends. */
+    @Volatile private var flushAgain = false
+    private var flushRetry: Runnable? = null
+
+    /** An SOS has just been put in the offline queue: show it, and if we are online, try to send it. */
+    private fun onSosQueued() {
+        broadcastSync()
+        if (isNetworkAvailable()) flushOfflineQueue()
+    }
+
+    /** Tells open screens the queue or its upload state changed so they redraw. */
+    private fun broadcastSync() {
+        sendBroadcast(Intent(ACTION_SYNC_CHANGED).setPackage(packageName))
+        handler.post { updateNotificationStatus(prefs.getLastLocation()?.accuracy) }
+    }
+
+    /**
+     * Uploads the offline queue. On failure while still online it tries again on a growing delay
+     * (see [RetryBackoff]) instead of waiting for the connection to change, which may never happen.
+     */
     private fun flushOfflineQueue() {
-        if (!OfflineQueueManager.hasPending(this)) return
-        Log.d(TAG, "Network restored — flushing offline queue…")
+        if (!OfflineQueueManager.hasPending(this)) {
+            flushBackoff.reset(); SyncMonitor.clearFailure(); broadcastSync()
+            return
+        }
+        if (flushing) { flushAgain = true; return }
+        flushing = true
+        flushRetry?.let { handler.removeCallbacks(it) }
+        flushRetry = null
+        Log.d(TAG, "Flushing offline queue…")
+        broadcastSync()
         serviceScope.launch {
+            var succeeded = false
             try {
                 val (sosCount, reportCount) = FirebaseRepository.flushOfflineQueue(this@LocationService)
+                succeeded = true
+                flushBackoff.reset()
+                SyncMonitor.clearFailure()
                 if (sosCount + reportCount > 0) handler.post {
                     Toast.makeText(
                         this@LocationService,
@@ -545,8 +590,29 @@ class LocationService : Service() {
                     ).show()
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Offline queue flush failed (will retry): ${e.message}")
+                Log.e(TAG, "Offline queue flush failed: ${e.message}")
+                handler.post { scheduleFlushRetry() }
+            } finally {
+                flushing = false
+                broadcastSync()
+                // Items queued during this flush weren't in it; send them now (on failure the retry timer handles it)
+                if (flushAgain) {
+                    flushAgain = false
+                    if (succeeded) handler.post { flushOfflineQueue() }
+                }
             }
         }
+    }
+
+    private fun scheduleFlushRetry() {
+        if (!isNetworkAvailable()) return   // offline: the connection coming back triggers the flush
+        val delay = flushBackoff.nextDelayMs()
+        SyncMonitor.lastAttemptFailed = true
+        SyncMonitor.retryAtMs = System.currentTimeMillis() + delay
+        Log.d(TAG, "Will retry the offline flush in ${delay / 1000}s")
+        val retry = Runnable { flushRetry = null; if (isNetworkAvailable()) flushOfflineQueue() }
+        flushRetry = retry
+        handler.postDelayed(retry, delay)
+        broadcastSync()
     }
 }

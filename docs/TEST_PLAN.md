@@ -46,6 +46,8 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Utils | `MotionAlgorithmsTest` | 16 | Crash (free-fall then impact, cooldown) and shake (7 shakes, slop, reset) decision logic |
 | Utils | `SosDispatcherTest` | 17 | SOS sequence: texts first, Firestore vs offline queue, no-fix and stale-fix wording, failures, record contents |
 | Utils | `SmsParsingEdgeCasesTest` | 11 | Incoming SOS text parsing: hemispheres, lookalike numbers, names, several coordinates |
+| Model | `SyncStatusTest` | 12 | Pending-sync state and wording: waiting for network, sending, retrying, counts |
+| Utils | `RetryBackoffTest` | 4 | Upload retry delays: 5 s doubling to a 5 minute cap, reset on success |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
 | SOS | `SosRateLimiterTest` | 3 | Limit on automatic SOS triggers |
@@ -111,6 +113,11 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 | SOS-16 | Deep link twice | Open the same link a second time | No duplicate SOS is written |
 | SOS-17 | Deep link signed out or invalid | Open it signed out, then with `lat=999` | "Sign in to send this SOS" and "Invalid SOS link"; nothing is written |
 | SOS-18 | Sender cannot edit their own SOS | With a user account, try to change the status of their own SOS (Rules Playground, see SEC-06) | Denied |
+| SOS-23 | Pending report | File a report offline | Card (All Clear state) reads "1 report waiting · saved on this phone…"; the service notification shows "· 1 unsent"; both clear after reconnecting |
+| SOS-22 | Pending SOS is not cleared by the server | With an SOS waiting in the queue, let the Firestore listener return no open requests | The card does not go back to "All Clear" until the SOS has been uploaded |
+| SOS-19 | Pending sync: reconnect | After SOS-21, turn airplane mode off | Card shows "Sending SOS…" then red "SOS Active"; a "Synced 1 offline SOS alert(s)" toast appears; the SOS is on the admin dashboard |
+| SOS-20 | Pending sync: server problem | Online but with the write failing (e.g. rules denied, or Firestore unreachable), press SOS | Amber card "…couldn't reach the server, retrying in N s"; the delay grows (5, 10, 20 s…) on later failures and the card counts down |
+| SOS-21 | Pending sync: no signal | Turn on airplane mode, press SOS | Status card turns amber: "SOS Not Sent Yet — 1 SOS waiting · saved on this phone, will send when you're online". Texts still go to the contacts |
 
 ### 5.3 User: reports, circle and other screens
 

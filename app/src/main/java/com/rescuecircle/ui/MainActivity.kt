@@ -163,9 +163,14 @@ class MainActivity : AppCompatActivity() {
         b.mapView.onResume()
         startSosStatusListener()
         updateStatusCard()
+        refreshSyncState()
     }
 
-    override fun onPause() { super.onPause(); b.mapView.onPause() }
+    override fun onPause() {
+        super.onPause()
+        b.mapView.onPause()
+        syncHandler.removeCallbacks(syncTicker)
+    }
 
     override fun onDestroy() {
         super.onDestroy()
@@ -248,6 +253,7 @@ class MainActivity : AppCompatActivity() {
         sosStatusSubscription?.cancel()
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         sosStatusSubscription = repository.observeUserSos(uid, onError = {}) { requests ->
+            responderShown = false
             when (val status = SosStatus.from(requests)) {
                 is SosStatus.Responding -> {
                     val locText = if (status.hasPosition)
@@ -259,15 +265,25 @@ class MainActivity : AppCompatActivity() {
                     updateStatusCard()
                 }
                 SosStatus.AllClear -> {
-                    prefs.setEmergencyMode(false)
-                    updateStatusCard()
-                    clearSosTrack()
+                    // An SOS still in the offline queue isn't on the server yet, so the server
+                    // saying "no open requests" must not flip the card back to All Clear
+                    if (SyncMonitor.status(this).hasPendingSos) {
+                        updateStatusCard()
+                    } else {
+                        prefs.setEmergencyMode(false)
+                        updateStatusCard()
+                        clearSosTrack()
+                    }
                 }
             }
         }
     }
 
+    /** True while the card shows a responder on the way, which takes priority over sync messages. */
+    private var responderShown = false
+
     private fun showResponderStatus(responderName: String, location: String) {
+        responderShown = true
         b.statusCard.setCardBackgroundColor(0xFF1976D2.toInt())   // blue
         b.tvStatusValue.text = "Incoming Responder"
         b.imgStatusIcon.setImageResource(android.R.drawable.ic_menu_directions)
@@ -276,6 +292,15 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun updateStatusCard() {
+        val sync = SyncMonitor.status(this)
+        if (sync.hasPendingSos) {
+            // Not on the server yet: say so, rather than showing the same card as a delivered SOS
+            b.statusCard.setCardBackgroundColor(0xFFE65100.toInt())   // amber
+            b.tvStatusValue.text = sync.sosHeadline()
+            b.imgStatusIcon.setImageResource(android.R.drawable.ic_dialog_alert)
+            b.tvStatusLastUpdated.text = sync.detail()
+            return
+        }
         val inEmergency = prefs.isEmergencyMode()
         if (inEmergency) {
             b.statusCard.setCardBackgroundColor(0xFFB71C1C.toInt())   // deep red
@@ -286,8 +311,28 @@ class MainActivity : AppCompatActivity() {
             b.statusCard.setCardBackgroundColor(0xFF1B5E20.toInt())   // deep green
             b.tvStatusValue.text = "All Clear"
             b.imgStatusIcon.setImageResource(R.drawable.ic_check_circle)
-            b.tvStatusLastUpdated.text = "Last updated: just now"
+            // Reports waiting to send don't change the SOS state, but must not go unmentioned
+            b.tvStatusLastUpdated.text =
+                if (sync.hasPending) sync.detail() else "Last updated: just now"
         }
+    }
+
+    // ── Sync state: redraw now, and once a second while something is waiting (retry countdown) ──
+    private val syncHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val syncTicker = object : Runnable {
+        override fun run() {
+            if (SyncMonitor.status(this@MainActivity).hasPending) {
+                if (!responderShown) updateStatusCard()
+                syncHandler.postDelayed(this, 1_000L)
+            }
+        }
+    }
+
+    /** The queue or its upload state changed (or the screen came back). */
+    private fun refreshSyncState() {
+        if (!responderShown) updateStatusCard()
+        syncHandler.removeCallbacks(syncTicker)
+        if (SyncMonitor.status(this).hasPending) syncHandler.postDelayed(syncTicker, 1_000L)
     }
 
     private fun setupSosButton() {
@@ -382,6 +427,7 @@ class MainActivity : AppCompatActivity() {
 
                         b.mapView.invalidate()
                     }
+                    LocationService.ACTION_SYNC_CHANGED -> refreshSyncState()
                     SmsReceiver.ACTION_SMS_RESCUE -> {
                         val lat  = intent.getDoubleExtra("latitude",  0.0)
                         val lon  = intent.getDoubleExtra("longitude", 0.0)
@@ -395,6 +441,7 @@ class MainActivity : AppCompatActivity() {
         }
         IntentFilter().apply {
             addAction(LocationService.ACTION_LOCATION_UPDATE)
+            addAction(LocationService.ACTION_SYNC_CHANGED)
             addAction(SmsReceiver.ACTION_SMS_RESCUE)
         }.also {
             // Both actions are sent only by this app (setPackage), so don't export
