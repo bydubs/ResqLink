@@ -716,6 +716,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 }
                 val emText   = " | 🚨 Direct: ${RouteFormat.formatDistance(emergency.distanceM)}"
                 val why = when {
+                    main.isCached -> "\n📴 Offline — showing the saved route from ${savedAgo(main.cachedAtMs)}"
                     rec == null || alt == null -> ""
                     useAlt -> "\n★ Alt route is faster — saves ${RouteFormat.formatDuration(rec.savedSec)}"
                     else   -> "\n★ Main route is the fastest"
@@ -885,6 +886,12 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
         if (routeMode == RouteMode.EMERGENCY) setRouteButtonSelected(b.btnEmergencyRoute, "#FF6D00")
         else setRouteButtonUnselected(b.btnEmergencyRoute, "#FF6D00")
+    }
+
+    /** "12 min ago" for a saved route's timestamp. */
+    private fun savedAgo(savedAtMs: Long?): String {
+        val sec = ((System.currentTimeMillis() - (savedAtMs ?: return "earlier")) / 1000.0).coerceAtLeast(0.0)
+        return if (sec < 60) "just now" else RouteFormat.formatDuration(sec) + " ago"
     }
 
     /** ETA and distance for the route that is currently shown. */

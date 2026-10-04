@@ -18,10 +18,15 @@ class RoutingService(
     private val providers: List<RouteProvider>,
     private val alternativeProvider: AlternativeRouteProvider? = null,
     private val direct: DirectLineRouteProvider = DirectLineRouteProvider(),
-    private val travelTimes: TravelTimeProvider? = null
+    private val travelTimes: TravelTimeProvider? = null,
+    private val cache: RouteCache? = null
 ) {
 
-    /** First road route any provider can produce, or null if all fail / the destination is unset. */
+    /**
+     * First road route any provider can produce. If every provider fails, the last good route to
+     * this destination from the offline cache (flagged by [RouteResult.isCached]); null if there
+     * is none or the destination is unset.
+     */
     suspend fun getRoute(
         fromLat: Double, fromLon: Double,
         toLat: Double, toLon: Double
@@ -33,12 +38,16 @@ class RoutingService(
         for (provider in providers) {
             val result = provider.route(fromLat, fromLon, toLat, toLon)
             if (result != null) {
-                return result.connectedTo(fromLat, fromLon, toLat, toLon)
+                val connected = result.connectedTo(fromLat, fromLon, toLat, toLon)
+                cache?.put(toLat, toLon, connected)
+                return connected
             }
             Log.i(TAG, "${provider.name} had no route — trying next provider")
         }
         Log.e(TAG, "All routing providers failed")
-        return null
+        val saved = cache?.get(fromLat, fromLon, toLat, toLon)?.connectedTo(fromLat, fromLon, toLat, toLon)
+        if (saved != null) Log.i(TAG, "Using the saved route from the offline cache")
+        return saved
     }
 
     /** A second, different road route, or null if unavailable. */
@@ -84,7 +93,8 @@ class RoutingService(
             return RoutingService(
                 providers = listOf(ors, osrm),
                 alternativeProvider = ors,
-                travelTimes = OsrmTableProvider(BuildConfig.OSRM_BASE_URL)
+                travelTimes = OsrmTableProvider(BuildConfig.OSRM_BASE_URL),
+                cache = RouteCache(PrefsRouteCacheStore(context))
             )
         }
     }

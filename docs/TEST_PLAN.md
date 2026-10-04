@@ -36,6 +36,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 |---|---|---|---|
 | Geo | `GeoUtilsTest` | 15 | Distance and bearing calculations |
 | Routing | `RoutingTest` | 34 | Direct line, endpoint snapping, ORS parsing/requests, provider fallback, fastest-route choice, OSRM travel-time table |
+| Routing | `RouteCacheTest` | 17 | Offline saved route: relevance rules, trimming, expiry, fallback in RoutingService |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
 | SOS | `SosRateLimiterTest` | 3 | Limit on automatic SOS triggers |

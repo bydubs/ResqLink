@@ -506,7 +506,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 currentStepIndex = 0
                 b.tvNavStatus.text = "🚨 Responding to incident..."
                 Toast.makeText(this@AdminNavigationActivity,
-                    "Route recalculated", Toast.LENGTH_SHORT).show()
+                    if (newRoute.isCached) "Offline — following the saved route" else "Route recalculated",
+                    Toast.LENGTH_SHORT).show()
             } else {
                 b.tvNavInstruction.text = "⚠️ Re-route failed — continue manually"
             }
