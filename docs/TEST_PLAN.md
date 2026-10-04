@@ -35,7 +35,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Area | Test class | Tests | Covers |
 |---|---|---|---|
 | Geo | `GeoUtilsTest` | 15 | Distance and bearing calculations |
-| Routing | `OpenRouteServiceHelperTest` | 10 | Route response parsing and helpers |
+| Routing | `RoutingTest` | 25 | Direct line, endpoint snapping, ORS parsing/requests, provider fallback |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
 | SOS | `SosRateLimiterTest` | 3 | Limit on automatic SOS triggers |
