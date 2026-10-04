@@ -42,7 +42,7 @@ user data, per `firestore.rules`) until approved. Approve in the Firebase consol
 - **Map tiles:** OSMdroid / OpenStreetMap — no Google Maps key. An offline Manila tile set ships
   in `app/src/main/assets/osm_tiles/Manila_Offline.sqlite` and is copied to app storage on first
   launch. Make more with [MOBAC](https://mobac.sourceforge.io/) → export as **OSMdroid SQLite**.
-- **Routing** (`utils/OpenRouteServiceHelper.kt`): OpenRouteService if a key is set, otherwise
+- **Routing** (`routing/RoutingService.kt`): OpenRouteService if a key is set, otherwise
   OSRM via OSMBonusPack. The default OSRM server is a rate-limited public service; for real use,
   self-host OSRM with the Philippines extract from Geofabrik and set `OSRM_BASE_URL`, e.g.
   `http://your-host:5000/route/v1/driving/`. Routing needs internet.

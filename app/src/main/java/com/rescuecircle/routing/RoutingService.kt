@@ -1,0 +1,80 @@
+package com.rescuecircle.routing
+
+import android.content.Context
+import android.util.Log
+import com.rescuecircle.BuildConfig
+import com.rescuecircle.model.RouteResult
+import retrofit2.Retrofit
+import retrofit2.converter.gson.GsonConverterFactory
+
+/**
+ * Single entry point for routing. Tries [providers] in order until one returns a road route,
+ * and snaps the ends of whatever it gets onto the real A/B points.
+ *
+ * The direct line is separate from the chain: it never fails and is not a road route, so it is
+ * always offered as an explicit extra rather than a silent fallback.
+ */
+class RoutingService(
+    private val providers: List<RouteProvider>,
+    private val alternativeProvider: AlternativeRouteProvider? = null,
+    private val direct: DirectLineRouteProvider = DirectLineRouteProvider()
+) {
+
+    /** First road route any provider can produce, or null if all fail / the destination is unset. */
+    suspend fun getRoute(
+        fromLat: Double, fromLon: Double,
+        toLat: Double, toLon: Double
+    ): RouteResult? {
+        if (!hasDestination(toLat, toLon)) {
+            Log.w(TAG, "getRoute skipped — destination is 0,0 (no GPS fix yet)")
+            return null
+        }
+        for (provider in providers) {
+            val result = provider.route(fromLat, fromLon, toLat, toLon)
+            if (result != null) {
+                return result.connectedTo(fromLat, fromLon, toLat, toLon)
+            }
+            Log.i(TAG, "${provider.name} had no route — trying next provider")
+        }
+        Log.e(TAG, "All routing providers failed")
+        return null
+    }
+
+    /** A second, different road route, or null if unavailable. */
+    suspend fun getAlternativeRoute(
+        fromLat: Double, fromLon: Double,
+        toLat: Double, toLon: Double
+    ): RouteResult? {
+        if (!hasDestination(toLat, toLon)) return null
+        return alternativeProvider
+            ?.alternativeRoute(fromLat, fromLon, toLat, toLon)
+            ?.connectedTo(fromLat, fromLon, toLat, toLon)
+    }
+
+    /** Straight line, no network. */
+    fun directRoute(
+        fromLat: Double, fromLon: Double,
+        toLat: Double, toLon: Double
+    ): RouteResult = direct.directRoute(fromLat, fromLon, toLat, toLon)
+
+    private fun hasDestination(lat: Double, lon: Double) = !(lat == 0.0 && lon == 0.0)
+
+    companion object {
+        private const val TAG = "Routing"
+        private const val ORS_BASE_URL = "https://api.openrouteservice.org/"
+
+        /** The production chain: ORS (if keyed), then OSRM. */
+        fun create(context: Context): RoutingService {
+            val ors = OrsRouteProvider(
+                api = Retrofit.Builder()
+                    .baseUrl(ORS_BASE_URL)
+                    .addConverterFactory(GsonConverterFactory.create())
+                    .build()
+                    .create(OrsApi::class.java),
+                apiKey = BuildConfig.ORS_API_KEY
+            )
+            val osrm = OsrmRouteProvider(context.applicationContext, BuildConfig.OSRM_BASE_URL)
+            return RoutingService(providers = listOf(ors, osrm), alternativeProvider = ors)
+        }
+    }
+}

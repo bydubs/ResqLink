@@ -23,7 +23,9 @@ import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.shouldSuggestWalkMode
-import com.rescuecircle.utils.OpenRouteServiceHelper
+import com.rescuecircle.model.RouteResult
+import com.rescuecircle.routing.RouteFormat
+import com.rescuecircle.routing.RoutingService
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -88,9 +90,11 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private var mainPolyline:      Polyline? = null
     private var altPolyline:       Polyline? = null
     private var emergencyPolyline: Polyline? = null
-    private var mainRouteResult:      OpenRouteServiceHelper.RouteResult? = null
-    private var altRouteResult:       OpenRouteServiceHelper.RouteResult? = null
-    private var emergencyRouteResult: OpenRouteServiceHelper.RouteResult? = null
+    private val routing by lazy { RoutingService.create(applicationContext) }
+
+    private var mainRouteResult:      RouteResult? = null
+    private var altRouteResult:       RouteResult? = null
+    private var emergencyRouteResult: RouteResult? = null
 
     private enum class RouteMode { MAIN, ALT, EMERGENCY }
     private var routeMode = RouteMode.MAIN
@@ -662,26 +666,24 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 return@launch
             }
 
-            // Pass context so OSRM fallback works if ORS fails
-            val main = OpenRouteServiceHelper.getRoute(adminLat, adminLon, destLat, destLon,
-                applicationContext)
+            val main = routing.getRoute(adminLat, adminLon, destLat, destLon)
             mainRouteResult = main
             if (main != null) drawPolyline(main.points, RouteMode.MAIN)
 
-            val alt = OpenRouteServiceHelper.getAlternativeRoute(adminLat, adminLon, destLat, destLon)
+            val alt = routing.getAlternativeRoute(adminLat, adminLon, destLat, destLon)
             altRouteResult = alt
             if (alt != null) drawPolyline(alt.points, RouteMode.ALT)
 
             // The emergency direct line needs no network call and never fails — always offer it.
-            val emergency = OpenRouteServiceHelper.directRoute(adminLat, adminLon, destLat, destLon)
+            val emergency = routing.directRoute(adminLat, adminLon, destLat, destLon)
             emergencyRouteResult = emergency
             drawPolyline(emergency.points, RouteMode.EMERGENCY)
 
             if (main != null) {
-                val distText = OpenRouteServiceHelper.formatDistance(main.distanceM)
-                val timeText = OpenRouteServiceHelper.formatDuration(main.durationSec)
-                val altText  = if (alt != null) " | Alt: ${OpenRouteServiceHelper.formatDistance(alt.distanceM)}" else ""
-                val emText   = " | 🚨 Direct: ${OpenRouteServiceHelper.formatDistance(emergency.distanceM)}"
+                val distText = RouteFormat.formatDistance(main.distanceM)
+                val timeText = RouteFormat.formatDuration(main.durationSec)
+                val altText  = if (alt != null) " | Alt: ${RouteFormat.formatDistance(alt.distanceM)}" else ""
+                val emText   = " | 🚨 Direct: ${RouteFormat.formatDistance(emergency.distanceM)}"
                 b.tvRouteInfo.text    = "🚗 $distText • $timeText$altText$emText"
                 b.tvRouteInfo.visibility = View.VISIBLE
                 b.routeSelectorRow.visibility = View.VISIBLE
@@ -850,10 +852,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     }
 
     /** ETA and distance for the route that is currently shown. */
-    private fun showRouteFigures(route: OpenRouteServiceHelper.RouteResult?) {
+    private fun showRouteFigures(route: RouteResult?) {
         route ?: return
-        b.tvTrackEta.text  = OpenRouteServiceHelper.formatDuration(route.durationSec)
-        b.tvTrackDist.text = OpenRouteServiceHelper.formatDistance(route.distanceM)
+        b.tvTrackEta.text  = RouteFormat.formatDuration(route.durationSec)
+        b.tvTrackDist.text = RouteFormat.formatDistance(route.distanceM)
     }
 
     private fun setRouteButtonSelected(btn: com.google.android.material.button.MaterialButton, colorHex: String) {

@@ -20,7 +20,7 @@ import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
-import com.rescuecircle.utils.OpenRouteServiceHelper
+import com.rescuecircle.routing.RoutingService
 import com.rescuecircle.utils.ProximityMode
 import com.rescuecircle.utils.nextProximityMode
 import kotlinx.coroutines.launch
@@ -50,6 +50,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     private lateinit var b: ActivityAdminNavigationBinding
     private lateinit var locationManager: LocationManager
+    private val routing by lazy { RoutingService.create(applicationContext) }
+
     private var navMode: NavMode = NavMode.RoadRoute
 
     // Destination
@@ -475,7 +477,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         val bearing = GeoUtils.bearingDegrees(current.latitude, current.longitude, destLat, destLon)
         b.tvNavInstruction.text = "🚨 ${GeoUtils.compassDirection(bearing)} — ${distToDest.toInt()}m to go"
         // routeSpeedMPerSec already reflects the emergency speed baked in by
-        // OpenRouteServiceHelper.directRoute()'s distanceM/durationSec.
+        // DirectLineRouteProvider's distanceM/durationSec.
         updateDistanceEta(distToDest, distToDest / routeSpeedMPerSec)
     }
 
@@ -493,8 +495,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         b.tvNavInstruction.text = "⟳ Recalculating route…"
         b.tvNavStatus.text = "🚨 Off route — finding new path"
         lifecycleScope.launch {
-            val newRoute = OpenRouteServiceHelper.getRoute(
-                currentLat, currentLon, destLat, destLon, applicationContext)
+            val newRoute = routing.getRoute(currentLat, currentLon, destLat, destLon)
             if (newRoute != null) {
                 routePoints = newRoute.points.map { GeoPoint(it.first, it.second) }
                 if (newRoute.distanceM > 0.0 && newRoute.durationSec > 0.0) {
