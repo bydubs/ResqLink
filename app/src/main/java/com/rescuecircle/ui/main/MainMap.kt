@@ -1,0 +1,130 @@
+package com.rescuecircle.ui.main
+
+import android.content.Context
+import android.graphics.Color
+import android.graphics.DashPathEffect
+import android.view.MotionEvent
+import android.view.ViewGroup
+import androidx.core.content.ContextCompat
+import com.rescuecircle.map.MapConfig
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.gestures.RotationGestureOverlay
+
+/**
+ * The user's home map: their own pin, the fixed SOS pin, and the breadcrumb trail since SOS.
+ * Where the trail's points come from (and the 10 m rule) is [SosTrail]'s job.
+ */
+class MainMap(
+    private val map: MapView,
+    private val scroll: ViewGroup,
+    private val context: Context,
+    private val displayName: () -> String
+) {
+    private var myMarker: Marker? = null
+    private var sosMarker: Marker? = null
+    private var sosTrackLine: Polyline? = null
+    private val trail = SosTrail()
+    private var rotationOverlay: RotationGestureOverlay? = null
+
+    /** Tiles, gestures and the starting view (last known position, else central Manila). */
+    fun setup(lastLat: Double?, lastLon: Double?) {
+        map.apply {
+            setTileSource(MapConfig.tileSource)
+            setMultiTouchControls(true)
+            setBuiltInZoomControls(false)
+            controller.setZoom(15.0)
+
+            rotationOverlay = RotationGestureOverlay(this).also { it.isEnabled = true; overlays.add(it) }
+
+            // Fix snappy/stolen touch — disallow the ScrollView from intercepting map gestures
+            setOnTouchListener { v, event ->
+                when (event.action) {
+                    MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE ->
+                        scroll.requestDisallowInterceptTouchEvent(true)
+                    MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL ->
+                        scroll.requestDisallowInterceptTouchEvent(false)
+                }
+                v.onTouchEvent(event)
+            }
+        }
+        val center = if (lastLat != null && lastLon != null) GeoPoint(lastLat, lastLon) else GeoPoint(14.5995, 120.9842)
+        map.controller.setCenter(center)
+        if (lastLat != null && lastLon != null) showMe(lastLat, lastLon)
+    }
+
+    /** Puts (or moves) the user's own pin. */
+    fun showMe(lat: Double, lon: Double) {
+        val marker = myMarker ?: Marker(map).apply {
+            title = "You — ${displayName()}"
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            map.overlays.add(this)
+        }.also { myMarker = it }
+        marker.position = GeoPoint(lat, lon)
+        map.invalidate()
+    }
+
+    /** A new position from the location service: move the pin, style it by source, and extend the SOS trail. */
+    fun onPosition(lat: Double, lon: Double, accuracyM: Float, source: String) {
+        showMe(lat, lon)
+        // The SOS pin stays put where it was pressed — don't follow the live position.
+        // Record movement since then as a breadcrumb trail instead.
+        if (sosMarker != null && trail.add(lat, lon)) redrawTrail()
+        myMarker?.apply {
+            val style = MyMarkerStyle.of(source, accuracyM, displayName())
+            alpha = style.alpha
+            title = style.title
+        }
+        map.invalidate()
+    }
+
+    /** Places the SOS pin at the exact point SOS was pressed. Called once, at press time. */
+    fun showSos(lat: Double, lon: Double) {
+        val pt = GeoPoint(lat, lon)
+
+        // Fresh SOS — clear any leftover trail from a previous one.
+        sosTrackLine?.let { map.overlays.remove(it) }
+        sosTrackLine = null
+        trail.start(lat, lon)
+
+        val marker = sosMarker ?: Marker(map).apply {
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            map.overlays.add(this)
+        }.also { sosMarker = it }
+        marker.position = pt
+        marker.title = "🚨 SOS Sent — ${displayName()}"
+        marker.icon = ContextCompat.getDrawable(context, android.R.drawable.ic_dialog_alert)
+
+        // Zoom map to SOS location
+        map.controller.animateTo(pt)
+        map.controller.setZoom(17.0)
+        map.invalidate()
+    }
+
+    private fun redrawTrail() {
+        sosTrackLine?.let { map.overlays.remove(it) }
+        val line = Polyline(map).apply {
+            setPoints(trail.points.map { GeoPoint(it.first, it.second) })
+            outlinePaint.color       = Color.parseColor("#FFAB00")
+            outlinePaint.strokeWidth = 6f
+            outlinePaint.pathEffect  = DashPathEffect(floatArrayOf(12f, 10f), 0f)
+        }
+        sosTrackLine = line
+        // Under the SOS pin/marker overlays so the pin stays on top.
+        map.overlays.add(0, line)
+    }
+
+    /** Clears the fixed SOS pin and its breadcrumb trail once the emergency is resolved. */
+    fun clearSos() {
+        sosMarker?.let { map.overlays.remove(it) }
+        sosMarker = null
+        sosTrackLine?.let { map.overlays.remove(it) }
+        sosTrackLine = null
+        trail.clear()
+        map.invalidate()
+    }
+
+    fun focusOn(lat: Double, lon: Double) = map.controller.animateTo(GeoPoint(lat, lon))
+}

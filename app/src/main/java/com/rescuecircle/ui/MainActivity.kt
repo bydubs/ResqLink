@@ -1,132 +1,63 @@
 package com.rescuecircle.ui
 
-import android.Manifest
-import android.app.AlertDialog
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
-import android.graphics.Color
-import android.location.Location
-import android.os.*
-import android.widget.*
+import android.app.AlertDialog
+import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.R
-import com.rescuecircle.map.MapConfig
 import com.rescuecircle.databinding.ActivityMainBinding
 import com.rescuecircle.databinding.DialogSosConfirmBinding
+import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.SosStatus
+import com.rescuecircle.receiver.SmsReceiver
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
-import com.rescuecircle.receiver.SmsReceiver
 import com.rescuecircle.service.LocationService
-import com.rescuecircle.utils.*
+import com.rescuecircle.ui.main.MainMap
+import com.rescuecircle.ui.main.PermissionFlow
+import com.rescuecircle.ui.main.SosStatusReaction
+import com.rescuecircle.ui.main.StatusCard
+import com.rescuecircle.utils.AssetUtils
+import com.rescuecircle.utils.FirebaseRepository
+import com.rescuecircle.utils.NotificationHelper
+import com.rescuecircle.utils.PrefsManager
+import com.rescuecircle.utils.SyncMonitor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.XYTileSource
 import org.osmdroid.util.GeoPoint
-import org.osmdroid.views.overlay.Marker
-import org.osmdroid.views.overlay.Polyline
-import org.osmdroid.views.overlay.gestures.RotationGestureOverlay
-import java.io.File
 
+/**
+ * The user's home screen: the status card, the SOS / report / hotlines buttons and the map. What
+ * the status card says is [StatusCard]'s decision, the map drawing is [MainMap], and the
+ * permission requests are [PermissionFlow]; this class wires them to the screen and the location
+ * service.
+ */
 class MainActivity : AppCompatActivity() {
-
-    companion object {
-        private const val PERM_CODE            = 200
-        private const val PERM_BACKGROUND_CODE = 201
-    }
 
     private lateinit var b:       ActivityMainBinding
     private lateinit var prefs:   PrefsManager
+    private lateinit var homeMap: MainMap
+    private lateinit var permissions: PermissionFlow
 
-    private var myMarker:  Marker? = null
-    private var sosMarker: Marker? = null
-
-    // The SOS pin stays fixed where it was pressed — it does not follow the live position.
-    // Movement afterward is recorded as a breadcrumb trail instead, so responders can see
-    // where the user has been without the pin itself jumping around.
-    private val sosTrackPoints = mutableListOf<GeoPoint>()
-    private var sosTrackLine: Polyline? = null
-    private val SOS_TRACK_MIN_MOVE_M = 10.0
-
-    /** Places the SOS pin at the exact point SOS was pressed. Called once, at press time. */
-    private fun showSosOnMap(lat: Double, lon: Double) {
-        val pt = GeoPoint(lat, lon)
-
-        // Fresh SOS — clear any leftover trail from a previous one.
-        sosTrackLine?.let { b.mapView.overlays.remove(it) }
-        sosTrackLine = null
-        sosTrackPoints.clear()
-        sosTrackPoints.add(pt)
-
-        if (sosMarker == null) {
-            sosMarker = Marker(b.mapView).apply {
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                b.mapView.overlays.add(this)
-            }
-        }
-        sosMarker!!.position = pt
-        sosMarker!!.title    = "🚨 SOS Sent — ${prefs.getDisplayName()}"
-        sosMarker!!.icon     = androidx.core.content.ContextCompat.getDrawable(
-            this, android.R.drawable.ic_dialog_alert)
-
-        // Zoom map to SOS location
-        b.mapView.controller.animateTo(pt)
-        b.mapView.controller.setZoom(17.0)
-        b.mapView.invalidate()
-
-        // Scroll so the map section is visible
-        b.mainScrollView.post {
-            b.mainScrollView.smoothScrollTo(0, b.cardLiveLocation.top)
-        }
-    }
-
-    /** Appends a breadcrumb point for the trail left since SOS was pressed (min-move filtered). */
-    private fun addSosTrackPoint(lat: Double, lon: Double) {
-        val last = sosTrackPoints.lastOrNull() ?: return
-        val d = FloatArray(1)
-        Location.distanceBetween(last.latitude, last.longitude, lat, lon, d)
-        if (d[0] < SOS_TRACK_MIN_MOVE_M) return
-
-        sosTrackPoints.add(GeoPoint(lat, lon))
-
-        sosTrackLine?.let { b.mapView.overlays.remove(it) }
-        sosTrackLine = Polyline(b.mapView).apply {
-            setPoints(sosTrackPoints)
-            outlinePaint.color       = Color.parseColor("#FFAB00")
-            outlinePaint.strokeWidth = 6f
-            outlinePaint.pathEffect  = android.graphics.DashPathEffect(floatArrayOf(12f, 10f), 0f)
-        }
-        // Under the SOS pin/marker overlays so the pin stays on top.
-        b.mapView.overlays.add(0, sosTrackLine!!)
-        b.mapView.invalidate()
-    }
-
-    /** Clears the fixed SOS pin and its breadcrumb trail once the emergency is resolved. */
-    private fun clearSosTrack() {
-        sosMarker?.let { b.mapView.overlays.remove(it) }
-        sosMarker = null
-        sosTrackLine?.let { b.mapView.overlays.remove(it) }
-        sosTrackLine = null
-        sosTrackPoints.clear()
-        b.mapView.invalidate()
-    }
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var sosStatusSubscription: Subscription? = null
-
     private lateinit var gpsReceiver: BroadcastReceiver
-    private var rotationOverlay: RotationGestureOverlay? = null
 
+    /** The responder on the way to this user's SOS, if any; takes priority on the status card. */
+    private var responder: StatusCard.Responder? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -140,6 +71,9 @@ class MainActivity : AppCompatActivity() {
         if (FirebaseRepository.currentUser == null) {
             startActivity(Intent(this, LoginActivity::class.java)); finish(); return
         }
+
+        homeMap = MainMap(b.mapView, b.mainScrollView, this) { prefs.getDisplayName() }
+        permissions = PermissionFlow(this) { startLocationService() }
 
         lifecycleScope.launch {
             withContext(Dispatchers.IO) {
@@ -155,7 +89,7 @@ class MainActivity : AppCompatActivity() {
         setupHotlinesButton()
         setupBottomNav()
         setupGpsReceiver()
-        checkPermissions()
+        permissions.start()
         handleNavigationIntent(intent)
     }
 
@@ -163,7 +97,6 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         b.mapView.onResume()
         startSosStatusListener()
-        updateStatusCard()
         refreshSyncState()
     }
 
@@ -195,50 +128,8 @@ class MainActivity : AppCompatActivity() {
     private fun setupMap() {
         // The bundled pack was copied just before this; use the shared map setup (see MapConfig)
         MapConfig.apply(this, copyBundledPack = false)
-        val offlineSource = MapConfig.tileSource
-
-        b.mapView.apply {
-            setTileSource(offlineSource)
-            setMultiTouchControls(true)
-            setBuiltInZoomControls(false)
-            controller.setZoom(15.0)
-
-            rotationOverlay = RotationGestureOverlay(this)
-            rotationOverlay?.isEnabled = true
-            overlays.add(rotationOverlay)
-
-            // Fix snappy/stolen touch — disallow ScrollView from intercepting map gestures
-            setOnTouchListener { v, event ->
-                when (event.action) {
-                    android.view.MotionEvent.ACTION_DOWN,
-                    android.view.MotionEvent.ACTION_MOVE ->
-                        b.mainScrollView.requestDisallowInterceptTouchEvent(true)
-                    android.view.MotionEvent.ACTION_UP,
-                    android.view.MotionEvent.ACTION_CANCEL ->
-                        b.mainScrollView.requestDisallowInterceptTouchEvent(false)
-                }
-                v.onTouchEvent(event)
-            }
-        }
-
-        val last   = prefs.getLastLocation()
-        val center = if (last != null) GeoPoint(last.latitude, last.longitude)
-                     else GeoPoint(14.5995, 120.9842)
-        b.mapView.controller.setCenter(center)
-        last?.let { addOrUpdateMyMarker(it.latitude, it.longitude) }
-    }
-
-    private fun addOrUpdateMyMarker(lat: Double, lon: Double) {
-        val pt = GeoPoint(lat, lon)
-        if (myMarker == null) {
-            myMarker = Marker(b.mapView).apply {
-                title = "You — ${prefs.getDisplayName()}"
-                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-                b.mapView.overlays.add(this)
-            }
-        }
-        myMarker!!.position = pt
-        b.mapView.invalidate()
+        val last = prefs.getLastLocation()
+        homeMap.setup(last?.latitude, last?.longitude)
     }
 
     // ── Listen to user's own SOS status in Firestore ─────────────────────────
@@ -246,76 +137,39 @@ class MainActivity : AppCompatActivity() {
         sosStatusSubscription?.cancel()
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
         sosStatusSubscription = repository.observeUserSos(uid, onError = {}) { requests ->
-            responderShown = false
-            when (val status = SosStatus.from(requests)) {
-                is SosStatus.Responding -> {
-                    val locText = if (status.hasPosition)
-                        "${"%.4f".format(status.responderLat)}, ${"%.4f".format(status.responderLon)}" else ""
-                    showResponderStatus(status.responderName, locText)
+            responder = null
+            when (val action = SosStatusReaction.of(SosStatus.from(requests), SyncMonitor.status(this).hasPendingSos)) {
+                is SosStatusReaction.Action.ShowResponder -> responder = action.responder
+                SosStatusReaction.Action.EmergencyOn -> prefs.setEmergencyMode(true)
+                SosStatusReaction.Action.AllClear -> {
+                    prefs.setEmergencyMode(false)
+                    homeMap.clearSos()
                 }
-                SosStatus.Pending -> {
-                    prefs.setEmergencyMode(true)
-                    updateStatusCard()
-                }
-                SosStatus.AllClear -> {
-                    // An SOS still in the offline queue isn't on the server yet, so the server
-                    // saying "no open requests" must not flip the card back to All Clear
-                    if (SyncMonitor.status(this).hasPendingSos) {
-                        updateStatusCard()
-                    } else {
-                        prefs.setEmergencyMode(false)
-                        updateStatusCard()
-                        clearSosTrack()
-                    }
-                }
+                SosStatusReaction.Action.KeepPending -> {}
             }
+            renderStatusCard()
         }
     }
 
-    /** True while the card shows a responder on the way, which takes priority over sync messages. */
-    private var responderShown = false
-
-    private fun showResponderStatus(responderName: String, location: String) {
-        responderShown = true
-        b.statusCard.setCardBackgroundColor(0xFF1976D2.toInt())   // blue
-        b.tvStatusValue.text = "Incoming Responder"
-        b.imgStatusIcon.setImageResource(android.R.drawable.ic_menu_directions)
-        val sub = if (location.isNotBlank()) "$responderName · $location" else responderName
-        b.tvStatusLastUpdated.text = sub
-    }
-
-    private fun updateStatusCard() {
-        val sync = SyncMonitor.status(this)
-        if (sync.hasPendingSos) {
-            // Not on the server yet: say so, rather than showing the same card as a delivered SOS
-            b.statusCard.setCardBackgroundColor(0xFFE65100.toInt())   // amber
-            b.tvStatusValue.text = sync.sosHeadline()
-            b.imgStatusIcon.setImageResource(android.R.drawable.ic_dialog_alert)
-            b.tvStatusLastUpdated.text = sync.detail()
-            return
-        }
-        val inEmergency = prefs.isEmergencyMode()
-        if (inEmergency) {
-            b.statusCard.setCardBackgroundColor(0xFFB71C1C.toInt())   // deep red
-            b.tvStatusValue.text = "SOS Active"
-            b.imgStatusIcon.setImageResource(android.R.drawable.ic_dialog_alert)
-            b.tvStatusLastUpdated.text = "Emergency mode is ON — stay safe"
-        } else {
-            b.statusCard.setCardBackgroundColor(0xFF1B5E20.toInt())   // deep green
-            b.tvStatusValue.text = "All Clear"
-            b.imgStatusIcon.setImageResource(R.drawable.ic_check_circle)
-            // Reports waiting to send don't change the SOS state, but must not go unmentioned
-            b.tvStatusLastUpdated.text =
-                if (sync.hasPending) sync.detail() else "Last updated: just now"
-        }
+    /** Draws the status card from the current responder, upload state and emergency mode. */
+    private fun renderStatusCard() {
+        val card = StatusCard.from(SyncMonitor.status(this), prefs.isEmergencyMode(), responder)
+        b.statusCard.setCardBackgroundColor(card.colorArgb)
+        b.tvStatusValue.text = card.headline
+        b.imgStatusIcon.setImageResource(when (card.icon) {
+            StatusCard.Icon.ALERT -> android.R.drawable.ic_dialog_alert
+            StatusCard.Icon.CHECK -> R.drawable.ic_check_circle
+            StatusCard.Icon.DIRECTIONS -> android.R.drawable.ic_menu_directions
+        })
+        b.tvStatusLastUpdated.text = card.subtitle
     }
 
     // ── Sync state: redraw now, and once a second while something is waiting (retry countdown) ──
-    private val syncHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val syncHandler = Handler(Looper.getMainLooper())
     private val syncTicker = object : Runnable {
         override fun run() {
             if (SyncMonitor.status(this@MainActivity).hasPending) {
-                if (!responderShown) updateStatusCard()
+                renderStatusCard()
                 syncHandler.postDelayed(this, 1_000L)
             }
         }
@@ -323,7 +177,7 @@ class MainActivity : AppCompatActivity() {
 
     /** The queue or its upload state changed (or the screen came back). */
     private fun refreshSyncState() {
-        if (!responderShown) updateStatusCard()
+        renderStatusCard()
         syncHandler.removeCallbacks(syncTicker)
         if (SyncMonitor.status(this).hasPending) syncHandler.postDelayed(syncTicker, 1_000L)
     }
@@ -368,64 +222,35 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, "🚨 Manual SOS Activated! Sending messages...", Toast.LENGTH_LONG).show()
 
         val last = prefs.getLastLocation()
-        if (last != null) showSosOnMap(last.latitude, last.longitude)
+        if (last != null) {
+            homeMap.showSos(last.latitude, last.longitude)
+            // Scroll so the map section is visible
+            b.mainScrollView.post { b.mainScrollView.smoothScrollTo(0, b.cardLiveLocation.top) }
+        }
 
         // Reflect SOS state instantly on the status card
-        updateStatusCard()
+        renderStatusCard()
     }
-
 
     private fun setupGpsReceiver() {
         gpsReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
                 when (intent.action) {
                     LocationService.ACTION_LOCATION_UPDATE -> {
-                        val lat = intent.getDoubleExtra("latitude",  0.0)
-                        val lon = intent.getDoubleExtra("longitude", 0.0)
                         val accuracy = intent.getFloatExtra("accuracy", 0f)
                         val source = intent.getStringExtra("source") ?: ""
-
                         android.util.Log.d("MainActivity", "📍 $source (±${accuracy.toInt()}m)")
-
-                        // Update marker position
-                        addOrUpdateMyMarker(lat, lon)
-
-                        // SOS pin stays put where it was pressed — don't follow the live
-                        // position. Record movement since then as a breadcrumb trail instead.
-                        if (sosMarker != null) {
-                            addSosTrackPoint(lat, lon)
-                        }
-
-                        // Set marker appearance based on source type
-                        myMarker?.apply {
-                            when (source) {
-                                "GPS+Network" -> {
-                                    alpha = 1.0f  // Full opacity - BEST mode
-                                    title = "You ⭐ GPS+Network (±${accuracy.toInt()}m) — ${prefs.getDisplayName()}"
-                                }
-                                "GPS-Offline" -> {
-                                    alpha = 0.95f  // Very high opacity - GPS offline
-                                    title = "You 🛰️ GPS Offline (±${accuracy.toInt()}m) — ${prefs.getDisplayName()}"
-                                }
-                                "Network" -> {
-                                    alpha = 0.8f  // Wi-Fi / cell towers — GPS is off
-                                    title = "You 📶 Network (±${accuracy.toInt()}m) — ${prefs.getDisplayName()}"
-                                }
-                                else -> {
-                                    alpha = 0.6f
-                                    title = "You (±${accuracy.toInt()}m) — ${prefs.getDisplayName()}"
-                                }
-                            }
-                        }
-
-                        b.mapView.invalidate()
+                        homeMap.onPosition(
+                            intent.getDoubleExtra("latitude", 0.0), intent.getDoubleExtra("longitude", 0.0),
+                            accuracy, source
+                        )
                     }
                     LocationService.ACTION_SYNC_CHANGED -> refreshSyncState()
                     SmsReceiver.ACTION_SMS_RESCUE -> {
                         val lat  = intent.getDoubleExtra("latitude",  0.0)
                         val lon  = intent.getDoubleExtra("longitude", 0.0)
                         val name = intent.getStringExtra("name") ?: "Member"
-                        b.mapView.controller.animateTo(GeoPoint(lat, lon))
+                        homeMap.focusOn(lat, lon)
                         Toast.makeText(this@MainActivity,
                             "📍 SOS from $name", Toast.LENGTH_LONG).show()
                     }
@@ -437,7 +262,7 @@ class MainActivity : AppCompatActivity() {
             addAction(LocationService.ACTION_SYNC_CHANGED)
             addAction(SmsReceiver.ACTION_SMS_RESCUE)
         }.also {
-            // Both actions are sent only by this app (setPackage), so don't export
+            // All actions are sent only by this app (setPackage), so don't export
             ContextCompat.registerReceiver(this, gpsReceiver, it, ContextCompat.RECEIVER_NOT_EXPORTED)
         }
     }
@@ -448,93 +273,14 @@ class MainActivity : AppCompatActivity() {
         else startService(svc)
     }
 
-    private fun checkPermissions() {
-        val needed = mutableListOf(
-            Manifest.permission.ACCESS_FINE_LOCATION,
-            Manifest.permission.SEND_SMS,
-            Manifest.permission.RECEIVE_SMS
-        ).apply {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
-        }.filter { ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED }
-
-        if (needed.isNotEmpty()) {
-            ActivityCompat.requestPermissions(this, needed.toTypedArray(), PERM_CODE)
-        } else {
-            // Fine location already granted — ask for background location if not yet granted
-            requestBackgroundLocationIfNeeded()
-            startLocationService()
-        }
-    }
-
-    /** On Android 10+ request background location AFTER fine location is granted. */
-    private fun requestBackgroundLocationIfNeeded() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val bgPerm = Manifest.permission.ACCESS_BACKGROUND_LOCATION
-            if (ContextCompat.checkSelfPermission(this, bgPerm) != PackageManager.PERMISSION_GRANTED) {
-                // Show rationale before requesting
-                AlertDialog.Builder(this)
-                    .setTitle("Background Location")
-                    .setMessage(
-                        "RescueCircle needs background location so it can track your position " +
-                        "and send SOS alerts even when the screen is off.\n\n" +
-                        "Please select \"Allow all the time\" on the next screen."
-                    )
-                    .setPositiveButton("OK") { _, _ ->
-                        ActivityCompat.requestPermissions(
-                            this,
-                            arrayOf(bgPerm),
-                            PERM_BACKGROUND_CODE
-                        )
-                    }
-                    .setNegativeButton("Skip", null)
-                    .show()
-            }
-        }
-    }
-
     override fun onRequestPermissionsResult(code: Int, p: Array<String>, r: IntArray) {
         super.onRequestPermissionsResult(code, p, r)
-        when (code) {
-            PERM_CODE -> {
-                // Ask the system, not the results array: the request only lists permissions that
-                // were still missing, so location already being granted would look "denied" here.
-                val locationGranted = ContextCompat.checkSelfPermission(
-                    this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
-
-                if (locationGranted) {
-                    requestBackgroundLocationIfNeeded()
-                    startLocationService()
-                } else {
-                    // Location denied — show a dialog explaining why it's needed
-                    AlertDialog.Builder(this)
-                        .setTitle("Location Permission Required")
-                        .setMessage(
-                            "RescueCircle needs location access to show your position on the map " +
-                            "and send your coordinates during an SOS emergency.\n\n" +
-                            "Please grant location permission in App Settings to use this app."
-                        )
-                        .setPositiveButton("Open Settings") { _, _ ->
-                            startActivity(
-                                Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                    data = android.net.Uri.fromParts("package", packageName, null)
-                                }
-                            )
-                        }
-                        .setNegativeButton("Dismiss", null)
-                        .show()
-                }
-            }
-            PERM_BACKGROUND_CODE -> {
-                // Background location granted/denied — service already running, just log
-                val granted = r.isNotEmpty() && r[0] == PackageManager.PERMISSION_GRANTED
-                android.util.Log.d("MainActivity", "Background location granted: $granted")
-            }
-        }
+        permissions.onResult(code, r)
     }
 
     private fun handleNavigationIntent(intent: Intent?) {
         val lat = intent?.getDoubleExtra("focus_lat", 0.0) ?: return
         val lon = intent.getDoubleExtra("focus_lon", 0.0)
-        if (lat != 0.0) b.mapView.controller.animateTo(GeoPoint(lat, lon))
+        if (lat != 0.0) homeMap.focusOn(lat, lon)
     }
 }
