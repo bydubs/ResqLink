@@ -42,6 +42,10 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Routing | `RoadGraphTest` | 23 | A* (optimal vs Dijkstra, one-ways, speeds), nearest node, .rcg format, local provider, real bundled graph |
 | Routing | `LocalTravelTimesTest` | 16 | One-to-many road times (offline ETA ranking): matches A*, chain fallback, real map speed |
 | Utils | `RelayGuardTest` | 9 | Relay limits: repeats, per-sender cap, overall cap, window expiry |
+| Utils | `OfflineQueueTest` | 17 | Offline queue: order, persistence, flush removes only what was uploaded (even identical items), corrupt data, rule-compatible fields, threads |
+| Utils | `MotionAlgorithmsTest` | 16 | Crash (free-fall then impact, cooldown) and shake (7 shakes, slop, reset) decision logic |
+| Utils | `SosDispatcherTest` | 17 | SOS sequence: texts first, Firestore vs offline queue, no-fix and stale-fix wording, failures, record contents |
+| Utils | `SmsParsingEdgeCasesTest` | 11 | Incoming SOS text parsing: hemispheres, lookalike numbers, names, several coordinates |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
 | SOS | `SosRateLimiterTest` | 3 | Limit on automatic SOS triggers |
@@ -208,7 +212,7 @@ Log defects as GitHub issues with the commit hash, device and API level, steps, 
 
 ## 10. Known gaps and next steps
 
-1. Add tests for `OfflineQueueManager`, `CrashDetector` and `ShakeDetector` logic.
+1. ~~Add tests for `OfflineQueueManager`, `CrashDetector` and `ShakeDetector` logic.~~ Done: `OfflineQueue`, `CrashAlgorithm`/`ShakeAlgorithm` and `SosDispatcher` were split out of the Android classes and are covered by `OfflineQueueTest`, `MotionAlgorithmsTest` and `SosDispatcherTest`. Still untested: the Android glue itself (`LocationService`, the sensor listeners, `SmsReceiver.onReceive`), which needs an instrumented or Robolectric test.
 2. Test `firestore.rules` and the three `Firestore...Repository` classes against the Firebase emulator, so the SEC-05 to SEC-11 cases run automatically.
 3. Add a few Espresso tests for login, report submission and SOS.
 4. Add JaCoCo coverage and set a target for `model` and `utils`.

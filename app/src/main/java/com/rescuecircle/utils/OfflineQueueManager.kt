@@ -1,81 +1,38 @@
 package com.rescuecircle.utils
 
 import android.content.Context
-import android.util.Log
-import com.google.gson.Gson
-import com.google.gson.reflect.TypeToken
 import com.rescuecircle.model.ReportStatus
 
 /**
  * Persists pending Firestore writes (reports + SOS) to SharedPreferences when offline.
  * Flushed automatically by LocationService once internet is restored.
+ *
+ * This object is the Android-facing entry point; the queue logic itself is [OfflineQueue], which
+ * only needs a [QueueStore] and so can be unit-tested without a device.
  */
 object OfflineQueueManager {
 
-    private const val TAG         = "OfflineQueue"
-    private const val KEY_REPORTS = "offline_reports_v2"
-    private const val KEY_SOS     = "offline_sos_v2"
-    private val gson              = Gson()
-
-    private fun prefs(ctx: Context) =
-        ctx.getSharedPreferences("offline_queue", Context.MODE_PRIVATE)
+    private fun queue(ctx: Context) = OfflineQueue(PrefsQueueStore(ctx))
 
     // ─── Reports ─────────────────────────────────────────────────────────────
 
-    fun queueReport(ctx: Context, data: OfflineReport) {
-        val list = getPendingReports(ctx).toMutableList()
-        list.add(data)
-        prefs(ctx).edit().putString(KEY_REPORTS, gson.toJson(list)).apply()
-        Log.d(TAG, "Queued report offline. Total pending: ${list.size}")
-    }
+    fun queueReport(ctx: Context, data: OfflineReport) = queue(ctx).queueReport(data)
 
-    fun getPendingReports(ctx: Context): List<OfflineReport> {
-        val json = prefs(ctx).getString(KEY_REPORTS, null) ?: return emptyList()
-        return try {
-            val type = object : TypeToken<List<OfflineReport>>() {}.type
-            gson.fromJson(json, type) ?: emptyList()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to read offline reports: ${e.message}")
-            emptyList()
-        }
-    }
+    fun getPendingReports(ctx: Context): List<OfflineReport> = queue(ctx).getPendingReports()
 
     /** Removes only the given reports, so items queued during a flush are kept. */
-    fun removeReports(ctx: Context, flushed: List<OfflineReport>) {
-        val remaining = getPendingReports(ctx) - flushed.toSet()
-        prefs(ctx).edit().putString(KEY_REPORTS, gson.toJson(remaining)).apply()
-        Log.d(TAG, "Removed ${flushed.size} synced report(s). Remaining: ${remaining.size}")
-    }
+    fun removeReports(ctx: Context, flushed: List<OfflineReport>) = queue(ctx).removeReports(flushed)
 
     // ─── SOS ─────────────────────────────────────────────────────────────────
 
-    fun queueSos(ctx: Context, data: OfflineSos) {
-        val list = getPendingSos(ctx).toMutableList()
-        list.add(data)
-        prefs(ctx).edit().putString(KEY_SOS, gson.toJson(list)).apply()
-        Log.d(TAG, "Queued SOS offline. Total pending: ${list.size}")
-    }
+    fun queueSos(ctx: Context, data: OfflineSos) = queue(ctx).queueSos(data)
 
-    fun getPendingSos(ctx: Context): List<OfflineSos> {
-        val json = prefs(ctx).getString(KEY_SOS, null) ?: return emptyList()
-        return try {
-            val type = object : TypeToken<List<OfflineSos>>() {}.type
-            gson.fromJson(json, type) ?: emptyList()
-        } catch (e: Exception) {
-            Log.e(TAG, "Failed to read offline SOS: ${e.message}")
-            emptyList()
-        }
-    }
+    fun getPendingSos(ctx: Context): List<OfflineSos> = queue(ctx).getPendingSos()
 
     /** Removes only the given SOS records, so items queued during a flush are kept. */
-    fun removeSos(ctx: Context, flushed: List<OfflineSos>) {
-        val remaining = getPendingSos(ctx) - flushed.toSet()
-        prefs(ctx).edit().putString(KEY_SOS, gson.toJson(remaining)).apply()
-        Log.d(TAG, "Removed ${flushed.size} synced SOS record(s). Remaining: ${remaining.size}")
-    }
+    fun removeSos(ctx: Context, flushed: List<OfflineSos>) = queue(ctx).removeSos(flushed)
 
-    fun hasPending(ctx: Context) =
-        getPendingReports(ctx).isNotEmpty() || getPendingSos(ctx).isNotEmpty()
+    fun hasPending(ctx: Context) = queue(ctx).hasPending()
 
     // ─── Data classes ─────────────────────────────────────────────────────────
 

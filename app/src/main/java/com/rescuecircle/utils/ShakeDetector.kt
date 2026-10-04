@@ -19,17 +19,12 @@ class ShakeDetector(
 
     companion object {
         private const val TAG = "ShakeDetector"
-        private const val SHAKE_THRESHOLD = 12.0f // m/s² (above gravity)
-        private const val SHAKE_SLOP_TIME_MS = 500
-        private const val SHAKE_COUNT_RESET_TIME_MS = 3000
-        private const val MIN_SHAKES = 7 // Increased to 7 as requested
     }
 
     private val sensorManager = context.getSystemService(Context.SENSOR_SERVICE) as SensorManager
     private val accelerometer = sensorManager.getDefaultSensor(Sensor.TYPE_ACCELEROMETER)
 
-    private var lastShakeTimestamp: Long = 0
-    private var shakeCount = 0
+    private val algorithm = ShakeAlgorithm()
 
     fun start() {
         accelerometer?.let {
@@ -57,27 +52,9 @@ class ShakeDetector(
         // gForce will be close to 1 when there is no movement.
         val gForce = sqrt(gX * gX + gY * gY + gZ * gZ)
 
-        if (gForce > SHAKE_THRESHOLD / 9.8f) {
-            val now = System.currentTimeMillis()
-            
-            // Ignore shake events too close together
-            if (lastShakeTimestamp + SHAKE_SLOP_TIME_MS > now) {
-                return
-            }
-
-            // Reset shake count if too much time has passed
-            if (lastShakeTimestamp + SHAKE_COUNT_RESET_TIME_MS < now) {
-                shakeCount = 0
-            }
-
-            lastShakeTimestamp = now
-            shakeCount++
-
-            if (shakeCount >= MIN_SHAKES) {
-                Log.w(TAG, "SHAKE DETECTED!")
-                shakeCount = 0
-                onShake()
-            }
+        if (algorithm.onSample(gForce, System.currentTimeMillis())) {
+            Log.w(TAG, "SHAKE DETECTED!")
+            onShake()
         }
     }
 

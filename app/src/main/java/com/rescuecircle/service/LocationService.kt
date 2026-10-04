@@ -70,6 +70,12 @@ class LocationService : Service() {
 
     private val handler    = Handler(Looper.getMainLooper())
     private val sosLimiter = SosRateLimiter()
+    private val sosDispatcher = SosDispatcher(
+        sendSms  = { number, message -> SmsHelper.sendSms(this, number, message) },
+        submit   = { sos -> FirebaseRepository.submitSos(sos) },
+        queue    = { sos -> OfflineQueueManager.queueSos(this, sos) },
+        isOnline = { isNetworkAvailable() }
+    )
     private val offlinePolicy = OfflineAlertPolicy()
     // Networks with internet access right now. Counted from the callbacks because
     // ConnectivityManager.activeNetwork can still report a network that was just lost.
@@ -451,52 +457,21 @@ class LocationService : Service() {
         val uid               = FirebaseAuth.getInstance().currentUser?.uid
         val countSuffix       = if (manual) "" else " ${sosLimiter.countLabel()}"
         val emergencyContacts = prefs.getAllEmergencyContacts()   // name + number pairs
+        val name              = displayName
 
         // ── Do ALL heavy work (location, SMS, Firestore) off the main thread ──
         serviceScope.launch {
-            // 1. Resolve best available location (null = no fix at all)
+            // Resolve best available location (null = no fix at all) and its place name
             val fix = getBestLocation()
-            val lat = fix?.latitude  ?: 0.0
-            val lon = fix?.longitude ?: 0.0
             Log.d(TAG, "triggerSingleSos location: $fix")
+            val place = fix?.let { resolvePlaceName(it.latitude, it.longitude) }
 
-            // 2. Resolve place name for SMS, flagging stale fixes
-            val place    = fix?.let { resolvePlaceName(it.latitude, it.longitude) }
-            val location = SmsHelper.formatSosLocation(place, now - (fix?.timestamp ?: now))
-
-            // 3. Send SMS to the user's emergency contacts
-            if (emergencyContacts.isEmpty()) Log.w(TAG, "No emergency contacts set — no SOS SMS to send")
-            emergencyContacts.forEachIndexed { idx, (contactName, contactNum) ->
-                val msg = SmsHelper.buildSosMessage(displayName, lat, lon, reason,
-                    recipientName = contactName,
-                    templateIndex = idx,
-                    locationLink = location) + countSuffix
-                SmsHelper.sendSms(this@LocationService, contactNum, msg)
-            }
-
-            // 4. Write SOS to Firestore (needs a signed-in user — rules reject anything else)
-            if (uid == null) {
-                Log.w(TAG, "Not signed in — SOS sent by SMS only")
-                return@launch
-            }
-            val sos = OfflineQueueManager.OfflineSos(
-                userId = uid, userName = displayName,
-                latitude = lat, longitude = lon,
-                reason = reason, status = ReportStatus.PENDING.raw, timestamp = now,
-                locationKnown = fix != null
-            )
-            if (isNetworkAvailable()) {
-                try {
-                    FirebaseRepository.submitSos(sos)
-                    if (BuildConfig.DEBUG) Log.d(TAG, "SOS written to Firestore OK ($lat, $lon)")
-                } catch (e: Exception) {
-                    Log.e(TAG, "SOS Firestore write failed — queueing: ${e.message}")
-                    OfflineQueueManager.queueSos(this@LocationService, sos)
-                }
-            } else {
-                OfflineQueueManager.queueSos(this@LocationService, sos)
-                Log.w(TAG, "SOS queued offline (no internet). Will sync when online.")
-            }
+            // Texts, then Firestore or the offline queue (see SosDispatcher)
+            val outcome = sosDispatcher.dispatch(SosDispatcher.Request(
+                displayName = name, reason = reason, countSuffix = countSuffix,
+                contacts = emergencyContacts, uid = uid, fix = fix, place = place, nowMs = now
+            ))
+            if (BuildConfig.DEBUG) Log.d(TAG, "SOS dispatched: $outcome")
         }
 
         val label = if (manual) "🚨 SOS Sent!" else "🚨 SOS ${sosLimiter.countLabel()} Sent!"
