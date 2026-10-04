@@ -20,6 +20,7 @@ import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
+import com.rescuecircle.routing.ReroutePolicy
 import com.rescuecircle.routing.RoutingService
 import com.rescuecircle.utils.ProximityMode
 import com.rescuecircle.utils.nextProximityMode
@@ -104,7 +105,12 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     private val RESPONDER_WRITE_MIN_MOVE_M = 20.0
     private val RESPONDER_WRITE_MIN_INTERVAL_MS = 10_000L
 
-    private val REROUTE_THRESHOLD_M = 50.0
+    // When to reroute (off-route confirmation, cooldown/backoff, destination drift) — see ReroutePolicy.
+    private val reroutePolicy = ReroutePolicy()
+    // The destination the current route was calculated for. The live destination is compared with
+    // this (not with its previous position), so a slow drift still ends in a reroute.
+    private var routeDestLat = 0.0
+    private var routeDestLon = 0.0
     private val ARRIVAL_THRESHOLD_M = 8.0
     private val WALKING_MODE_ENTER_M = com.rescuecircle.utils.WALK_MODE_ENTER_M
     private val WALKING_MODE_EXIT_M = 30.0
@@ -141,6 +147,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
         destLat    = request.destLat
         destLon    = request.destLon
+        routeDestLat = destLat
+        routeDestLon = destLon
         currentLat = request.adminLat
         currentLon = request.adminLon
         val distanceM   = request.distanceM
@@ -202,8 +210,6 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 val lat = loc.latitude
                 val lon = loc.longitude
 
-                val moved = if (destLat != 0.0 || destLon != 0.0)
-                    distanceBetween(destLat, destLon, lat, lon) else Double.MAX_VALUE
                 destLat = lat; destLon = lon
                 destMarker?.position = GeoPoint(destLat, destLon)
                 b.navMapView.invalidate()
@@ -211,7 +217,10 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
                 // Emergency mode needs no reroute call — the dashed line reads destLat/destLon
                 // fresh on every GPS fix, so it already follows the moving destination.
-                if (navMode !is NavMode.Emergency && !isRerouting && moved > 30.0) {
+                if (navMode !is NavMode.Emergency && !isRerouting &&
+                    reroutePolicy.checkDestinationDrift(
+                        distanceBetween(routeDestLat, routeDestLon, destLat, destLon),
+                        System.currentTimeMillis())) {
                     triggerReroute()
                 }
             }
@@ -351,10 +360,14 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
         // Check if off-route → re-route
         if (!isRerouting && routePoints.isNotEmpty()) {
-            val distToRoute = distanceToRoute(currentLat, currentLon)
-            if (distToRoute > REROUTE_THRESHOLD_M) {
-                triggerReroute()
-            }
+            val now = System.currentTimeMillis()
+            val offRoute = reroutePolicy.checkOffRoute(
+                distanceToRoute(currentLat, currentLon),
+                if (location.hasAccuracy()) location.accuracy else null, now)
+            // Also catches a destination that moved while no live update came in
+            val destMoved = reroutePolicy.checkDestinationDrift(
+                distanceBetween(routeDestLat, routeDestLon, destLat, destLon), now)
+            if (offRoute || destMoved) triggerReroute()
         }
 
         // Advance step instruction: find closest point on route ahead
@@ -496,11 +509,18 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     private fun triggerReroute() {
         isRerouting = true
+        reroutePolicy.started(System.currentTimeMillis())
         b.tvNavInstruction.text = "⟳ Recalculating route…"
         b.tvNavStatus.text = "🚨 Off route — finding new path"
+        // The destination this route is for, even if the live destination moves while it loads
+        val toLat = destLat
+        val toLon = destLon
         lifecycleScope.launch {
-            val newRoute = routing.getRoute(currentLat, currentLon, destLat, destLon)
+            val newRoute = routing.getRoute(currentLat, currentLon, toLat, toLon)
+            reroutePolicy.finished(newRoute != null, System.currentTimeMillis())
             if (newRoute != null) {
+                routeDestLat = toLat
+                routeDestLon = toLon
                 routePoints = newRoute.points.map { GeoPoint(it.first, it.second) }
                 if (newRoute.distanceM > 0.0 && newRoute.durationSec > 0.0) {
                     routeSpeedMPerSec = newRoute.distanceM / newRoute.durationSec
@@ -511,7 +531,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 b.tvNavStatus.text = "🚨 Responding to incident..."
                 showMessage(if (newRoute.isCached) "Offline — following the saved route" else "Route recalculated")
             } else {
-                b.tvNavInstruction.text = "⚠️ Re-route failed — continue manually"
+                b.tvNavInstruction.text = "⚠️ Re-route failed — continue manually (retrying in " +
+                    "${reroutePolicy.waitSeconds(System.currentTimeMillis())}s)"
             }
             isRerouting = false
         }
