@@ -27,6 +27,7 @@ import com.rescuecircle.routing.RoadChoice
 import com.rescuecircle.routing.RouteChoice
 import com.rescuecircle.routing.RouteFormat
 import com.rescuecircle.routing.RoutingService
+import com.rescuecircle.routing.graph.LocalGraphRouteProvider
 import kotlin.coroutines.resume
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -713,6 +714,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 val emText   = " | 🚨 Direct: ${RouteFormat.formatDistance(emergency.distanceM)}"
                 val why = when {
                     main.isCached -> "\n📴 Offline — showing the saved route from ${savedAgo(main.cachedAtMs)}"
+                    main.source == LocalGraphRouteProvider.SOURCE ->
+                        "\n🗺️ Offline — route from the built-in road map (no live traffic, ETA approximate)"
                     rec == null || alt == null -> ""
                     useAlt -> "\n★ Alt route is faster — saves ${RouteFormat.formatDuration(rec.savedSec)}"
                     else   -> "\n★ Main route is the fastest"

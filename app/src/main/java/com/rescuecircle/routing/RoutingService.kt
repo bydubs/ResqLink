@@ -4,6 +4,8 @@ import android.content.Context
 import android.util.Log
 import com.rescuecircle.BuildConfig
 import com.rescuecircle.model.RouteResult
+import com.rescuecircle.routing.graph.BundledRoadGraph
+import com.rescuecircle.routing.graph.LocalGraphRouteProvider
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
@@ -38,7 +40,7 @@ class RoutingService(
         for (provider in providers) {
             val result = provider.route(fromLat, fromLon, toLat, toLon)
             if (result != null) {
-                val connected = result.connectedTo(fromLat, fromLon, toLat, toLon)
+                val connected = result.connectedTo(fromLat, fromLon, toLat, toLon).copy(source = result.source ?: provider.name)
                 cache?.put(toLat, toLon, connected)
                 return connected
             }
@@ -79,7 +81,7 @@ class RoutingService(
         private const val TAG = "Routing"
         private const val ORS_BASE_URL = "https://api.openrouteservice.org/"
 
-        /** The production chain: ORS (if keyed), then OSRM. */
+        /** The production chain: ORS (if keyed), then OSRM, then the bundled road map. */
         fun create(context: Context): RoutingService {
             val ors = OrsRouteProvider(
                 api = Retrofit.Builder()
@@ -90,8 +92,10 @@ class RoutingService(
                 apiKey = BuildConfig.ORS_API_KEY
             )
             val osrm = OsrmRouteProvider(context.applicationContext, BuildConfig.OSRM_BASE_URL)
+            // Last resort, no internet needed: A* on the road network bundled in the APK
+            val local = LocalGraphRouteProvider { BundledRoadGraph.get(context) }
             return RoutingService(
-                providers = listOf(ors, osrm),
+                providers = listOf(ors, osrm, local),
                 alternativeProvider = ors,
                 travelTimes = OsrmTableProvider(BuildConfig.OSRM_BASE_URL),
                 cache = RouteCache(PrefsRouteCacheStore(context))

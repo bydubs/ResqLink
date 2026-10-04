@@ -23,6 +23,7 @@ import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.routing.ReroutePolicy
 import com.rescuecircle.routing.RouteProgress
 import com.rescuecircle.routing.RoutingService
+import com.rescuecircle.routing.graph.LocalGraphRouteProvider
 import com.rescuecircle.utils.ProximityMode
 import com.rescuecircle.utils.nextProximityMode
 import kotlinx.coroutines.launch
@@ -499,7 +500,11 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 drawRoute()
                 currentStepIndex = 0
                 b.tvNavStatus.text = "🚨 Responding to incident..."
-                showMessage(if (newRoute.isCached) "Offline — following the saved route" else "Route recalculated")
+                showMessage(when {
+                    newRoute.isCached -> "Offline — following the saved route"
+                    newRoute.source == LocalGraphRouteProvider.SOURCE -> "Offline — route from the built-in road map"
+                    else -> "Route recalculated"
+                })
             } else {
                 b.tvNavInstruction.text = "⚠️ Re-route failed — continue manually (retrying in " +
                     "${reroutePolicy.waitSeconds(System.currentTimeMillis())}s)"

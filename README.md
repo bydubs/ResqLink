@@ -45,7 +45,13 @@ user data, per `firestore.rules`) until approved. Approve in the Firebase consol
 - **Routing** (`routing/RoutingService.kt`): OpenRouteService if a key is set, otherwise
   OSRM via OSMBonusPack. The default OSRM server is a rate-limited public service; for real use,
   self-host OSRM with the Philippines extract from Geofabrik and set `OSRM_BASE_URL`, e.g.
-  `http://your-host:5000/route/v1/driving/`. Routing needs internet.
+  `http://your-host:5000/route/v1/driving/`.
+- **Offline fallback** (`routing/graph/`): if no router can be reached, the app runs its own **A\*** on a
+  road network bundled in the APK (`assets/road_graph/taguig.rcg`, ~0.7 MB, covering the same area as the
+  offline map tiles). One-way streets are obeyed; travel times use modest city speeds with no live
+  traffic, so ETAs are approximate. Order tried: ORS → OSRM → bundled map → last saved route.
+  Rebuild or extend the graph with `tools/build_road_graph.py` (instructions in its header).
+  Road data © OpenStreetMap contributors (ODbL).
 
 ---
 
