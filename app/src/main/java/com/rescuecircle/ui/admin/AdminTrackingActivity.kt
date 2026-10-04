@@ -6,10 +6,6 @@ import android.os.Bundle
 import android.os.Looper
 import android.util.Log
 import android.view.View
-import android.widget.TextView
-import androidx.core.view.ViewCompat
-import androidx.core.view.WindowInsetsCompat
-import com.google.android.material.snackbar.Snackbar
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.location.*
@@ -532,24 +528,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.trackingMapView.invalidate()
     }
 
-    /**
-     * Brief message shown at the TOP of the screen. A Toast sits at the bottom, right on top of the
-     * route buttons and Respond Now, so it hid exactly what the responder is about to tap.
-     */
-    private fun showMessage(msg: String, long: Boolean = false) {
-        val root = b.root
-        val snack = Snackbar.make(root, msg, if (long) Snackbar.LENGTH_LONG else Snackbar.LENGTH_SHORT)
-        val tv = snack.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
-        tv.maxLines = 6
-        snack.setAction("OK") { snack.dismiss() }
-        val lp = snack.view.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
-        lp.gravity = android.view.Gravity.TOP
-        lp.topMargin = (ViewCompat.getRootWindowInsets(root)
-            ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0) +
-            (8 * resources.displayMetrics.density).toInt()
-        snack.view.layoutParams = lp
-        snack.show()
-    }
+    private fun showMessage(msg: String, long: Boolean = false) = showTopMessage(b.root, msg, long)
 
     // ─── Buttons ────────────────────────────────��────────────────────────────
 

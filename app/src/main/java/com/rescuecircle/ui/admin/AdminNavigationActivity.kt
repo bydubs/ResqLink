@@ -127,6 +127,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
             // Shouldn't happen in the normal Tracking → "Respond Now" → Navigation flow, but
             // guard against a malformed launch (e.g. from a stale task/deep link) rather than
             // silently navigating from a 0,0 placeholder.
+            // A Toast, not a top message: this screen closes right away and a message tied to it would vanish
             Toast.makeText(this, "Missing navigation data", Toast.LENGTH_LONG).show()
             finish()
             return
@@ -223,6 +224,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         lifecycleScope.launch {
             try {
                 repository.markCompleted(incidentRef)
+                // A Toast outlives the screen, which closes just below
                 Toast.makeText(this@AdminNavigationActivity, "✅ Incident marked as done", Toast.LENGTH_SHORT).show()
                 stopLocationUpdates()
                 liveDestSubscription?.cancel()
@@ -230,7 +232,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
             } catch (e: Exception) {
                 markingDone = false
                 b.btnMarkDoneNav.isEnabled = true
-                Toast.makeText(this@AdminNavigationActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
+                showMessage("Failed: ${e.message}")
             }
         }
     }
@@ -449,7 +451,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         if (navMode !is NavMode.Walking) {
             navMode = NavMode.Walking
             b.tvNavStatus.text = "🚶 Walking mode — close to incident"
-            Toast.makeText(this, "🚶 Walking mode — follow the dashed line", Toast.LENGTH_SHORT).show()
+            showMessage("🚶 Walking mode — follow the dashed line")
             // Dim the road route since we've left it for a direct line the rest of the way.
             routePolyline?.outlinePaint?.alpha = 70
             b.navMapView.invalidate()
@@ -490,6 +492,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         b.navMapView.invalidate()
     }
 
+    private fun showMessage(msg: String, long: Boolean = false) = showTopMessage(b.root, msg, long)
+
     private fun triggerReroute() {
         isRerouting = true
         b.tvNavInstruction.text = "⟳ Recalculating route…"
@@ -505,9 +509,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 drawRoute()
                 currentStepIndex = 0
                 b.tvNavStatus.text = "🚨 Responding to incident..."
-                Toast.makeText(this@AdminNavigationActivity,
-                    if (newRoute.isCached) "Offline — following the saved route" else "Route recalculated",
-                    Toast.LENGTH_SHORT).show()
+                showMessage(if (newRoute.isCached) "Offline — following the saved route" else "Route recalculated")
             } else {
                 b.tvNavInstruction.text = "⚠️ Re-route failed — continue manually"
             }
