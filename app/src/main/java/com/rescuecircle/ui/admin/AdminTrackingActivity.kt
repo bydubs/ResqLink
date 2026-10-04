@@ -6,7 +6,10 @@ import android.os.Bundle
 import android.os.Looper
 import android.util.Log
 import android.view.View
-import android.widget.Toast
+import android.widget.TextView
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.google.android.material.snackbar.Snackbar
 import androidx.appcompat.app.AlertDialog
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.location.*
@@ -529,17 +532,34 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.trackingMapView.invalidate()
     }
 
+    /**
+     * Brief message shown at the TOP of the screen. A Toast sits at the bottom, right on top of the
+     * route buttons and Respond Now, so it hid exactly what the responder is about to tap.
+     */
+    private fun showMessage(msg: String, long: Boolean = false) {
+        val root = b.root
+        val snack = Snackbar.make(root, msg, if (long) Snackbar.LENGTH_LONG else Snackbar.LENGTH_SHORT)
+        val tv = snack.view.findViewById<TextView>(com.google.android.material.R.id.snackbar_text)
+        tv.maxLines = 6
+        snack.setAction("OK") { snack.dismiss() }
+        val lp = snack.view.layoutParams as androidx.coordinatorlayout.widget.CoordinatorLayout.LayoutParams
+        lp.gravity = android.view.Gravity.TOP
+        lp.topMargin = (ViewCompat.getRootWindowInsets(root)
+            ?.getInsets(WindowInsetsCompat.Type.statusBars())?.top ?: 0) +
+            (8 * resources.displayMetrics.density).toInt()
+        snack.view.layoutParams = lp
+        snack.show()
+    }
+
     // ─── Buttons ────────────────────────────────��────────────────────────────
 
     private fun setupButtons() {
 
         b.btnLocationInfo.setOnClickListener {
             val item = incidents.getOrNull(selectedIdx)
-            Toast.makeText(this,
-                "Admin: ${"%.4f".format(adminLat)}, ${"%.4f".format(adminLon)}\n" +
+            showMessage("Admin: ${"%.4f".format(adminLat)}, ${"%.4f".format(adminLon)}\n" +
                 "Incident: ${"%.4f".format(destLat)}, ${"%.4f".format(destLon)}\n" +
-                "Reporter: ${item?.userName ?: "—"}",
-                Toast.LENGTH_LONG).show()
+                "Reporter: ${item?.userName ?: "—"}", long = true)
         }
 
         b.btnMainRoute.setOnClickListener { toggleRoadRoute() }
@@ -553,11 +573,11 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             }
             val item = incidents.getOrNull(selectedIdx)
             if (item == null) {
-                Toast.makeText(this, "Select an incident first", Toast.LENGTH_SHORT).show()
+                showMessage("Select an incident first")
                 return@setOnClickListener
             }
             if (result == null) {
-                Toast.makeText(this, "The route is still loading", Toast.LENGTH_SHORT).show()
+                showMessage("The route is still loading")
                 return@setOnClickListener
             }
             if (item != null) {
@@ -660,9 +680,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private fun fetchRoutes(auto: Boolean = false) {
         // Guard: destination must be valid (incident must have a GPS fix)
         if (destLat == 0.0 && destLon == 0.0) {
-            if (!auto) Toast.makeText(this,
-                "⚠️ Incident location not yet available.\nWait for the user's GPS to report.",
-                Toast.LENGTH_LONG).show()
+            if (!auto) showMessage("⚠️ Incident location not yet available.\nWait for the user's GPS to report.", long = true)
             return
         }
         // Location may have been toggled off mid-session — ask again rather than routing blind.
@@ -682,8 +700,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             refreshAdminFix()
 
             if (!hasAdminFix) {
-                if (!auto) Toast.makeText(this@AdminTrackingActivity,
-                    "⚠️ Waiting for your GPS fix — try again in a moment.", Toast.LENGTH_LONG).show()
+                if (!auto) showMessage("⚠️ Waiting for your GPS fix — try again in a moment.", long = true)
                 b.tvRouteInfo.visibility = View.GONE
                 isFetchingRoute = false
                 return@launch
@@ -726,9 +743,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 b.routeSelectorRow.visibility = View.VISIBLE
                 if (useAlt) selectAltRoute() else selectMainRoute()
             } else {
-                Toast.makeText(this@AdminTrackingActivity,
-                    "❌ Road route unavailable — only the direct line can be used.",
-                    Toast.LENGTH_LONG).show()
+                showMessage("❌ Road route unavailable — only the direct line can be used.", long = true)
                 b.tvRouteInfo.visibility = View.GONE
                 b.routeSelectorRow.visibility = View.VISIBLE
                 selectEmergencyRoute()
@@ -802,7 +817,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // direct line. Pressing the direct line again goes back to the road route you had.
 
     private fun selectMainRoute() {
-        if (mainPolyline == null) { Toast.makeText(this, "No road route available", Toast.LENGTH_SHORT).show(); return }
+        if (mainPolyline == null) { showMessage("No road route available"); return }
         routeMode = RouteMode.MAIN
         lastRoadMode = RouteMode.MAIN
         mainPolyline?.outlinePaint?.alpha      = 255
@@ -814,7 +829,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     }
 
     private fun selectAltRoute() {
-        if (altPolyline == null) { Toast.makeText(this, "No alternate route", Toast.LENGTH_SHORT).show(); return }
+        if (altPolyline == null) { showMessage("No alternate route"); return }
         routeMode = RouteMode.ALT
         lastRoadMode = RouteMode.ALT
         mainPolyline?.outlinePaint?.alpha      = 128
@@ -831,7 +846,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
      * deviates from traffic rules where legally permitted (lights & sirens).
      */
     private fun selectEmergencyRoute(warn: Boolean = true) {
-        if (emergencyPolyline == null) { Toast.makeText(this, "The route is still loading", Toast.LENGTH_SHORT).show(); return }
+        if (emergencyPolyline == null) { showMessage("The route is still loading"); return }
         routeMode = RouteMode.EMERGENCY
         mainPolyline?.outlinePaint?.alpha      = 60
         altPolyline?.outlinePaint?.alpha       = 60
@@ -839,9 +854,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         updateRouteButtons()
         showRouteFigures(emergencyRouteResult)
         b.trackingMapView.invalidate()
-        if (warn) Toast.makeText(this,
-            "➤ Direct line selected — not a road route. Only deviate from traffic rules " +
-            "where legally permitted (lights & sirens).", Toast.LENGTH_LONG).show()
+        if (warn) showMessage("➤ Direct line selected — not a road route. Only deviate from traffic rules " +
+            "where legally permitted (lights & sirens).", long = true)
     }
 
     /** Responder is already very close: suggest walking straight to the point instead of routing. */
@@ -851,18 +865,18 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         val msg = "🚶 Only ${distanceM.toInt()} m away — walk mode suggested. Follow the direct line."
         b.tvRouteInfo.text = msg
         b.tvRouteInfo.visibility = View.VISIBLE
-        Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
+        showMessage(msg, long = true)
     }
 
     /** Main ⇄ alternate. From the direct line it returns to the road route you last had. */
     private fun toggleRoadRoute() {
         when (routeMode) {
             RouteMode.MAIN      -> if (altPolyline != null) selectAltRoute()
-                                   else Toast.makeText(this, "No alternate route", Toast.LENGTH_SHORT).show()
+                                   else showMessage("No alternate route")
             RouteMode.ALT       -> selectMainRoute()
             RouteMode.EMERGENCY -> if (lastRoadMode == RouteMode.ALT && altPolyline != null) selectAltRoute()
                                    else if (mainPolyline != null) selectMainRoute()
-                                   else Toast.makeText(this, "No road route available", Toast.LENGTH_SHORT).show()
+                                   else showMessage("No road route available")
         }
     }
 
@@ -871,7 +885,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         if (routeMode != RouteMode.EMERGENCY) { selectEmergencyRoute(); return }
         if (lastRoadMode == RouteMode.ALT && altPolyline != null) selectAltRoute()
         else if (mainPolyline != null) selectMainRoute()
-        else Toast.makeText(this, "No road route available", Toast.LENGTH_SHORT).show()
+        else showMessage("No road route available")
     }
 
     /** Labels and colours for the two route buttons, from the current [routeMode]. */
