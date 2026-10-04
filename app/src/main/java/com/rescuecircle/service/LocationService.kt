@@ -40,12 +40,6 @@ class LocationService : Service() {
         /** Sent (to this app only) whenever the offline queue or its upload state changes. */
         const val  ACTION_SYNC_CHANGED     = "com.rescuecircle.SYNC_CHANGED"
 
-        // ── Write throttling (battery, data, Firestore cost) ──────────────────
-        private const val LIVE_MIN_MOVE_M         = 10.0          // live_locations overwrite
-        private const val LIVE_MAX_INTERVAL_MS    = 60_000L
-        private const val HISTORY_MIN_MOVE_M      = 25.0          // location_history append
-        private const val HISTORY_MAX_INTERVAL_MS = 5 * 60_000L
-        private const val HISTORY_MAX_ACCURACY_M  = 50f
     }
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -61,12 +55,6 @@ class LocationService : Service() {
     private val displayName:     String get() = prefs.getDisplayName()
     @Volatile private var currentFix: LocationModel? = null   // always the freshest GPS fix
 
-    // Pre-resolved place name and where it was resolved
-
-    // Last Firestore writes (for throttling)
-    private var lastLive: LocationModel? = null
-    private var lastHistory: LocationModel? = null
-
     private val handler    = Handler(Looper.getMainLooper())
     private val sosLimiter = SosRateLimiter()
     private val sosDispatcher = SosDispatcher(
@@ -75,12 +63,50 @@ class LocationService : Service() {
         queue    = { sos -> OfflineQueueManager.queueSos(this, sos); handler.post { onSosQueued() } },
         isOnline = { isNetworkAvailable() }
     )
-    private val offlinePolicy = OfflineAlertPolicy()
+    // When losing the connection or GPS should text the contacts (see DeviceAlertLogic)
+    private val alerts = DeviceAlertLogic()
     // Networks with internet access right now. Counted from the callbacks because
     // ConnectivityManager.activeNetwork can still report a network that was just lost.
     private val liveNetworks = mutableSetOf<Network>()
-    private var bothOffAlerted = false
     private var isGpsEnabled = false
+
+    // Publishes the position to Firestore, throttled (see LocationUploader)
+    private val uploader by lazy {
+        LocationUploader(locationRepository, serviceScope,
+            userId = { FirebaseAuth.getInstance().currentUser?.uid },
+            userName = { displayName },
+            placeName = { lat, lon -> resolvePlaceName(lat, lon) })
+    }
+
+    // Uploads the offline queue and keeps retrying (see QueueFlusher)
+    private val flusher = QueueFlusher(
+        scope = serviceScope,
+        hasPending = { OfflineQueueManager.hasPending(this) },
+        upload = { FirebaseRepository.flushOfflineQueue(this) },
+        isOnline = { isNetworkAvailable() },
+        post = { block -> handler.post { block() } },
+        postDelayed = { r, ms -> handler.postDelayed(r, ms) },
+        removeCallbacks = { handler.removeCallbacks(it) },
+        sink = object : FlushStatusSink {
+            override fun failed(retryAtMs: Long) {
+                SyncMonitor.lastAttemptFailed = true
+                SyncMonitor.retryAtMs = retryAtMs
+            }
+            override fun cleared() = SyncMonitor.clearFailure()
+        },
+        onChanged = { broadcastSync() },
+        onSynced = { sos, reports ->
+            Toast.makeText(this, "Synced $sos offline SOS alert(s) and $reports report(s) to admin", Toast.LENGTH_LONG).show()
+        }
+    )
+
+    // Best position for an SOS, from the cheapest source that has one (see BestLocationResolver)
+    private val bestLocation = BestLocationResolver(
+        inMemory = { currentFix },
+        saved = { prefs.getLastLocation() },
+        osCached = { osCachedLocation() },
+        activeRequest = { requestFreshLocation() }
+    )
 
     // Receiver for GPS status changes (System Settings)
     private val gpsStatusReceiver = object : BroadcastReceiver() {
@@ -96,12 +122,11 @@ class LocationService : Service() {
         override fun onAvailable(network: Network) {
             synchronized(liveNetworks) { liveNetworks.add(network) }
             handler.post {
-                offlinePolicy.onConnectivity(true, System.currentTimeMillis())
-                bothOffAlerted = false
+                alerts.networkAvailable(System.currentTimeMillis())
                 updateNotificationStatus(prefs.getLastLocation()?.accuracy)
             }
             // Flush any queued offline reports / SOS now that we're back online
-            flushOfflineQueue()
+            flusher.requestFlush()
         }
         override fun onLost(network: Network) {
             synchronized(liveNetworks) { liveNetworks.remove(network) }
@@ -166,7 +191,7 @@ class LocationService : Service() {
         crashDetector.stop()
         shakeDetector.stop()
         serviceScope.cancel()
-        flushRetry?.let { handler.removeCallbacks(it) }
+        flusher.cancel()
         try {
             unregisterReceiver(gpsStatusReceiver)
         } catch (e: Exception) {
@@ -214,7 +239,7 @@ class LocationService : Service() {
         prefs.saveLastLocation(fix)
 
         // Place name + Firestore writes, throttled so we don't geocode / write every 5–10 s
-        serviceScope.launch { syncLocation(fix) }
+        serviceScope.launch { uploader.onFix(fix) }
 
         sendBroadcast(Intent(ACTION_LOCATION_UPDATE).apply {
             setPackage(packageName)          // only our own app may receive the user's position
@@ -226,48 +251,6 @@ class LocationService : Service() {
 
         // Update notification with new accuracy
         updateNotificationStatus(fix.accuracy)
-    }
-
-    // Synchronized: fixes are processed one at a time, which also keeps Nominatim
-    // below its 1 request/second limit.
-    @Synchronized
-    private fun syncLocation(fix: LocationModel) {
-        val (lat, lon) = fix.latitude to fix.longitude
-        val address = resolvePlaceName(lat, lon)
-
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        val update = LocationUpdate(
-            userId    = uid,
-            userName  = displayName,
-            latitude  = lat,
-            longitude = lon,
-            accuracy  = fix.accuracy.toDouble(),
-            address   = address,
-            timestamp = fix.timestamp
-        )
-
-        // ── 1. Live position (overwrite — admin sees current pin) ─────────────
-        val live = lastLive
-        if (GeoUtils.shouldWrite(live?.latitude, live?.longitude, live?.timestamp ?: 0L,
-                lat, lon, fix.timestamp, LIVE_MIN_MOVE_M, LIVE_MAX_INTERVAL_MS)) {
-            lastLive = fix
-            serviceScope.launch {
-                try { locationRepository.saveLiveLocation(update) }
-                catch (e: Exception) { Log.e(TAG, "live_locations write failed: ${e.message}") }
-            }
-        }
-
-        // ── 2. Location history (append — only GPS-quality fixes, only when moved) ──
-        val hist = lastHistory
-        if (fix.accuracy <= HISTORY_MAX_ACCURACY_M &&
-            GeoUtils.shouldWrite(hist?.latitude, hist?.longitude, hist?.timestamp ?: 0L,
-                lat, lon, fix.timestamp, HISTORY_MIN_MOVE_M, HISTORY_MAX_INTERVAL_MS)) {
-            lastHistory = fix
-            serviceScope.launch {
-                try { locationRepository.appendHistory(update) }
-                catch (e: Exception) { Log.e(TAG, "location_history write failed: ${e.message}") }
-            }
-        }
     }
 
     /** Place text for a position; cached and rate-limited by the shared resolver (see PlaceNameResolver). */
@@ -283,20 +266,17 @@ class LocationService : Service() {
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
         val currentlyEnabled = lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
 
-        if (isGpsEnabled && !currentlyEnabled) {
-            if (isOffline()) {
-                // Already without internet, so this is the "everything is off" case
-                if (!bothOffAlerted) {
-                    bothOffAlerted = true
-                    Log.w(TAG, "GPS turned off while offline — sending GPS+internet alert")
-                    sendDeviceAlert(SmsHelper.DeviceAlert.NO_GPS_NO_INTERNET)
-                }
-            } else {
+        when (alerts.gpsChanged(wasOn = isGpsEnabled, isOn = currentlyEnabled, offline = isOffline())) {
+            DeviceAlertLogic.GpsAction.NO_GPS_NO_INTERNET_ALERT -> {
+                Log.w(TAG, "GPS turned off while offline — sending GPS+internet alert")
+                sendDeviceAlert(SmsHelper.DeviceAlert.NO_GPS_NO_INTERNET)
+            }
+            DeviceAlertLogic.GpsAction.GPS_OFF_SMS_AND_SOS -> {
                 Log.w(TAG, "GPS Provider was DISABLED. Triggering SMS Fallback...")
                 triggerGpsDisabledSms()
             }
+            DeviceAlertLogic.GpsAction.NONE -> {}
         }
-        if (currentlyEnabled) bothOffAlerted = false
 
         isGpsEnabled = currentlyEnabled
         updateNotificationStatus(prefs.getLastLocation()?.accuracy)
@@ -311,19 +291,14 @@ class LocationService : Service() {
      */
     private fun onNetworkLost() {
         // Nothing to retry against: stop the timer; the next onAvailable flushes straight away
-        flushRetry?.let { handler.removeCallbacks(it) }
-        flushRetry = null
-        SyncMonitor.clearFailure()
-        broadcastSync()
-        if (!isOffline()) return
-        offlinePolicy.onConnectivity(false, System.currentTimeMillis())
+        flusher.connectionLost()
+        if (!alerts.networkLost(System.currentTimeMillis(), isOffline())) return
         handler.postDelayed({
-            if (isOffline() && offlinePolicy.shouldAlert(System.currentTimeMillis()) && !bothOffAlerted) {
-                val gpsOn = (getSystemService(Context.LOCATION_SERVICE) as LocationManager)
-                    .isProviderEnabled(LocationManager.GPS_PROVIDER)
+            val gpsOn = (getSystemService(Context.LOCATION_SERVICE) as LocationManager)
+                .isProviderEnabled(LocationManager.GPS_PROVIDER)
+            alerts.graceElapsed(System.currentTimeMillis(), isOffline(), gpsOn)?.let { alert ->
                 Log.w(TAG, "Offline for ${OfflineAlertPolicy.DEFAULT_GRACE_MS / 1000}s (GPS on=$gpsOn) — sending alert SMS")
-                if (!gpsOn) bothOffAlerted = true
-                sendDeviceAlert(if (gpsOn) SmsHelper.DeviceAlert.NO_INTERNET else SmsHelper.DeviceAlert.NO_GPS_NO_INTERNET)
+                sendDeviceAlert(alert)
             }
         }, OfflineAlertPolicy.DEFAULT_GRACE_MS + 1_000L)
     }
@@ -373,20 +348,10 @@ class LocationService : Service() {
         }
     }
 
-    private fun getStatusText(accuracy: Float?): String {
-        val networkActive = isNetworkAvailable()
-        val gpsActive = isGpsEnabled
-
-        val mode = when {
-            gpsActive && networkActive -> "A-GPS Mode: ${accuracy?.toInt() ?: "---"}m"
-            gpsActive && !networkActive -> "GPS Mode: ${accuracy?.toInt() ?: "---"}m"
-            !gpsActive && !networkActive -> "SMS Fallback Mode Activated"
-            else -> "GPS Disabled - Network Only"
-        }
-        // Say so in the notification too when something hasn't reached the server yet
-        val unsent = OfflineQueueManager.getPendingSos(this).size + OfflineQueueManager.getPendingReports(this).size
-        return if (unsent > 0) "$mode · $unsent unsent" else mode
-    }
+    private fun getStatusText(accuracy: Float?): String = ServiceStatusText.of(
+        gpsOn = isGpsEnabled, networkOn = isNetworkAvailable(), accuracyM = accuracy,
+        unsent = OfflineQueueManager.getPendingSos(this).size + OfflineQueueManager.getPendingReports(this).size
+    )
 
     private fun updateNotificationStatus(accuracy: Float?) {
         val statusText = getStatusText(accuracy)
@@ -460,7 +425,7 @@ class LocationService : Service() {
         // ── Do ALL heavy work (location, SMS, Firestore) off the main thread ──
         serviceScope.launch {
             // Resolve best available location (null = no fix at all) and its place name
-            val fix = getBestLocation()
+            val fix = bestLocation.resolve()
             Log.d(TAG, "triggerSingleSos location: $fix")
             val place = fix?.let { resolvePlaceName(it.latitude, it.longitude) }
 
@@ -478,128 +443,38 @@ class LocationService : Service() {
         prefs.setEmergencyMode(true)
     }
 
-    /**
-     * Returns the best available fix, or null if there is none at all.
-     * Resolution order:
-     *  1. In-memory currentFix  (freshest live GPS fix)
-     *  2. SharedPrefs last saved fix  (persists across restarts)
-     *  3. FusedLocationProvider.lastLocation  (OS-cached fix)
-     *  4. FusedLocationProvider.getCurrentLocation  (active fix, up to 10 s wait)
-     */
     @Suppress("MissingPermission")
-    private suspend fun getBestLocation(): LocationModel? {
-        // 1. In-memory (set on every onNewLocation callback)
-        currentFix?.let { return it }
+    private suspend fun osCachedLocation(): LocationModel? =
+        withTimeoutOrNull(3_000L) { fusedClient.lastLocation.await() }
+            ?.let { LocationModel(it.latitude, it.longitude, it.accuracy, it.time) }
 
-        // 2. Prefs (survives process death)
-        prefs.getLastLocation()?.let { return it }
-
-        // 3. FusedClient.lastLocation
-        try {
-            val loc = withTimeoutOrNull(3_000L) { fusedClient.lastLocation.await() }
-            if (loc != null) {
-                Log.d(TAG, "getBestLocation: used fused lastLocation")
-                return LocationModel(loc.latitude, loc.longitude, loc.accuracy, loc.time)
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "fused lastLocation failed: ${e.message}")
-        }
-
-        // 4. getCurrentLocation — active fix request (up to 10 s, useful for cold-start)
+    /** An active request for a fix (up to 10 s), saved on the phone when it arrives. */
+    @Suppress("MissingPermission")
+    private suspend fun requestFreshLocation(): LocationModel? {
         val cts = CancellationTokenSource()
         try {
             val loc = withTimeoutOrNull(10_000L) {
                 fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token).await()
-            }
-            if (loc != null) {
-                Log.d(TAG, "getBestLocation: used getCurrentLocation")
-                val fix = LocationModel(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
-                prefs.saveLastLocation(fix)
-                return fix
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "getCurrentLocation failed: ${e.message}")
+            } ?: return null
+            return LocationModel(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
+                .also { prefs.saveLastLocation(it) }
         } finally {
             cts.cancel()
         }
-
-        Log.e(TAG, "getBestLocation: no location available")
-        return null
     }
 
-    // ─── Flush offline queue to Firestore ────────────────────────────────────
-
-    private val flushBackoff = RetryBackoff()
-    @Volatile private var flushing = false
-    /** Something was queued while a flush was already running; go round again when it ends. */
-    @Volatile private var flushAgain = false
-    private var flushRetry: Runnable? = null
+    // ─── Offline queue ───────────────────────────────────────────────────────
+    // The upload and its retries are QueueFlusher's; the service only reacts to the queue changing.
 
     /** An SOS has just been put in the offline queue: show it, and if we are online, try to send it. */
     private fun onSosQueued() {
         broadcastSync()
-        if (isNetworkAvailable()) flushOfflineQueue()
+        if (isNetworkAvailable()) flusher.requestFlush()
     }
 
     /** Tells open screens the queue or its upload state changed so they redraw. */
     private fun broadcastSync() {
         sendBroadcast(Intent(ACTION_SYNC_CHANGED).setPackage(packageName))
         handler.post { updateNotificationStatus(prefs.getLastLocation()?.accuracy) }
-    }
-
-    /**
-     * Uploads the offline queue. On failure while still online it tries again on a growing delay
-     * (see [RetryBackoff]) instead of waiting for the connection to change, which may never happen.
-     */
-    private fun flushOfflineQueue() {
-        if (!OfflineQueueManager.hasPending(this)) {
-            flushBackoff.reset(); SyncMonitor.clearFailure(); broadcastSync()
-            return
-        }
-        if (flushing) { flushAgain = true; return }
-        flushing = true
-        flushRetry?.let { handler.removeCallbacks(it) }
-        flushRetry = null
-        Log.d(TAG, "Flushing offline queue…")
-        broadcastSync()
-        serviceScope.launch {
-            var succeeded = false
-            try {
-                val (sosCount, reportCount) = FirebaseRepository.flushOfflineQueue(this@LocationService)
-                succeeded = true
-                flushBackoff.reset()
-                SyncMonitor.clearFailure()
-                if (sosCount + reportCount > 0) handler.post {
-                    Toast.makeText(
-                        this@LocationService,
-                        "Synced $sosCount offline SOS alert(s) and $reportCount report(s) to admin",
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-            } catch (e: Exception) {
-                Log.e(TAG, "Offline queue flush failed: ${e.message}")
-                handler.post { scheduleFlushRetry() }
-            } finally {
-                flushing = false
-                broadcastSync()
-                // Items queued during this flush weren't in it; send them now (on failure the retry timer handles it)
-                if (flushAgain) {
-                    flushAgain = false
-                    if (succeeded) handler.post { flushOfflineQueue() }
-                }
-            }
-        }
-    }
-
-    private fun scheduleFlushRetry() {
-        if (!isNetworkAvailable()) return   // offline: the connection coming back triggers the flush
-        val delay = flushBackoff.nextDelayMs()
-        SyncMonitor.lastAttemptFailed = true
-        SyncMonitor.retryAtMs = System.currentTimeMillis() + delay
-        Log.d(TAG, "Will retry the offline flush in ${delay / 1000}s")
-        val retry = Runnable { flushRetry = null; if (isNetworkAvailable()) flushOfflineQueue() }
-        flushRetry = retry
-        handler.postDelayed(retry, delay)
-        broadcastSync()
     }
 }

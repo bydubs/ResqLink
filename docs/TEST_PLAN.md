@@ -53,6 +53,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | UI | `DashboardTest` | 20 | Dashboard logic (split out of AdminDashboardActivity): row text, road-time refresh rules, age wording |
 | UI | `NavigationEngineTest` | 37 | Navigation decisions (split out of AdminNavigationActivity): fix filtering, arrival, walking hysteresis, emergency line, off-route and destination-drift reroutes, rerouting, figures, position write throttle |
 | UI | `MainScreenTest` | 24 | Home screen logic (split out of MainActivity): status card priority, reaction to server SOS status, SOS trail, marker style, permission plan |
+| Service | `ServiceLogicTest` | 41 | Location service logic (split out of LocationService): offline-queue flusher and retries, throttled location uploads, device-alert rules, notification text, best-location order |
 | Utils | `PlaceNameResolverTest` | 24 | Nominatim use: reuse within 50 m, cell cache, 1 request/s, one in flight, failure/refusal backoff, response parsing |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
