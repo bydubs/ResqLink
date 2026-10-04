@@ -21,6 +21,7 @@ import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.routing.ReroutePolicy
+import com.rescuecircle.routing.RouteProgress
 import com.rescuecircle.routing.RoutingService
 import com.rescuecircle.utils.ProximityMode
 import com.rescuecircle.utils.nextProximityMode
@@ -380,27 +381,12 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         updateDistanceEta(remaining, etaSec)
     }
 
-    /** Distance along the route from the nearest route point ahead of [current] to its end. */
-    private fun remainingRouteDistance(current: GeoPoint): Double {
-        if (routePoints.isEmpty()) {
-            return distanceBetween(current.latitude, current.longitude, destLat, destLon)
-        }
-        var minDist = Double.MAX_VALUE
-        var nearestIdx = 0
-        routePoints.forEachIndexed { idx, pt ->
-            val d = distanceBetween(current.latitude, current.longitude, pt.latitude, pt.longitude)
-            if (d < minDist) { minDist = d; nearestIdx = idx }
-        }
-        var total = distanceBetween(current.latitude, current.longitude,
-            routePoints[nearestIdx].latitude, routePoints[nearestIdx].longitude)
-        for (i in nearestIdx until routePoints.size - 1) {
-            total += distanceBetween(
-                routePoints[i].latitude, routePoints[i].longitude,
-                routePoints[i + 1].latitude, routePoints[i + 1].longitude
-            )
-        }
-        return total
-    }
+    /** Distance still to travel along the route (see [RouteProgress.remainingDistance]); straight line if there is no route. */
+    private fun remainingRouteDistance(current: GeoPoint): Double =
+        RouteProgress.remainingDistance(routePairs(), current.latitude, current.longitude)
+            ?: distanceBetween(current.latitude, current.longitude, destLat, destLon)
+
+    private fun routePairs() = routePoints.map { it.latitude to it.longitude }
 
     /** Periodically push the responder's live position so the reporter's app shows real movement. */
     private fun writeResponderPositionIfDue() {
@@ -422,24 +408,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     }
 
     private fun updateInstruction(current: GeoPoint) {
-        if (routePoints.isEmpty()) return
-        // Find nearest route point
-        var minDist = Double.MAX_VALUE
-        var nearestIdx = 0
-        routePoints.forEachIndexed { idx, pt ->
-            val d = distanceBetween(current.latitude, current.longitude, pt.latitude, pt.longitude)
-            if (d < minDist) { minDist = d; nearestIdx = idx }
-        }
-        // Look ahead 5 points for direction hint
-        val lookAhead = minOf(nearestIdx + 5, routePoints.size - 1)
-        if (lookAhead > nearestIdx) {
-            val next = routePoints[lookAhead]
-            val bearing = GeoUtils.bearingDegrees(current.latitude, current.longitude,
-                next.latitude, next.longitude)
-            val distToNext = distanceBetween(current.latitude, current.longitude,
-                next.latitude, next.longitude)
-            b.tvNavInstruction.text = "${GeoUtils.compassDirection(bearing)} (${distToNext.toInt()}m)"
-        }
+        val hint = RouteProgress.nextHint(routePairs(), current.latitude, current.longitude) ?: return
+        b.tvNavInstruction.text = "${GeoUtils.compassDirection(hint.bearingDeg)} (${hint.distM.toInt()}m)"
     }
 
     /** Draws (replacing any previous instance) a live dashed line from [current] straight to the destination. */
@@ -562,19 +532,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     private fun distanceBetween(lat1: Double, lon1: Double, lat2: Double, lon2: Double): Double =
         GeoUtils.distanceMeters(lat1, lon1, lat2, lon2)
 
-    private fun distanceToRoute(lat: Double, lon: Double): Double {
-        if (routePoints.size < 2) return 0.0
-        var minDist = Double.MAX_VALUE
-        for (i in 0 until routePoints.size - 1) {
-            val d = GeoUtils.pointToSegmentDistanceMeters(
-                lat, lon,
-                routePoints[i].latitude,     routePoints[i].longitude,
-                routePoints[i+1].latitude,   routePoints[i+1].longitude
-            )
-            if (d < minDist) minDist = d
-        }
-        return minDist
-    }
+    private fun distanceToRoute(lat: Double, lon: Double): Double =
+        RouteProgress.distanceToRoute(routePairs(), lat, lon)
 
     private fun stopLocationUpdates() {
         try { locationManager.removeUpdates(this) } catch (_: Exception) {}
