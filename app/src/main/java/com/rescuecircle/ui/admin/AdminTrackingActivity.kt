@@ -32,7 +32,7 @@ import kotlin.coroutines.resume
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import com.rescuecircle.map.MapConfig
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
@@ -129,11 +129,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().apply {
-            userAgentValue = packageName
-            osmdroidBasePath = getExternalFilesDir(null)
-            osmdroidTileCache = java.io.File(getExternalFilesDir(null), "osmdroid")
-        }
+        MapConfig.apply(this)
         b = ActivityAdminTrackingBinding.inflate(layoutInflater)
         setContentView(b.root)
 
@@ -508,7 +504,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // ─── Map setup ───────────────────────────────────────────────────────────
 
     private fun setupMap() {
-        b.trackingMapView.setTileSource(TileSourceFactory.MAPNIK)
+        b.trackingMapView.setTileSource(MapConfig.tileSource)
         b.trackingMapView.setMultiTouchControls(true)
         b.trackingMapView.controller.setZoom(13.0)
         // Don't center on hardcoded coords — wait for real incident to load

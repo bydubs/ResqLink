@@ -39,7 +39,7 @@ import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import com.rescuecircle.map.MapConfig
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
@@ -107,7 +107,7 @@ class AdminDashboardActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().userAgentValue = packageName
+        MapConfig.apply(this)
         b = ActivityAdminDashboardBinding.inflate(layoutInflater)
         setContentView(b.root)
 
@@ -398,7 +398,7 @@ class AdminDashboardActivity : AppCompatActivity() {
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setupMap() {
-        b.adminMapView.setTileSource(TileSourceFactory.MAPNIK)
+        b.adminMapView.setTileSource(MapConfig.tileSource)
         b.adminMapView.setMultiTouchControls(true)
         b.adminMapView.controller.setZoom(13.0)
         b.adminMapView.controller.setCenter(GeoPoint(14.5580, 121.0650)) // Taguig, until an incident or the admin's position moves it

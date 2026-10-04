@@ -16,6 +16,7 @@ object NotificationHelper {
 
     const val CHANNEL_SERVICE  = "rescue_service"
     const val CHANNEL_SOS      = "rescue_sos"
+    const val CHANNEL_DOWNLOAD = "rescue_download"
     const val NOTIF_SERVICE_ID = 1001
     const val NOTIF_SOS_ID     = 1002
 
@@ -26,6 +27,10 @@ object NotificationHelper {
             nm.createNotificationChannel(NotificationChannel(
                 CHANNEL_SERVICE, "Location Tracking", NotificationManager.IMPORTANCE_LOW
             ).apply { description = "Background GPS tracking" })
+            // Offline map download progress
+            nm.createNotificationChannel(NotificationChannel(
+                CHANNEL_DOWNLOAD, "Offline Map Download", NotificationManager.IMPORTANCE_LOW
+            ).apply { description = "Progress while saving the map for offline use" })
             // High-priority SOS alerts
             nm.createNotificationChannel(NotificationChannel(
                 CHANNEL_SOS, "Emergency Alerts", NotificationManager.IMPORTANCE_HIGH

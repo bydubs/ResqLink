@@ -148,6 +148,35 @@
 
             </LinearLayout>
 
+            <!-- Offline Map Row -->
+            <LinearLayout
+                android:id="@+id/rowOfflineMap"
+                android:layout_width="match_parent"
+                android:layout_height="56dp"
+                android:orientation="horizontal"
+                android:gravity="center_vertical"
+                android:paddingStart="16dp"
+                android:paddingEnd="16dp"
+                android:layout_marginStart="16dp"
+                android:layout_marginEnd="16dp"
+                android:layout_marginTop="8dp"
+                android:background="@drawable/bg_settings_row"
+                android:clickable="true"
+                android:focusable="true">
+
+                <FrameLayout android:layout_width="28dp" android:layout_height="28dp" android:background="@drawable/bg_settings_icon_green" android:layout_marginEnd="12dp">
+                    <ImageView android:layout_width="16dp" android:layout_height="16dp" android:layout_gravity="center" android:src="@drawable/ic_map" app:tint="#4CAF50" />
+                </FrameLayout>
+
+                <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Offline Map" android:textColor="#FFFFFF" android:textSize="13sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Save Metro Manila for use without signal" android:textColor="#555555" android:textSize="11sp" android:layout_marginTop="1dp" />
+                </LinearLayout>
+
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#444444" android:textSize="20sp" />
+
+            </LinearLayout>
+
             <!-- Notifications Section -->
             <TextView
                 android:layout_width="wrap_content"

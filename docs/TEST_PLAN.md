@@ -48,6 +48,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Utils | `SmsParsingEdgeCasesTest` | 11 | Incoming SOS text parsing: hemispheres, lookalike numbers, names, several coordinates |
 | Model | `SyncStatusTest` | 12 | Pending-sync state and wording: waiting for network, sending, retrying, counts |
 | Utils | `RetryBackoffTest` | 4 | Upload retry delays: 5 s doubling to a 5 minute cap, reset on success |
+| Map | `OfflineMapTest` | 21 | Offline map: tile maths, Metro Manila size, polite downloader (rate, resume, retries, refusal stop, cancel) |
 | Utils | `PlaceNameResolverTest` | 24 | Nominatim use: reuse within 50 m, cell cache, 1 request/s, one in flight, failure/refusal backoff, response parsing |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
@@ -158,6 +159,13 @@ Result column: Pass / Fail / Blocked. Record the build (commit hash) and date wi
 | NAV-03 | Walking mode | Get within the close-range threshold | Switches to the direct line; only switches back after the wider exit distance |
 | NAV-04 | Responder position | Drive or walk during navigation | The user's app shows the responder position updating |
 | NAV-05 | Mark done in navigation | Tap Mark Done | Incident completed, updates stop, screen closes |
+| MAP-01 | Offline map: screen | Settings → Offline map (user and admin) | Shows Standard and Detailed with tile count, size and time estimates; "Not saved yet." |
+| MAP-02 | Offline map: download | Choose Standard, Wi-Fi only on, tap Download and confirm | Notification with progress; the screen shows "N of 1,570 tiles"; about 2 tiles a second; ends "Done" |
+| MAP-03 | Offline map: Wi-Fi only | With mobile data only and Wi-Fi only on, tap Download | "Connect to Wi-Fi first…"; nothing starts |
+| MAP-04 | Offline map: resume | Start a download, switch to airplane mode, then back; tap Resume | Pauses ("waiting for a connection"); Resume continues without re-downloading saved tiles |
+| MAP-05 | Offline map: use | After Done, turn on airplane mode and open the user home map and admin Dashboard/Tracking, scroll and zoom around Manila at zoom 12 to 15 | Map tiles show everywhere in Metro Manila, on the user and admin sides |
+| MAP-06 | Offline map: delete | Tap Delete saved map and confirm | Tile count returns to 0; the built-in Taguig pack still shows offline |
+| MAP-07 | Offline map: stop | Tap Stop (or the notification's Stop) during a download | It stops; Resume is offered |
 
 ## 6. Non-functional and security checks
 

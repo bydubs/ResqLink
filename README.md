@@ -46,6 +46,13 @@ user data, per `firestore.rules`) until approved. Approve in the Firebase consol
   OSRM via OSMBonusPack. The default OSRM server is a rate-limited public service; for real use,
   self-host OSRM with the Philippines extract from Geofabrik and set `OSRM_BASE_URL`, e.g.
   `http://your-host:5000/route/v1/driving/`.
+- **Offline map download** (Settings → Offline map, user and admin): saves Metro Manila (zoom 12–15, about
+  1,600 tiles / 24 MB, or down to zoom 16, about 6,000 tiles / 90 MB) into the same tile cache every map
+  screen reads. It runs as a foreground service, fetches **2 tiles a second one at a time**, resumes after
+  a stop, is Wi-Fi-only by default, and stops at once if the tile server answers 429/403. Note:
+  openstreetmap.org's tile policy says bulk download for offline use is not permitted on its servers; this
+  is for a demo. For a real release use a tile source that allows offline use (your own server, a paid
+  provider) by changing `MapConfig.tileSource` and `OsmTileFetcher`.
 - **Offline fallback** (`routing/graph/`): if no router can be reached, the app runs its own **A\*** on a
   road network bundled in the APK (`assets/road_graph/taguig.rcg`, ~0.7 MB, covering the same area as the
   offline map tiles). One-way streets are obeyed; travel times use modest city speeds with no live

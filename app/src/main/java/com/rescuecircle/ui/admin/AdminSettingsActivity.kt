@@ -34,6 +34,11 @@ class AdminSettingsActivity : AppCompatActivity() {
             Toast.makeText(this, if (on) "Response updates ON" else "Response updates OFF", Toast.LENGTH_SHORT).show()
         }
 
+        // Offline map
+        b.rowOfflineMap.setOnClickListener {
+            startActivity(Intent(this, com.rescuecircle.ui.OfflineMapActivity::class.java))
+        }
+
         // Admin ID - show UID
         b.rowAdminId.setOnClickListener {
             val uid = FirebaseRepository.currentUser?.uid ?: "Not logged in"

@@ -28,7 +28,7 @@ import com.rescuecircle.utils.ProximityMode
 import com.rescuecircle.utils.nextProximityMode
 import kotlinx.coroutines.launch
 import org.osmdroid.config.Configuration
-import org.osmdroid.tileprovider.tilesource.TileSourceFactory
+import com.rescuecircle.map.MapConfig
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
@@ -121,11 +121,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Configuration.getInstance().apply {
-            userAgentValue = packageName
-            osmdroidBasePath = getExternalFilesDir(null)
-            osmdroidTileCache = java.io.File(getExternalFilesDir(null), "osmdroid")
-        }
+        MapConfig.apply(this)
         b = ActivityAdminNavigationBinding.inflate(layoutInflater)
         setContentView(b.root)
 
@@ -249,7 +245,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     }
 
     private fun setupMap() {
-        b.navMapView.setTileSource(TileSourceFactory.MAPNIK)
+        b.navMapView.setTileSource(MapConfig.tileSource)
         b.navMapView.setMultiTouchControls(true)
         b.navMapView.controller.setZoom(17.0)
         b.navMapView.controller.setCenter(GeoPoint(currentLat, currentLon))

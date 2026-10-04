@@ -18,6 +18,7 @@ import androidx.lifecycle.lifecycleScope
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
 import com.rescuecircle.R
+import com.rescuecircle.map.MapConfig
 import com.rescuecircle.databinding.ActivityMainBinding
 import com.rescuecircle.databinding.DialogSosConfirmBinding
 import com.rescuecircle.model.SosStatus
@@ -192,17 +193,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupMap() {
-        val tileDir = File(getExternalFilesDir(null), "osm_tiles")
-        if (tileDir.exists()) {
-            Configuration.getInstance().osmdroidTileCache = tileDir
-            Configuration.getInstance().osmdroidBasePath = tileDir
-        }
-
-        val offlineSource = XYTileSource(
-            "OpenStreetMap Public Transport", 
-            0, 18, 256, ".png", 
-            arrayOf("https://tile.openstreetmap.org/")
-        )
+        // The bundled pack was copied just before this; use the shared map setup (see MapConfig)
+        MapConfig.apply(this, copyBundledPack = false)
+        val offlineSource = MapConfig.tileSource
 
         b.mapView.apply {
             setTileSource(offlineSource)

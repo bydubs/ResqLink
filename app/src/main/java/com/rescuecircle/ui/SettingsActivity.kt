@@ -40,6 +40,9 @@ class SettingsActivity : AppCompatActivity() {
             Toast.makeText(this, if (isChecked) "Privacy ON" else "Privacy OFF", Toast.LENGTH_SHORT).show()
         }
 
+        // Offline map
+        b.rowOfflineMap.setOnClickListener { startActivity(Intent(this, OfflineMapActivity::class.java)) }
+
         // Logout button
         b.btnLogOut.setOnClickListener {
             prefs.setEmergencyMode(false)
