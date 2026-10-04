@@ -3,6 +3,7 @@ package com.rescuecircle.ui.admin.tracking
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.utils.AgeText
 import android.util.Log
 
 /** One incident (report or SOS) as the Tracking screen shows it, with its display text worked out. */
@@ -71,11 +72,7 @@ data class TrackingIncident(
         }
 
         /** "45s ago", "12m ago", "3h ago". */
-        fun ageText(agoMs: Long): String = when {
-            agoMs < 60_000    -> "${agoMs / 1000}s ago"
-            agoMs < 3_600_000 -> "${agoMs / 60_000}m ago"
-            else              -> "${agoMs / 3_600_000}h ago"
-        }
+        fun ageText(agoMs: Long): String = AgeText.ago(agoMs)
     }
 }
 

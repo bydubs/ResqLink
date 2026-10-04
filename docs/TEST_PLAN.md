@@ -50,6 +50,7 @@ There are currently **no automated UI (Espresso) tests, no automated tests of `f
 | Utils | `RetryBackoffTest` | 4 | Upload retry delays: 5 s doubling to a 5 minute cap, reset on success |
 | Map | `OfflineMapTest` | 21 | Offline map: tile maths, Metro Manila size, polite downloader (rate, resume, retries, refusal stop, cancel) |
 | UI | `TrackingTest` | 43 | Tracking screen logic (split out of AdminTrackingActivity): incident list and loader, route selection buttons, route info line, following the reporter |
+| UI | `DashboardTest` | 20 | Dashboard logic (split out of AdminDashboardActivity): row text, road-time refresh rules, age wording |
 | Utils | `PlaceNameResolverTest` | 24 | Nominatim use: reuse within 50 m, cell cache, 1 request/s, one in flight, failure/refusal backoff, response parsing |
 | Navigation | `ProximityModeTest` | 10 | Road route vs walking switch, including the hysteresis at the boundary |
 | SMS | `SmsHelperTest` | 9 | SMS text format and coordinates formatting |
