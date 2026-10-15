@@ -16,6 +16,7 @@ import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.LiveLocation
 import com.rescuecircle.model.NavigationRequest
 import com.rescuecircle.model.Report
+import com.rescuecircle.model.ResponderOrder
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
@@ -31,6 +32,7 @@ import com.rescuecircle.ui.admin.tracking.RoutePlan
 import com.rescuecircle.ui.admin.tracking.RouteSelection
 import com.rescuecircle.ui.admin.tracking.TrackingIncident
 import com.rescuecircle.ui.admin.tracking.TrackingMap
+import com.rescuecircle.ui.admin.dashboard.ResponderLocation
 import com.rescuecircle.utils.GeoUtils
 import com.rescuecircle.utils.shouldSuggestWalkMode
 import kotlinx.coroutines.Job
@@ -87,6 +89,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private var autoRouteKey: String? = null
 
     private var adminUpdatesStarted = false
+    // Where the responder was when the list was last ordered nearest-first, so small GPS jitter
+    // doesn't keep reshuffling the cards
+    private var rankedAt: Pair<Double, Double>? = null
 
     // Drops requests that pass their 95 minutes while the screen is open, as the dashboard does
     private val expiryHandler = Handler(Looper.getMainLooper())
@@ -127,9 +132,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     override fun onLocationReady() {
         if (!adminUpdatesStarted) {
             adminUpdatesStarted = true
-            gps.seedLastKnown { map.showAdmin(gps.lat, gps.lon) }
+            gps.seedLastKnown { map.showAdmin(gps.lat, gps.lon); reRankIncidents() }
             gps.start {
                 map.showAdmin(gps.lat, gps.lon)
+                reRankIncidents()
                 tryAutoRoute()   // the first GPS fix may be what the selected incident was waiting for
                 checkWalkModeProximity()
             }
@@ -160,7 +166,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                     dashboardLon = intent.getDoubleExtra("sos_lon", 0.0)
                 )
                 incidents.clear()
-                incidents.addAll(list)
+                incidents.addAll(rankedForResponder(list, pinnedId = intent.getStringExtra("report_id")))
                 populatePickers()
             } catch (e: Exception) {
                 Log.e("AdminTracking", "loadIncidents failed: ${e.message}")
@@ -171,6 +177,31 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 clearDetailCard()
             }
         }
+    }
+
+    /** [list] nearest the responder first once there is a GPS fix; otherwise as given (newest first). */
+    private fun rankedForResponder(list: List<TrackingIncident>, pinnedId: String? = null): List<TrackingIncident> {
+        if (!gps.hasFix) return list
+        rankedAt = gps.lat to gps.lon
+        return ResponderOrder.nearestFirst(list, gps.lat, gps.lon, pinnedId) { it.report }
+    }
+
+    /**
+     * Re-orders the cards when the responder's position first arrives or has moved a good way,
+     * keeping the selected incident selected (and its route as it is) — only the cards move.
+     */
+    private fun reRankIncidents() {
+        if (!gps.hasFix || incidents.size < 2) return
+        val at = rankedAt
+        if (at != null && GeoUtils.distanceMeters(at.first, at.second, gps.lat, gps.lon) < ResponderLocation.RERANK_DISTANCE_M) return
+        val before = incidents.map { it.docId }
+        val ranked = rankedForResponder(incidents.toList())
+        if (ranked.map { it.docId } == before) return
+        incidents.clear()
+        incidents.addAll(ranked)
+        renderPickers()
+        selectedIdx = incidents.indexOfFirst { it.docId == selectedDocId }
+        highlightPicker(selectedIdx)
     }
 
     /** Removes incidents that have just expired from the list, keeping the rest as they are. */

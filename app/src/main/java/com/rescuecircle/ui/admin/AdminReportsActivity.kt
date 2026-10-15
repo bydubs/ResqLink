@@ -20,9 +20,11 @@ import com.rescuecircle.databinding.ActivityAdminReportsBinding
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.ResponderOrder
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
+import com.rescuecircle.ui.admin.dashboard.ResponderLocation
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -40,6 +42,8 @@ class AdminReportsActivity : AppCompatActivity() {
     private lateinit var adapter: ReportAdapter
     private var loadJob: Job? = null
     private var reportsSubscription: Subscription? = null
+    // The responder's position, to list open reports nearest first; stays null without permission
+    private val responder by lazy { ResponderLocation(this) }
 
     // Drops requests that pass their 95 minutes while the screen is open, as the dashboard does
     private val expiryHandler = Handler(Looper.getMainLooper())
@@ -87,12 +91,34 @@ class AdminReportsActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         loadReports()
+        responder.start { reRank() }
         expiryHandler.postDelayed(expiryTick, Report.EXPIRY_CHECK_MS)
     }
 
     override fun onPause() {
         super.onPause()
+        responder.stop()
         expiryHandler.removeCallbacks(expiryTick)
+    }
+
+    /**
+     * [list] with open reports nearest the responder first and finished ones below, once the
+     * position is known. The Completed filter is history, so it keeps its newest-first order.
+     */
+    private fun ranked(list: List<Report>): List<Report> {
+        val lat = responder.lat ?: return list
+        val lon = responder.lon ?: return list
+        if (currentFilter == ReportFilter.COMPLETED) return list
+        return ResponderOrder.nearestFirst(list, lat, lon) { it }
+    }
+
+    /** Re-orders the list when the responder's position arrives or changes a good way. */
+    private fun reRank() {
+        if (selectionMode || reports.size < 2) return   // don't shift rows under a selection in progress
+        val ranked = ranked(reports.toList())
+        if (ranked.map { it.id } == reports.map { it.id }) return
+        reports.clear(); reports.addAll(ranked)
+        adapter.notifyDataSetChanged()
     }
 
     /** Removes unattended reports that have just passed [Report.EXPIRY_MS]; finished ones never expire. */
@@ -199,7 +225,7 @@ class AdminReportsActivity : AppCompatActivity() {
             try {
                 val now = System.currentTimeMillis()
                 val loaded = repository.getReports(currentFilter).filterNot { it.isExpired(now) }
-                reports.clear(); reports.addAll(loaded)
+                reports.clear(); reports.addAll(ranked(loaded))
 
                 b.reportsLoading.visibility = View.GONE
                 if (reports.isEmpty()) { b.tvNoReports.visibility = View.VISIBLE }
