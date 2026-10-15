@@ -101,6 +101,12 @@ class DashboardTest {
         assertEquals(1, calls)
     }
 
+    @Test fun etasAreMarkedApproximateWhenTheSourceSaysSo() {
+        assertFalse(etas.approximate)
+        runBlocking { etas.refresh(listOf(report("a")), 14.55, 121.0, { true }) { _, _, to -> List(to.size) { 60.0 } } }
+        assertTrue(etas.approximate)
+    }
+
     @Test fun nearestIncidentsComeFirstInTheRequest() {
         val near = report("near", lat = 14.551, lon = 121.0); val far = report("far", lat = 14.70, lon = 121.0)
         val seen = mutableListOf<List<Pair<Double, Double>>>()

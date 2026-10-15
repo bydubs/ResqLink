@@ -10,13 +10,19 @@ class ChainedTravelTimeProvider(
     private val providers: List<TravelTimeProvider>
 ) : TravelTimeProvider {
 
+    @Volatile override var lastAnswerApproximate: Boolean = false
+        private set
+
     override suspend fun durationsFrom(
         fromLat: Double, fromLon: Double,
         destinations: List<Pair<Double, Double>>
     ): List<Double?>? {
         for (provider in providers) {
             val result = provider.durationsFrom(fromLat, fromLon, destinations)
-            if (result != null) return result
+            if (result != null) {
+                lastAnswerApproximate = provider.lastAnswerApproximate
+                return result
+            }
         }
         return null
     }

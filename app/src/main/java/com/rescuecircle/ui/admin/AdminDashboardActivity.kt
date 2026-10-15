@@ -154,7 +154,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         val lat = responder.lat ?: return ""
         val lon = responder.lon ?: return ""
         val m = r.distanceFromM(lat, lon) ?: return ""
-        val eta = etas.etaByKey[r.key]?.let { " · " + RouteFormat.formatDuration(it) } ?: ""
+        val eta = etas.etaByKey[r.key]?.let { " · " + (if (etas.approximate) "~" else "") + RouteFormat.formatDuration(it) } ?: ""
         return " · " + RouteFormat.formatDistance(m) + eta
     }
 
@@ -164,7 +164,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         val lon = responder.lon ?: return
         etaJob?.cancel()
         etaJob = lifecycleScope.launch {
-            val changed = etas.refresh(allSos + allReports + pendingSos, lat, lon) { fromLat, fromLon, to ->
+            val changed = etas.refresh(allSos + allReports + pendingSos, lat, lon, { routing.travelTimesApproximate }) { fromLat, fromLon, to ->
                 routing.travelTimesFrom(fromLat, fromLon, to)
             }
             if (changed) { renderSosList(); renderDashboard() }

@@ -7,6 +7,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -164,5 +165,25 @@ class LocalTravelTimesTest {
         val start = g.nearestNode(14.5505, 121.0513, 500.0)!!
         val goal = g.nearestNode(incidents[0].first, incidents[0].second, 500.0)!!
         assertEquals(AStar.shortestPath(g, start, goal)!!.durationSec, r[0]!!, 1e-6)
+    }
+
+    @Test fun chainReportsWhetherTheAnsweringProviderIsApproximate() = runBlocking {
+        fun stub(approx: Boolean, answers: Boolean) = object : TravelTimeProvider {
+            override val lastAnswerApproximate = approx
+            override suspend fun durationsFrom(fromLat: Double, fromLon: Double, destinations: List<Pair<Double, Double>>) =
+                if (answers) destinations.map { 1.0 } else null
+        }
+        val online = stub(approx = false, answers = true)
+        val offline = stub(approx = true, answers = true)
+        val down = stub(approx = false, answers = false)
+
+        val live = ChainedTravelTimeProvider(listOf(online, offline))
+        live.durationsFrom(14.5, 121.0, listOf(14.6 to 121.1))
+        assertFalse(live.lastAnswerApproximate)
+
+        val fallback = ChainedTravelTimeProvider(listOf(down, offline))
+        fallback.durationsFrom(14.5, 121.0, listOf(14.6 to 121.1))
+        assertTrue(fallback.lastAnswerApproximate)
+        assertTrue(LocalGraphTravelTimeProvider { null }.lastAnswerApproximate)
     }
 }

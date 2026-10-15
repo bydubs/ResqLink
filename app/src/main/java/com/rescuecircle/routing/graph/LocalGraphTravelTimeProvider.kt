@@ -15,6 +15,8 @@ class LocalGraphTravelTimeProvider(
     private val graphSource: () -> RoadGraph?
 ) : TravelTimeProvider {
 
+    override val lastAnswerApproximate: Boolean get() = true
+
     override suspend fun durationsFrom(
         fromLat: Double, fromLon: Double,
         destinations: List<Pair<Double, Double>>

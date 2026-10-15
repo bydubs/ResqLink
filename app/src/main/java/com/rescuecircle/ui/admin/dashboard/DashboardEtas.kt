@@ -19,6 +19,10 @@ class DashboardEtas(private val clock: () -> Long = System::currentTimeMillis) {
     var etaByKey: Map<String, Double> = emptyMap()
         private set
 
+    /** True when the stored ETAs are offline estimates (no live traffic), so they should be shown as approximate. */
+    var approximate: Boolean = false
+        private set
+
     private var keys: Set<String> = emptySet()
     private var origin: Pair<Double, Double>? = null
     private var fetchedAt = 0L
@@ -31,6 +35,7 @@ class DashboardEtas(private val clock: () -> Long = System::currentTimeMillis) {
     suspend fun refresh(
         incidents: List<Report>,
         lat: Double, lon: Double,
+        isApproximate: () -> Boolean = { false },
         fetch: suspend (Double, Double, List<Pair<Double, Double>>) -> List<Double?>?
     ): Boolean {
         val now = clock()
@@ -39,6 +44,7 @@ class DashboardEtas(private val clock: () -> Long = System::currentTimeMillis) {
 
         val durations = fetch(lat, lon, candidates.map { it.latitude!! to it.longitude!! }) ?: return false
         etaByKey = candidates.zip(durations).mapNotNull { (r, d) -> d?.let { r.key to it } }.toMap()
+        approximate = isApproximate()
         keys = candidates.map { it.key }.toSet()
         origin = lat to lon
         fetchedAt = clock()

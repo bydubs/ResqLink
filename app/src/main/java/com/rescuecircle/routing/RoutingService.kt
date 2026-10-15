@@ -78,6 +78,9 @@ class RoutingService(
         destinations: List<Pair<Double, Double>>
     ): List<Double?>? = travelTimes?.durationsFrom(fromLat, fromLon, destinations)
 
+    /** True when the latest [travelTimesFrom] answer was an offline estimate. */
+    val travelTimesApproximate: Boolean get() = travelTimes?.lastAnswerApproximate ?: false
+
     /** Straight line, no network. */
     fun directRoute(
         fromLat: Double, fromLon: Double,
