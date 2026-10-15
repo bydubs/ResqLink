@@ -20,6 +20,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 class RoutingService(
     private val providers: List<RouteProvider>,
     private val alternativeProvider: AlternativeRouteProvider? = null,
+    private val offlineAlternativeProvider: AlternativeRouteProvider? = null,
     private val direct: DirectLineRouteProvider = DirectLineRouteProvider(),
     private val travelTimes: TravelTimeProvider? = null,
     private val cache: RouteCache? = null
@@ -53,15 +54,22 @@ class RoutingService(
         return saved
     }
 
-    /** A second, different road route, or null if unavailable. */
+    /**
+     * A second, different road route, or null if unavailable. The offline alternative is only
+     * used when the main route is itself offline ([mainSource] is [LocalGraphRouteProvider.SOURCE]):
+     * its times use different assumed speeds from a live router's, so the two can't be compared.
+     */
     suspend fun getAlternativeRoute(
         fromLat: Double, fromLon: Double,
-        toLat: Double, toLon: Double
+        toLat: Double, toLon: Double,
+        mainSource: String? = null
     ): RouteResult? {
         if (!hasDestination(toLat, toLon)) return null
-        return alternativeProvider
-            ?.alternativeRoute(fromLat, fromLon, toLat, toLon)
-            ?.connectedTo(fromLat, fromLon, toLat, toLon)
+        val alt = alternativeProvider?.alternativeRoute(fromLat, fromLon, toLat, toLon)
+            ?: if (mainSource == LocalGraphRouteProvider.SOURCE) {
+                offlineAlternativeProvider?.alternativeRoute(fromLat, fromLon, toLat, toLon)
+            } else null
+        return alt?.connectedTo(fromLat, fromLon, toLat, toLon)
     }
 
     /** Road seconds to each of [destinations], or null if unavailable (see [TravelTimeProvider]). */
@@ -98,6 +106,7 @@ class RoutingService(
             return RoutingService(
                 providers = listOf(ors, osrm, local),
                 alternativeProvider = ors,
+                offlineAlternativeProvider = local,
                 // Road times to rank incidents: OSRM when online, otherwise the bundled road map
                 travelTimes = ChainedTravelTimeProvider(listOf(
                     OsrmTableProvider(BuildConfig.OSRM_BASE_URL),

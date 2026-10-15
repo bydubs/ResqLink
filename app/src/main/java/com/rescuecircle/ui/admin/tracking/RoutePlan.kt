@@ -62,7 +62,7 @@ class RoutePlan(
 class RouteFetcher(private val routing: RoutingService) {
     suspend fun fetch(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): RoutePlan {
         val main = routing.getRoute(fromLat, fromLon, toLat, toLon)
-        val alt = routing.getAlternativeRoute(fromLat, fromLon, toLat, toLon)
+        val alt = routing.getAlternativeRoute(fromLat, fromLon, toLat, toLon, main?.source)
         // The direct line needs no network call and never fails — always offered
         val direct = routing.directRoute(fromLat, fromLon, toLat, toLon)
         return RoutePlan(main, alt, direct, RouteChoice.recommend(main, alt))

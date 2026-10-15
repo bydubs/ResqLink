@@ -60,6 +60,23 @@ class RoadGraph(
         }
     }
 
+    /** The node each edge leaves from (the inverse of the compressed-row layout). */
+    val edgeFrom: IntArray = IntArray(edgeTo.size).also { from ->
+        for (n in 0 until nodeCount) for (e in edgeStart[n] until edgeStart[n + 1]) from[e] = n
+    }
+
+    /** Seconds to drive each edge at its road class's assumed speed, before any turn costs. */
+    val edgeSeconds: FloatArray = FloatArray(edgeTo.size) { e ->
+        (edgeLengthM[e] / (RoadClass.kmh(edgeClass[e].toInt()) / 3.6)).toFloat()
+    }
+
+    /** Compass bearing in degrees [0, 360) in which each edge leaves its start node. */
+    val edgeBearing: FloatArray = FloatArray(edgeTo.size) { e ->
+        val a = edgeFrom[e]
+        val b = edgeTo[e]
+        GeoUtils.bearingDegrees(lat[a], lon[a], lat[b], lon[b]).toFloat()
+    }
+
     // ── Nearest-node lookup ─────────────────────────────────────────────────
 
     private val grid: HashMap<Long, IntArray> by lazy {

@@ -18,19 +18,23 @@ import kotlin.random.Random
 
 class RoadGraphTest {
 
-    /** Plain Dijkstra on the same costs, as an independent check on A*'s answers. */
+    /** Plain Dijkstra over edges on the same costs (driving time plus turns), as an independent check on A*. */
     private fun dijkstraSeconds(g: RoadGraph, from: Int, to: Int): Double? {
-        val dist = DoubleArray(g.nodeCount) { Double.POSITIVE_INFINITY }
-        dist[from] = 0.0
+        if (from == to) return 0.0
+        val dist = DoubleArray(g.edgeCount) { Double.POSITIVE_INFINITY }
         val q = PriorityQueue<Pair<Double, Int>>(compareBy { it.first })
-        q.add(0.0 to from)
+        for (e in g.edgeStart[from] until g.edgeStart[from + 1]) {
+            dist[e] = g.edgeSeconds[e].toDouble()
+            q.add(dist[e] to e)
+        }
         while (q.isNotEmpty()) {
-            val (d, n) = q.poll()
-            if (d > dist[n]) continue
+            val (d, e) = q.poll()
+            if (d > dist[e]) continue
+            val n = g.edgeTo[e]
             if (n == to) return d
-            for (e in g.edgeStart[n] until g.edgeStart[n + 1]) {
-                val nd = d + g.edgeLengthM[e] / (RoadClass.kmh(g.edgeClass[e].toInt()) / 3.6)
-                if (nd < dist[g.edgeTo[e]]) { dist[g.edgeTo[e]] = nd; q.add(nd to g.edgeTo[e]) }
+            for (next in g.edgeStart[n] until g.edgeStart[n + 1]) {
+                val nd = d + TurnCost.seconds(g, e, next) + g.edgeSeconds[next]
+                if (nd < dist[next]) { dist[next] = nd; q.add(nd to next) }
             }
         }
         return null
