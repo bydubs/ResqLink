@@ -47,8 +47,21 @@ android {
         buildConfigField "String", "OSRM_BASE_URL",    "\"${osrmBaseUrl}\""
     }
 
+    signingConfigs {
+        release {
+            def storePath = readSecret("KEYSTORE_PATH", "KEYSTORE_PATH", "")
+            if (!storePath.isEmpty()) {
+                storeFile rootProject.file(storePath)
+                storePassword readSecret("KEYSTORE_PASSWORD", "KEYSTORE_PASSWORD", "")
+                keyAlias readSecret("KEY_ALIAS", "KEY_ALIAS", "")
+                keyPassword readSecret("KEY_PASSWORD", "KEY_PASSWORD", "")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
