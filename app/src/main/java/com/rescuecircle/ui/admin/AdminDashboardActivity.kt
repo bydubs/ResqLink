@@ -41,8 +41,6 @@ class AdminDashboardActivity : AppCompatActivity() {
     private companion object {
         /** Most incidents listed at all (the map still shows the same ones). */
         const val MAX_LISTED_INCIDENTS = 30
-        /** How often the lists are re-checked for requests that have just passed their 95 minutes. */
-        const val EXPIRY_TICK_MS = 60_000L
     }
     private lateinit var b: ActivityAdminDashboardBinding
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
@@ -72,7 +70,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         override fun run() {
             renderSosList()
             renderDashboard()
-            expiryHandler.postDelayed(this, EXPIRY_TICK_MS)
+            expiryHandler.postDelayed(this, Report.EXPIRY_CHECK_MS)
         }
     }
 
@@ -124,7 +122,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         b.adminMapView.onResume()
         loadDashboardData()
         responder.start { renderSosList(); renderDashboard(); refreshEtas() }
-        expiryHandler.postDelayed(expiryTick, EXPIRY_TICK_MS)
+        expiryHandler.postDelayed(expiryTick, Report.EXPIRY_CHECK_MS)
     }
 
     override fun onPause() {

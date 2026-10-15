@@ -3,6 +3,8 @@ package com.rescuecircle.ui.admin
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
@@ -39,6 +41,15 @@ class AdminReportsActivity : AppCompatActivity() {
     private var loadJob: Job? = null
     private var reportsSubscription: Subscription? = null
 
+    // Drops requests that pass their 95 minutes while the screen is open, as the dashboard does
+    private val expiryHandler = Handler(Looper.getMainLooper())
+    private val expiryTick = object : Runnable {
+        override fun run() {
+            dropExpired()
+            expiryHandler.postDelayed(this, Report.EXPIRY_CHECK_MS)
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         b = ActivityAdminReportsBinding.inflate(layoutInflater)
@@ -73,7 +84,25 @@ class AdminReportsActivity : AppCompatActivity() {
         reportsSubscription = null
     }
 
-    override fun onResume() { super.onResume(); loadReports() }
+    override fun onResume() {
+        super.onResume()
+        loadReports()
+        expiryHandler.postDelayed(expiryTick, Report.EXPIRY_CHECK_MS)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        expiryHandler.removeCallbacks(expiryTick)
+    }
+
+    /** Removes unattended reports that have just passed [Report.EXPIRY_MS]; finished ones never expire. */
+    private fun dropExpired() {
+        if (selectionMode) return   // don't shift rows under a selection in progress
+        val now = System.currentTimeMillis()
+        if (!reports.removeAll { it.isExpired(now) }) return
+        adapter.notifyDataSetChanged()
+        if (reports.isEmpty()) { b.rvReports.visibility = View.GONE; b.tvNoReports.visibility = View.VISIBLE }
+    }
 
     // ── Selection mode ────────────────────────────────────────────────────────
     private fun enterSelectionMode(report: Report) {
@@ -168,7 +197,8 @@ class AdminReportsActivity : AppCompatActivity() {
 
         loadJob = lifecycleScope.launch {
             try {
-                val loaded = repository.getReports(currentFilter)
+                val now = System.currentTimeMillis()
+                val loaded = repository.getReports(currentFilter).filterNot { it.isExpired(now) }
                 reports.clear(); reports.addAll(loaded)
 
                 b.reportsLoading.visibility = View.GONE

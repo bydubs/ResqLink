@@ -3,6 +3,8 @@ package com.rescuecircle.ui.admin
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.view.View
 import androidx.lifecycle.lifecycleScope
@@ -13,6 +15,7 @@ import com.rescuecircle.databinding.ItemIncidentPickerBinding
 import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.LiveLocation
 import com.rescuecircle.model.NavigationRequest
+import com.rescuecircle.model.Report
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
@@ -84,6 +87,15 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private var autoRouteKey: String? = null
 
     private var adminUpdatesStarted = false
+
+    // Drops requests that pass their 95 minutes while the screen is open, as the dashboard does
+    private val expiryHandler = Handler(Looper.getMainLooper())
+    private val expiryTick = object : Runnable {
+        override fun run() {
+            dropExpired()
+            expiryHandler.postDelayed(this, Report.EXPIRY_CHECK_MS)
+        }
+    }
 
     override val locationOffMessage = "Turn on Location to see your position and get routes to incidents."
 
@@ -159,6 +171,15 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 clearDetailCard()
             }
         }
+    }
+
+    /** Removes incidents that have just expired from the list, keeping the rest as they are. */
+    private fun dropExpired() {
+        val kept = IncidentList.withoutExpired(incidents, System.currentTimeMillis())
+        if (kept.size == incidents.size) return
+        incidents.clear()
+        incidents.addAll(kept)
+        populatePickers()
     }
 
     /** Replace the "Jessica Smith" placeholder with an empty / waiting state */
@@ -578,8 +599,13 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         // Always reload on resume so returning from Navigation (after Mark as Done)
         // immediately removes the completed incident from the list
         loadIncidents()
+        expiryHandler.postDelayed(expiryTick, Report.EXPIRY_CHECK_MS)
     }
-    override fun onPause()  { super.onPause();  b.trackingMapView.onPause()  }
+    override fun onPause() {
+        super.onPause()
+        b.trackingMapView.onPause()
+        expiryHandler.removeCallbacks(expiryTick)
+    }
 
     override fun onDestroy() {
         super.onDestroy()

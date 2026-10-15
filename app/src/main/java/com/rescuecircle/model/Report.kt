@@ -78,6 +78,8 @@ data class Report(
 
         /** An unattended request this old is treated as expired (95 minutes). */
         const val EXPIRY_MS = 95 * 60_000L
+        /** How often a screen that stays open should re-check for requests that have just expired. */
+        const val EXPIRY_CHECK_MS = 60_000L
 
         /** Pure parsing step, kept free of Firestore types so it can be unit-tested. */
         fun fromMap(id: String, isSos: Boolean, data: Map<String, Any?>): Report {

@@ -128,7 +128,7 @@ class TrackingTest {
     // ── IncidentLoader ──────────────────────────────────────────────────────
 
     private fun load(repo: FakeReportRepository, forced: String? = null, lat: Double = 0.0, lon: Double = 0.0) =
-        runBlocking { IncidentLoader(repo).load(forced, lat, lon) }
+        runBlocking { IncidentLoader(repo, clock = { 100L }).load(forced, lat, lon) }
 
     @Test fun loaderCombinesPendingSosAndActiveReports() {
         val repo = FakeReportRepository(listOf(
@@ -142,7 +142,7 @@ class TrackingTest {
         val repo = object : com.rescuecircle.repository.ReportRepository by FakeReportRepository(listOf(report("r1", 40))) {
             override suspend fun getPendingSos(limit: Int): List<Report> = throw RuntimeException("index missing")
         }
-        assertEquals(listOf("r1"), runBlocking { IncidentLoader(repo).load(null, 0.0, 0.0) }.map { it.docId })
+        assertEquals(listOf("r1"), runBlocking { IncidentLoader(repo, clock = { 100L }).load(null, 0.0, 0.0) }.map { it.docId })
     }
 
     @Test fun anIncidentOpenedFromTheDashboardGoesFirst() {
@@ -164,6 +164,44 @@ class TrackingTest {
     @Test fun anUnknownIdLeavesTheListAlone() {
         val repo = FakeReportRepository(listOf(report("r1", 40)))
         assertEquals(listOf("r1"), load(repo, forced = "nope").map { it.docId })
+    }
+
+    private val expiry = Report.EXPIRY_MS
+
+    @Test fun loaderDropsUnattendedIncidentsPastTheirExpiry() {
+        val now = 10 * expiry
+        val repo = FakeReportRepository(listOf(
+            report("fresh", now - 60_000), report("stale", now - expiry - 1),
+            report("staleSos", now - expiry - 1, isSos = true), report("onIt", now - 2 * expiry, "responding")
+        ))
+        val ids = runBlocking { IncidentLoader(repo, clock = { now }).load(null, 0.0, 0.0) }.map { it.docId }
+        assertEquals(listOf("fresh", "onIt"), ids)   // a responding request never expires
+    }
+
+    @Test fun expiredIncidentsDoNotTakeUpTheListCap() {
+        val now = 10 * expiry
+        val repo = FakeReportRepository(
+            (1..5).map { report("stale$it", now - expiry - it) } + report("fresh", now - 1_000)
+        )
+        val ids = runBlocking { IncidentLoader(repo, queryLimit = 20, maxListed = 2, clock = { now }).load(null, 0.0, 0.0) }.map { it.docId }
+        assertEquals(listOf("fresh"), ids)
+    }
+
+    @Test fun anExpiredIncidentOpenedFromTheDashboardIsNotBroughtBack() {
+        val now = 10 * expiry
+        val repo = FakeReportRepository(listOf(report("r1", now - 1_000), report("old", now - expiry - 1, "pending")))
+        val ids = runBlocking { IncidentLoader(repo, clock = { now }).load("old", 0.0, 0.0) }.map { it.docId }
+        assertEquals(listOf("r1"), ids)
+    }
+
+    @Test fun withoutExpiredKeepsHandledAndRecentIncidents() {
+        val now = 10 * expiry
+        val list = listOf(
+            TrackingIncident.from(report("fresh", now - 1_000)),
+            TrackingIncident.from(report("stale", now - expiry - 1)),
+            TrackingIncident.from(report("handled", now - 3 * expiry, "responding"))
+        )
+        assertEquals(listOf("fresh", "handled"), IncidentList.withoutExpired(list, now).map { it.docId })
     }
 
     @Test fun dashboardCoordinatesReachTheFirstRow() {

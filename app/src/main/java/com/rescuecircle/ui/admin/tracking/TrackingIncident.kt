@@ -91,6 +91,10 @@ object IncidentList {
         return list.take(max)
     }
 
+    /** [list] without unattended incidents older than [Report.EXPIRY_MS] (see [Report.isExpired]). */
+    fun withoutExpired(list: List<TrackingIncident>, now: Long): List<TrackingIncident> =
+        list.filterNot { it.report.isExpired(now) }
+
     /** [list] with the incident [docId] moved to the front, or null if it isn't in the list. */
     fun movedToFront(list: List<TrackingIncident>, docId: String): List<TrackingIncident>? {
         val idx = list.indexOfFirst { it.docId == docId }
@@ -125,12 +129,14 @@ object IncidentList {
 class IncidentLoader(
     private val repository: ReportRepository,
     private val queryLimit: Int = 20,
-    private val maxListed: Int = 30
+    private val maxListed: Int = 30,
+    private val clock: () -> Long = System::currentTimeMillis
 ) {
     /**
-     * Pending SOS plus active reports, newest first. A failing query only drops its own part.
+     * Pending SOS plus active reports, newest first, without unattended ones older than
+     * [Report.EXPIRY_MS]. A failing query only drops its own part.
      * [forcedId] (an incident opened from the dashboard) is put first, looked up directly if it
-     * isn't in the list — except an incident that is already completed.
+     * isn't in the list — except an incident that is already completed or has expired.
      */
     suspend fun load(forcedId: String?, dashboardLat: Double, dashboardLon: Double): List<TrackingIncident> {
         // 1. SOS first — no orderBy to avoid a composite-index requirement
@@ -150,13 +156,15 @@ class IncidentLoader(
             }
         }
 
-        var list = IncidentList.assemble(sos, reports, maxListed)
+        // Expired ones are dropped before the cap, so they can't crowd live incidents out of the list
+        val now = clock()
+        var list = IncidentList.assemble(sos.filterNot { it.isExpired(now) }, reports.filterNot { it.isExpired(now) }, maxListed)
 
         if (forcedId != null) {
             val moved = IncidentList.movedToFront(list, forcedId)
             list = moved ?: run {
                 // Not among the loaded incidents: look it up directly (a failure here fails the load)
-                val found = repository.findReport(forcedId)?.takeIf { it.status != ReportStatus.COMPLETED }
+                val found = repository.findReport(forcedId)?.takeIf { it.status != ReportStatus.COMPLETED && !it.isExpired(now) }
                 if (found != null) listOf(TrackingIncident.from(found)) + list else list
             }
         }
