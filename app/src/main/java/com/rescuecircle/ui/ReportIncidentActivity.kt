@@ -224,11 +224,11 @@ class ReportIncidentActivity : AppCompatActivity() {
     private fun onNextClicked() {
         when (currentStep) {
             1 -> {
-                if (selectedType.isEmpty()) { Toast.makeText(this, "Please select an incident type", Toast.LENGTH_SHORT).show(); return }
+                if (selectedType.isEmpty()) { showTopMessage("Please select an incident type"); return }
                 showStep(2)
             }
             2 -> {
-                if (selectedResponders.isEmpty()) { Toast.makeText(this, "Please select at least one department", Toast.LENGTH_SHORT).show(); return }
+                if (selectedResponders.isEmpty()) { showTopMessage("Please select at least one department"); return }
                 showStep(3)
             }
             3 -> {
@@ -237,7 +237,7 @@ class ReportIncidentActivity : AppCompatActivity() {
                 victimName      = triple?.first?.text?.toString()?.trim() ?: ""
                 victimContact   = triple?.second?.text?.toString()?.trim() ?: ""
                 descriptionText = triple?.third?.text?.toString()?.trim() ?: ""
-                if (descriptionText.isEmpty()) { Toast.makeText(this, "Please provide a description", Toast.LENGTH_SHORT).show(); return }
+                if (descriptionText.isEmpty()) { showTopMessage("Please provide a description"); return }
                 showStep(4)
             }
             4 -> submitReport()
@@ -292,7 +292,7 @@ class ReportIncidentActivity : AppCompatActivity() {
         // Firestore rules require the report's userId to be the signed-in user
         val uid = FirebaseAuth.getInstance().currentUser?.uid
         if (uid == null) {
-            Toast.makeText(this, "Please sign in again to submit a report", Toast.LENGTH_LONG).show()
+            showTopMessage("Please sign in again to submit a report", long = true)
             return
         }
 
@@ -366,7 +366,7 @@ class ReportIncidentActivity : AppCompatActivity() {
                 // Network present but Firestore failed — show error, do NOT queue offline
                 binding.btnNext.isEnabled = true
                 binding.btnNext.text = "Submit Report"
-                Toast.makeText(this@ReportIncidentActivity, "⚠️ Server error — please try again.\n${e.message}", Toast.LENGTH_LONG).show()
+                showTopMessage("⚠️ Server error — please try again.\n${e.message}", long = true)
             }
         }
     }

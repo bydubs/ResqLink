@@ -228,7 +228,7 @@ class UserInfoActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 btnContinue.isEnabled = true
                 btnContinue.text = if (isEditMode) "Save Changes" else "Continue"
-                Toast.makeText(this@UserInfoActivity, e.message ?: "Failed to save profile", Toast.LENGTH_LONG).show()
+                showTopMessage(e.message ?: "Failed to save profile", long = true)
             }
         }
     }

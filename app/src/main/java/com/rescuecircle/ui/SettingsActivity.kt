@@ -2,7 +2,6 @@ package com.rescuecircle.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivitySettingsBinding
@@ -25,19 +24,19 @@ class SettingsActivity : AppCompatActivity() {
         // Notification switch
         b.switchNotifications.isChecked = true
         b.switchNotifications.setOnCheckedChangeListener { _, isChecked ->
-            Toast.makeText(this, if (isChecked) "Notifications ON" else "Notifications OFF", Toast.LENGTH_SHORT).show()
+            showTopMessage(if (isChecked) "Notifications ON" else "Notifications OFF")
         }
 
         // Alert sound switch
         b.switchAlertSound.isChecked = true
         b.switchAlertSound.setOnCheckedChangeListener { _, isChecked ->
-            Toast.makeText(this, if (isChecked) "Alert Sound ON" else "Alert Sound OFF", Toast.LENGTH_SHORT).show()
+            showTopMessage(if (isChecked) "Alert Sound ON" else "Alert Sound OFF")
         }
 
         // Privacy switch
         b.switchPrivacy.isChecked = true
         b.switchPrivacy.setOnCheckedChangeListener { _, isChecked ->
-            Toast.makeText(this, if (isChecked) "Privacy ON" else "Privacy OFF", Toast.LENGTH_SHORT).show()
+            showTopMessage(if (isChecked) "Privacy ON" else "Privacy OFF")
         }
 
         // Offline map

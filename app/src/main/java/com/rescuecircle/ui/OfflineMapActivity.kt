@@ -16,7 +16,6 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.Switch
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -172,9 +171,9 @@ class OfflineMapActivity : AppCompatActivity() {
     private fun onDownloadClicked() {
         val wifiOnly = wifiSwitch.isChecked
         if (!NetworkRules.connectionAllowed(this, wifiOnly)) {
-            Toast.makeText(this,
+            showTopMessage(
                 if (wifiOnly) "Connect to Wi-Fi first, or turn off “Wi-Fi only”." else "No internet connection.",
-                Toast.LENGTH_LONG).show()
+                long = true)
             return
         }
         val detail = selected()

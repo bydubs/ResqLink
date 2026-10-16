@@ -83,13 +83,13 @@ class CreateAccountActivity : AppCompatActivity() {
                         } else {
                             btnContinue.isEnabled = true
                             btnContinue.text = "Continue"
-                            Toast.makeText(this@CreateAccountActivity, task.exception?.message ?: "Failed to send verification email", Toast.LENGTH_LONG).show()
+                            showTopMessage(task.exception?.message ?: "Failed to send verification email", long = true)
                         }
                     }
                 } catch (e: Exception) {
                     btnContinue.isEnabled = true
                     btnContinue.text = "Continue"
-                    Toast.makeText(this@CreateAccountActivity, e.message ?: "Registration failed", Toast.LENGTH_LONG).show()
+                    showTopMessage(e.message ?: "Registration failed", long = true)
                 }
             }
         }

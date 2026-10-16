@@ -96,7 +96,7 @@ class EditProfileActivity : AppCompatActivity() {
                     updateBloodTypeUI()
                 }
             } catch (e: Exception) {
-                Toast.makeText(this@EditProfileActivity, "Error loading profile: ${e.message}", Toast.LENGTH_SHORT).show()
+                showTopMessage("Error loading profile: ${e.message}")
             }
         }
     }
@@ -124,7 +124,7 @@ class EditProfileActivity : AppCompatActivity() {
 
         val uid = FirebaseRepository.uid
         if (uid == null) {
-            Toast.makeText(this, "Session expired. Please sign in again.", Toast.LENGTH_LONG).show()
+            showTopMessage("Session expired. Please sign in again.", long = true)
             btnSave.isEnabled = true
             btnSave.text = "Save Changes"
             return
@@ -164,7 +164,7 @@ class EditProfileActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 btnSave.isEnabled = true
                 btnSave.text = "Save Changes"
-                Toast.makeText(this@EditProfileActivity, e.message ?: "Failed to save profile", Toast.LENGTH_LONG).show()
+                showTopMessage(e.message ?: "Failed to save profile", long = true)
             }
         }
     }

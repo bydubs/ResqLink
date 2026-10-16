@@ -58,7 +58,7 @@ class ConfirmEmailActivity : AppCompatActivity() {
                 startActivity(Intent(this, LoginActivity::class.java))
                 finishAffinity()
             } else {
-                Toast.makeText(this, "Not yet verified. Check your inbox.", Toast.LENGTH_LONG).show()
+                showTopMessage("Not yet verified. Check your inbox.", long = true)
             }
         }
     }
@@ -67,14 +67,14 @@ class ConfirmEmailActivity : AppCompatActivity() {
         if (mode == "registration") {
             mAuth.currentUser?.sendEmailVerification()?.addOnCompleteListener { task ->
                 if (task.isSuccessful) {
-                    Toast.makeText(this, "Verification email resent", Toast.LENGTH_SHORT).show()
+                    showTopMessage("Verification email resent")
                     resendCountdown = 60; startResendTimer()
                 }
             }
         } else {
             mAuth.sendPasswordResetEmail(email).addOnCompleteListener { task ->
                 if (task.isSuccessful) {
-                    Toast.makeText(this, "Reset link resent", Toast.LENGTH_SHORT).show()
+                    showTopMessage("Reset link resent")
                     resendCountdown = 60; startResendTimer()
                 }
             }

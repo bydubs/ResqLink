@@ -3,7 +3,6 @@ package com.rescuecircle.ui
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityHotlinesBinding
@@ -71,7 +70,7 @@ class HotlinesActivity : AppCompatActivity() {
             }
             startActivity(intent)
         } catch (e: Exception) {
-            Toast.makeText(this, "Could not open dialer", Toast.LENGTH_SHORT).show()
+            showTopMessage("Could not open dialer")
         }
     }
 }

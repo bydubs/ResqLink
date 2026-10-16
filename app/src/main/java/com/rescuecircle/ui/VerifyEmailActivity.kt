@@ -56,7 +56,7 @@ class VerifyEmailActivity : AppCompatActivity() {
                     }
                     startActivity(intent)
                 } else {
-                    Toast.makeText(this, task.exception?.message ?: "Failed to send reset email", Toast.LENGTH_LONG).show()
+                    showTopMessage(task.exception?.message ?: "Failed to send reset email", long = true)
                 }
             }
     }

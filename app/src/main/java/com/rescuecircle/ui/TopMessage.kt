@@ -1,4 +1,4 @@
-package com.rescuecircle.ui.admin
+package com.rescuecircle.ui
 
 import android.app.Activity
 import android.view.Gravity
@@ -11,7 +11,7 @@ import androidx.core.view.WindowInsetsCompat
 import com.google.android.material.snackbar.Snackbar
 
 /**
- * Brief message shown at the TOP of the screen. A Toast sits at the bottom, right on top of the
+ * Brief message shown at the TOP of the screen, for user and admin screens alike. A Toast sits at the bottom, right on top of the
  * controls the responder is about to tap (route buttons, Respond Now, the bottom nav).
  * [anchor] is any view in the screen's layout; it is only used to find the window.
  */
@@ -31,3 +31,7 @@ fun Activity.showTopMessage(anchor: View, msg: String, long: Boolean = false) {
     }
     snack.show()
 }
+
+/** [showTopMessage] for a screen with no particular view to anchor to: uses the window's content area. */
+fun Activity.showTopMessage(msg: String, long: Boolean = false) =
+    showTopMessage(findViewById<View>(android.R.id.content), msg, long)

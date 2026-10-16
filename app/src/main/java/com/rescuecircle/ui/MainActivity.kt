@@ -9,7 +9,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
@@ -219,7 +218,7 @@ class MainActivity : AppCompatActivity() {
         }
         startService(svcIntent)
 
-        Toast.makeText(this, "🚨 Manual SOS Activated! Sending messages...", Toast.LENGTH_LONG).show()
+        showTopMessage("🚨 Manual SOS Activated! Sending messages...", long = true)
 
         val last = prefs.getLastLocation()
         if (last != null) {
@@ -251,8 +250,7 @@ class MainActivity : AppCompatActivity() {
                         val lon  = intent.getDoubleExtra("longitude", 0.0)
                         val name = intent.getStringExtra("name") ?: "Member"
                         homeMap.focusOn(lat, lon)
-                        Toast.makeText(this@MainActivity,
-                            "📍 SOS from $name", Toast.LENGTH_LONG).show()
+                        showTopMessage("📍 SOS from $name", long = true)
                     }
                 }
             }

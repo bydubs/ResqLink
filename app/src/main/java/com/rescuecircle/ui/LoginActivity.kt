@@ -4,7 +4,6 @@ import android.content.Intent
 import android.os.Bundle
 import android.widget.ImageButton
 import android.widget.TextView
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.textfield.TextInputEditText
@@ -51,13 +50,13 @@ class LoginActivity : AppCompatActivity() {
         }
 
         findViewById<ImageButton>(R.id.btnGoogle).setOnClickListener {
-            Toast.makeText(this, "Google Sign-In coming soon", Toast.LENGTH_SHORT).show()
+            showTopMessage("Google Sign-In coming soon")
         }
         findViewById<ImageButton>(R.id.btnApple).setOnClickListener {
-            Toast.makeText(this, "Apple Sign-In coming soon", Toast.LENGTH_SHORT).show()
+            showTopMessage("Apple Sign-In coming soon")
         }
         findViewById<ImageButton>(R.id.btnFacebook).setOnClickListener {
-            Toast.makeText(this, "Facebook Sign-In coming soon", Toast.LENGTH_SHORT).show()
+            showTopMessage("Facebook Sign-In coming soon")
         }
     }
 
@@ -76,7 +75,7 @@ class LoginActivity : AppCompatActivity() {
                 if (task.isSuccessful) {
                     val user = mAuth.currentUser
                     if (user != null && !user.isEmailVerified) {
-                        Toast.makeText(this, "Please verify your email first. Check your inbox.", Toast.LENGTH_LONG).show()
+                        showTopMessage("Please verify your email first. Check your inbox.", long = true)
                         mAuth.signOut()
                         btnSignIn.isEnabled = true
                         btnSignIn.text = "Sign In"
@@ -86,7 +85,7 @@ class LoginActivity : AppCompatActivity() {
                 } else {
                     btnSignIn.isEnabled = true
                     btnSignIn.text = "Sign In"
-                    Toast.makeText(this, task.exception?.message ?: "Sign in failed", Toast.LENGTH_LONG).show()
+                    showTopMessage(task.exception?.message ?: "Sign in failed", long = true)
                 }
             }
     }
@@ -101,7 +100,7 @@ class LoginActivity : AppCompatActivity() {
             // Same rule as the splash screen: an unapproved admin does not get in
             if (info?.awaitingApproval == true) {
                 mAuth.signOut()
-                Toast.makeText(this@LoginActivity, "Your admin account is waiting for approval", Toast.LENGTH_LONG).show()
+                showTopMessage("Your admin account is waiting for approval", long = true)
                 btnSignIn.isEnabled = true
                 btnSignIn.text = "Sign In"
                 return@launch

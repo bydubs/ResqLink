@@ -3,7 +3,6 @@ package com.rescuecircle.ui
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
-import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.firebase.auth.FirebaseAuth
@@ -61,7 +60,7 @@ class SplashActivity : AppCompatActivity() {
                 info.awaitingApproval -> {
                     // Admin account not yet approved → sign out and stay on splash
                     FirebaseAuth.getInstance().signOut()
-                    Toast.makeText(this@SplashActivity, "Your admin account is waiting for approval", Toast.LENGTH_LONG).show()
+                    showTopMessage("Your admin account is waiting for approval", long = true)
                     showGetStarted()
                 }
                 else -> {
