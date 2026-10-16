@@ -81,7 +81,7 @@ class MotionAlgorithmsTest {
 
     // ── Shake ───────────────────────────────────────────────────────────────
 
-    private val hard = 2.0f     // g, clearly above the ~1.22 g threshold
+    private val hard = 2.0f     // g, clearly above the ~1.63 g threshold
     private val calm = 1.0f
 
     private fun shakes(s: ShakeAlgorithm, count: Int, start: Long, gap: Long): Boolean {
@@ -104,6 +104,12 @@ class MotionAlgorithmsTest {
         val s = ShakeAlgorithm()
         repeat(50) { assertFalse(s.onSample(calm, 10_000L + it * 600)) }
         repeat(50) { assertFalse(s.onSample(ShakeAlgorithm.SHAKE_THRESHOLD_G, 40_000L + it * 600)) }   // exactly at it: not above
+    }
+
+    @Test fun aRoughRideOrBriskWalkDoesNotTrigger() {
+        val s = ShakeAlgorithm()
+        // Repeated jolts of 1.4 g every 600 ms: enough to set off the old, touchier threshold
+        repeat(40) { assertFalse(s.onSample(1.4f, 10_000L + it * 600)) }
     }
 
     @Test fun readingsCloserThanTheSlopAreOneShake() {

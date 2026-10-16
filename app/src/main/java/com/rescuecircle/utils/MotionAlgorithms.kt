@@ -71,7 +71,9 @@ class ShakeAlgorithm {
     }
 
     companion object {
-        const val SHAKE_THRESHOLD_G = 12.0f / 9.8f   // ~1.22 g
+        // Raised from 12 m/s² (~1.22 g), which ordinary walking, a bumpy ride or pocketing the phone could
+        // repeat seven times; a deliberate shake still passes easily
+        const val SHAKE_THRESHOLD_G = 16.0f / 9.8f   // ~1.63 g
         const val SLOP_TIME_MS = 500L
         const val COUNT_RESET_TIME_MS = 3000L
         const val MIN_SHAKES = 7
