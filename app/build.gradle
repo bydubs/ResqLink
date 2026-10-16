@@ -60,6 +60,10 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Instruments the debug build so the unit tests can report coverage (see jacocoTestReport in README)
+            enableUnitTestCoverage true
+        }
         release {
             signingConfig signingConfigs.release
             minifyEnabled false

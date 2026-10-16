@@ -28,6 +28,9 @@ jobs:
       - name: Unit tests
         run: ./gradlew :app:testDebugUnitTest --stacktrace
 
+      - name: Coverage report
+        run: ./gradlew :app:createDebugUnitTestCoverageReport
+
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
@@ -41,5 +44,6 @@ jobs:
           name: reports
           path: |
             app/build/reports/tests/
+            app/build/reports/coverage/
             app/build/reports/lint-results-debug.html
           if-no-files-found: ignore
