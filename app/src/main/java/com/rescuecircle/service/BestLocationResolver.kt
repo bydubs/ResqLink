@@ -4,33 +4,55 @@ import android.util.Log
 import com.rescuecircle.model.LocationModel
 
 /**
- * Finds the best position to put in an SOS, trying sources from cheapest to most expensive and
- * taking the first that has one (null if none does):
- *  1. the freshest live GPS fix held in memory;
- *  2. the last fix saved on the phone (survives a restart);
- *  3. the OS's cached last location;
- *  4. an active request for a fix (can take several seconds; useful on a cold start).
- * A source that throws is skipped. How each is obtained, and its timeout, is up to the caller.
+ * Finds the best position to put in an SOS. A position is *fresh* when it is at most [freshMs] old.
+ * In order:
+ *  1. a fresh fix held in memory or saved on the phone — instant, nothing to wait for;
+ *  2. a fresh fix the OS has cached;
+ *  3. an active request for a new fix (GPS works without any internet). Waits [quickWaitMs] when an
+ *     older position exists to fall back on, [coldWaitMs] when there is nothing at all, so an SOS is
+ *     never held up long for a better fix;
+ *  4. otherwise the freshest older position from 1–2 (the SOS text says how old it is).
+ * A source that throws is skipped. How each is obtained is up to the caller; null if none has one.
  */
 class BestLocationResolver(
     private val inMemory: () -> LocationModel?,
     private val saved: () -> LocationModel?,
     private val osCached: suspend () -> LocationModel?,
-    private val activeRequest: suspend () -> LocationModel?
+    /** Asks for a new fix, giving up after the given milliseconds. */
+    private val activeRequest: suspend (waitMs: Long) -> LocationModel?,
+    private val clock: () -> Long = System::currentTimeMillis,
+    private val freshMs: Long = FRESH_MS,
+    private val quickWaitMs: Long = QUICK_WAIT_MS,
+    private val coldWaitMs: Long = COLD_WAIT_MS
 ) {
     suspend fun resolve(): LocationModel? {
-        inMemory()?.let { return it }
-        saved()?.let { return it }
-        for ((name, source) in listOf<Pair<String, suspend () -> LocationModel?>>("lastLocation" to osCached, "getCurrentLocation" to activeRequest)) {
-            try {
-                source()?.let { Log.d(TAG, "used $name"); return it }
-            } catch (e: Exception) {
-                Log.w(TAG, "$name failed: ${e.message}")
-            }
-        }
-        Log.e(TAG, "no location available")
-        return null
+        val now = clock()
+        fun fresh(f: LocationModel?) = f != null && now - f.timestamp <= freshMs
+
+        val local = listOfNotNull(inMemory(), saved())
+        local.filter { fresh(it) }.maxByOrNull { it.timestamp }?.let { return it }
+
+        val os = attempt("lastLocation") { osCached() }
+        if (fresh(os)) return os
+
+        val older = (local + listOfNotNull(os)).maxByOrNull { it.timestamp }
+        attempt("getCurrentLocation") { activeRequest(if (older != null) quickWaitMs else coldWaitMs) }?.let { return it }
+
+        if (older == null) Log.e(TAG, "no location available") else Log.w(TAG, "using a position ${(now - older.timestamp) / 1000} s old")
+        return older
     }
 
-    private companion object { const val TAG = "BestLocation" }
+    private suspend fun attempt(name: String, source: suspend () -> LocationModel?): LocationModel? = try {
+        source()?.also { Log.d(TAG, "got $name") }
+    } catch (e: Exception) {
+        Log.w(TAG, "$name failed: ${e.message}")
+        null
+    }
+
+    companion object {
+        private const val TAG = "BestLocation"
+        const val FRESH_MS = 60_000L
+        const val QUICK_WAIT_MS = 4_000L
+        const val COLD_WAIT_MS = 10_000L
+    }
 }

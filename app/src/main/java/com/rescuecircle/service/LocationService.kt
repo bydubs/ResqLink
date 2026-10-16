@@ -3,6 +3,7 @@ package com.rescuecircle.service
 import android.app.Service
 import android.content.*
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.net.ConnectivityManager
 import android.net.Network
@@ -105,7 +106,7 @@ class LocationService : Service() {
         inMemory = { currentFix },
         saved = { prefs.getLastLocation() },
         osCached = { osCachedLocation() },
-        activeRequest = { requestFreshLocation() }
+        activeRequest = { waitMs -> requestFreshLocation(waitMs) }
     )
 
     // Receiver for GPS status changes (System Settings)
@@ -155,6 +156,7 @@ class LocationService : Service() {
         fusedClient = LocationServices.getFusedLocationProviderClient(this)
         buildLocationCallback()
         startLocationUpdates()
+        handler.postDelayed(gpsWatchdog, GpsWatchdog.CHECK_EVERY_MS)
 
         // Set up detectors
         crashDetector = CrashDetector(this) { onCrashDetected() }
@@ -188,6 +190,8 @@ class LocationService : Service() {
     override fun onDestroy() {
         super.onDestroy()
         stopLocationUpdates()
+        handler.removeCallbacks(gpsWatchdog)
+        if (gpsListener != null) stopDirectGps()
         crashDetector.stop()
         shakeDetector.stop()
         serviceScope.cancel()
@@ -211,7 +215,7 @@ class LocationService : Service() {
     private fun buildLocationCallback() {
         locationCallback = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
-                result.lastLocation?.let { onNewLocation(it) }
+                result.lastLocation?.let { onNewLocation(it, fromDirectGps = false) }
             }
         }
     }
@@ -233,7 +237,8 @@ class LocationService : Service() {
         fusedClient.removeLocationUpdates(locationCallback)
     }
 
-    private fun onNewLocation(loc: Location) {
+    private fun onNewLocation(loc: Location, fromDirectGps: Boolean) {
+        if (!fromDirectGps) lastFusedFixAt = System.currentTimeMillis()
         val fix = LocationModel(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
         currentFix = fix
         prefs.saveLastLocation(fix)
@@ -448,19 +453,86 @@ class LocationService : Service() {
         withTimeoutOrNull(3_000L) { fusedClient.lastLocation.await() }
             ?.let { LocationModel(it.latitude, it.longitude, it.accuracy, it.time) }
 
-    /** An active request for a fix (up to 10 s), saved on the phone when it arrives. */
+    /**
+     * An active request for a fix, saved on the phone when it arrives. Asks the fused provider first
+     * and, if that gives nothing, the GPS chip directly, which needs no internet. Gives up after [waitMs].
+     */
     @Suppress("MissingPermission")
-    private suspend fun requestFreshLocation(): LocationModel? {
+    private suspend fun requestFreshLocation(waitMs: Long): LocationModel? {
+        val start = System.currentTimeMillis()
         val cts = CancellationTokenSource()
         try {
-            val loc = withTimeoutOrNull(10_000L) {
+            val fused = withTimeoutOrNull(waitMs / 2) {
                 fusedClient.getCurrentLocation(Priority.PRIORITY_HIGH_ACCURACY, cts.token).await()
+            }
+            val loc = fused ?: run {
+                val left = waitMs - (System.currentTimeMillis() - start)
+                if (left > 0 && isGpsEnabled) singleGpsFix(left) else null
             } ?: return null
             return LocationModel(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
                 .also { prefs.saveLastLocation(it) }
         } finally {
             cts.cancel()
         }
+    }
+
+    /** One position straight from the GPS chip (no internet needed), or null after [waitMs]. */
+    @Suppress("MissingPermission", "DEPRECATION")
+    private suspend fun singleGpsFix(waitMs: Long): Location? = try {
+        withTimeoutOrNull(waitMs) {
+            suspendCancellableCoroutine<Location?> { cont ->
+                val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) { if (cont.isActive) cont.resume(location) {} }
+                    @Deprecated("Needed below API 29") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+                    override fun onProviderEnabled(p: String) {}
+                    override fun onProviderDisabled(p: String) {}
+                }
+                lm.requestSingleUpdate(LocationManager.GPS_PROVIDER, listener, Looper.getMainLooper())
+                cont.invokeOnCancellation { lm.removeUpdates(listener) }
+            }
+        }
+    } catch (e: SecurityException) {
+        Log.w(TAG, "GPS fix not allowed: ${e.message}")
+        null
+    }
+
+    // ─── Direct GPS when the fused provider goes quiet (see GpsWatchdog) ──────
+
+    private var gpsListener: LocationListener? = null
+    private val startedAt = System.currentTimeMillis()
+    @Volatile private var lastFusedFixAt = 0L
+
+    private val gpsWatchdog = object : Runnable {
+        override fun run() {
+            val need = GpsWatchdog.needsDirectGps(System.currentTimeMillis(), startedAt, lastFusedFixAt, isGpsEnabled)
+            if (need && gpsListener == null) startDirectGps() else if (!need && gpsListener != null) stopDirectGps()
+            handler.postDelayed(this, GpsWatchdog.CHECK_EVERY_MS)
+        }
+    }
+
+    @Suppress("MissingPermission")
+    private fun startDirectGps() {
+        val listener = object : LocationListener {
+            override fun onLocationChanged(location: Location) = onNewLocation(location, fromDirectGps = true)
+            @Deprecated("Needed below API 29") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
+            override fun onProviderEnabled(p: String) {}
+            override fun onProviderDisabled(p: String) {}
+        }
+        try {
+            val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
+            lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, UPDATE_MS, 0f, listener, Looper.getMainLooper())
+            gpsListener = listener
+            Log.i(TAG, "Fused location is quiet — also listening to the GPS chip directly")
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not listen to GPS directly: ${e.message}")
+        }
+    }
+
+    private fun stopDirectGps() {
+        gpsListener?.let { (getSystemService(Context.LOCATION_SERVICE) as LocationManager).removeUpdates(it) }
+        gpsListener = null
+        Log.i(TAG, "Fused location is back — stopped the direct GPS listener")
     }
 
     // ─── Offline queue ───────────────────────────────────────────────────────

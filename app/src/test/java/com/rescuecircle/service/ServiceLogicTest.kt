@@ -349,43 +349,84 @@ class ServiceLogicTest {
 
     // ═══ BestLocationResolver ═══════════════════════════════════════════════
 
-    private val a = LocationModel(14.1, 121.1, 5f, 1)
-    private val b = LocationModel(14.2, 121.2, 5f, 2)
-    private val c = LocationModel(14.3, 121.3, 5f, 3)
-    private val d = LocationModel(14.4, 121.4, 5f, 4)
+    private val now = 1_000_000L
+    private fun fix(lat: Double, ageMs: Long) = LocationModel(lat, 121.0, 5f, now - ageMs)
+    private val fresh1 = fix(14.1, 5_000)
+    private val fresh2 = fix(14.2, 20_000)
+    private val old1 = fix(14.3, 10 * 60_000)    // 10 minutes old
+    private val old2 = fix(14.4, 5 * 60_000)     // 5 minutes old
+    private val gps = fix(14.9, 0)
 
     private fun resolver(mem: LocationModel? = null, saved: LocationModel? = null, os: LocationModel? = null,
                          active: LocationModel? = null, log: MutableList<String> = mutableListOf(),
-                         osThrows: Boolean = false) =
+                         osThrows: Boolean = false, waits: MutableList<Long> = mutableListOf()) =
         BestLocationResolver(
             inMemory = { log += "mem"; mem }, saved = { log += "saved"; saved },
             osCached = { log += "os"; if (osThrows) throw RuntimeException("no play services"); os },
-            activeRequest = { log += "active"; active }
+            activeRequest = { w -> log += "active"; waits += w; active },
+            clock = { now }
         )
 
-    @Test fun theFreshestInMemoryFixWinsAndNothingElseIsTried() {
+    @Test fun aFreshFixIsUsedAtOnceAndNothingElseIsTried() {
         val log = mutableListOf<String>()
-        assertEquals(a, runBlocking { resolver(a, b, c, d, log).resolve() })
-        assertEquals(listOf("mem"), log)
+        assertEquals(fresh1, runBlocking { resolver(fresh1, fresh2, old1, gps, log).resolve() })
+        assertEquals(listOf("mem", "saved"), log)
     }
 
-    @Test fun thenTheSavedFixThenTheOsThenAnActiveRequest() {
-        assertEquals(b, runBlocking { resolver(null, b, c, d).resolve() })
-        assertEquals(c, runBlocking { resolver(null, null, c, d).resolve() })
-        assertEquals(d, runBlocking { resolver(null, null, null, d).resolve() })
+    @Test fun theFreshestOfTheLocalFixesWins() {
+        assertEquals(fresh1, runBlocking { resolver(fresh2, fresh1).resolve() })
     }
 
-    @Test fun theCheapSourcesAreTriedBeforeTheExpensiveOnes() {
+    @Test fun aFreshSavedFixIsEnoughWithoutAnyLiveFix() {
+        assertEquals(fresh2, runBlocking { resolver(null, fresh2, old1, gps).resolve() })
+    }
+
+    @Test fun aFreshOsCachedFixIsUsedBeforeAskingForANewOne() {
         val log = mutableListOf<String>()
-        runBlocking { resolver(log = log).resolve() }
-        assertEquals(listOf("mem", "saved", "os", "active"), log)
+        assertEquals(fresh1, runBlocking { resolver(null, old1, fresh1, gps, log).resolve() })
+        assertEquals(listOf("mem", "saved", "os"), log)
+    }
+
+    @Test fun anOldSavedFixDoesNotBeatAFreshGpsReading() {
+        // The bug being fixed: a position from minutes ago was sent even though GPS could give a current one
+        assertEquals(gps, runBlocking { resolver(null, old1, null, gps).resolve() })
+    }
+
+    @Test fun withOnlyOldFixesTheWaitForANewOneIsShort() {
+        val waits = mutableListOf<Long>()
+        runBlocking { resolver(old1, old2, null, null, waits = waits).resolve() }
+        assertEquals(listOf(BestLocationResolver.QUICK_WAIT_MS), waits)
+    }
+
+    @Test fun withNothingAtAllTheWaitIsLonger() {
+        val waits = mutableListOf<Long>()
+        runBlocking { resolver(waits = waits).resolve() }
+        assertEquals(listOf(BestLocationResolver.COLD_WAIT_MS), waits)
+    }
+
+    @Test fun ifNoNewFixArrivesTheFreshestOldOneIsSent() {
+        assertEquals(old2, runBlocking { resolver(old1, old2, null, null).resolve() })
+        assertEquals(old1, runBlocking { resolver(null, null, old1, null).resolve() })
     }
 
     @Test fun aSourceThatThrowsIsSkipped() {
-        assertEquals(d, runBlocking { resolver(active = d, osThrows = true).resolve() })
+        assertEquals(gps, runBlocking { resolver(active = gps, osThrows = true).resolve() })
     }
 
     @Test fun noLocationAnywhereGivesNull() {
         assertNull(runBlocking { resolver().resolve() })
+    }
+
+    // ═══ GpsWatchdog ═════════════════════════════════════════════════════════
+
+    @Test fun directGpsStartsOnlyWhenFusedHasBeenSilentWithGpsOn() {
+        val t = 1_000_000L
+        fun need(lastFused: Long, gpsOn: Boolean = true, started: Long = t - 600_000) =
+            GpsWatchdog.needsDirectGps(t, started, lastFused, gpsOn)
+        assertFalse(need(lastFused = t - 5_000))                        // fused is delivering
+        assertTrue(need(lastFused = t - 31_000))                        // silent for 31 s
+        assertFalse(need(lastFused = t - 31_000, gpsOn = false))        // GPS is off: nothing to listen to
+        assertTrue(need(lastFused = 0L))                                // never delivered since start
+        assertFalse(need(lastFused = 0L, started = t - 10_000))         // just started: give fused a chance
     }
 }
