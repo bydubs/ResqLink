@@ -12,7 +12,7 @@ object OsmTileFetcher {
 
     private const val TAG = "OsmTileFetcher"
     /** Names the app, as the tile server requires; says why there is a burst of requests. */
-    private const val USER_AGENT = "RescueCircle/1.0 (Android emergency app; offline map download, 2 tiles/s)"
+    private val USER_AGENT = com.rescuecircle.utils.HttpIdentity.userAgent("offline map download, 2 tiles/s")
 
     fun fetch(tile: TileId): TileFetch {
         var conn: HttpURLConnection? = null

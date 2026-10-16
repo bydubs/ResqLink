@@ -21,6 +21,7 @@ Emergency app with two sides:
 ```properties
 sdk.dir=/path/to/Android/sdk
 OPENROUTESERVICE_API_KEY=...   # optional — routing falls back to OSRM without it
+CONTACT_EMAIL=you@example.com  # optional — added to the User-Agent sent to Nominatim / OSM tile / OSRM servers, as their usage policies ask
 OSRM_BASE_URL=...              # optional — defaults to the public FOSSGIS OSRM server
 ```
 Each value can also be supplied as an environment variable of the same name (CI).

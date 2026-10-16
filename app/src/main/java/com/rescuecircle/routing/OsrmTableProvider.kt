@@ -30,7 +30,7 @@ class OsrmTableProvider(
         val url = buildUrl(routeBaseUrl, fromLat, fromLon, destinations) ?: return null
         return withContext(Dispatchers.IO) {
             try {
-                val request = Request.Builder().url(url).header("User-Agent", "RescueCircle/1.0").build()
+                val request = Request.Builder().url(url).header("User-Agent", com.rescuecircle.utils.HttpIdentity.userAgent()).build()
                 client.newCall(request).execute().use { response ->
                     if (!response.isSuccessful) {
                         Log.w(TAG, "OSRM table HTTP ${response.code}")

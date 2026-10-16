@@ -88,7 +88,7 @@ object SmsHelper {
     }
 
     /** Identifies the app to Nominatim, as its usage policy requires (a stock library agent is not allowed). */
-    private const val USER_AGENT = "RescueCircle/1.0 (Android emergency app)"
+    private val USER_AGENT = HttpIdentity.userAgent()
 
     /** "Road, Suburb, City" from a Nominatim reverse-geocoding response, or null if it has no usable address. */
     fun parsePlaceName(json: String): String? = try {
