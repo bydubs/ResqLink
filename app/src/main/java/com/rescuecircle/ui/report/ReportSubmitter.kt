@@ -1,0 +1,99 @@
+package com.rescuecircle.ui.report
+
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.widget.Button
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.google.firebase.auth.FirebaseAuth
+import com.rescuecircle.ui.showTopMessage
+import com.rescuecircle.utils.AppScope
+import com.rescuecircle.utils.FirebaseRepository
+import com.rescuecircle.utils.OfflineQueueManager
+import com.rescuecircle.utils.PrefsManager
+import com.rescuecircle.utils.SmsHelper
+import kotlinx.coroutines.launch
+
+/**
+ * Sends a finished [ReportDraft]: straight to Firestore when online, otherwise saved in the offline
+ * queue with an SMS to the emergency contact. Closes [activity] once the report is safely handled.
+ */
+class ReportSubmitter(private val activity: AppCompatActivity, private val prefs: PrefsManager) {
+
+    private fun isNetworkAvailable(): Boolean {
+        val cm = activity.getSystemService(ConnectivityManager::class.java)
+        val nw = cm.activeNetwork ?: return false
+        val cap = cm.getNetworkCapabilities(nw) ?: return false
+        return cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+               cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+               cap.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+    }
+
+    /** [submitButton] is disabled while sending and restored if the server rejects the report. */
+    fun submit(draft: ReportDraft, submitButton: Button) {
+        // Firestore rules require the report's userId to be the signed-in user
+        val uid = FirebaseAuth.getInstance().currentUser?.uid
+        if (uid == null) {
+            activity.showTopMessage("Please sign in again to submit a report", long = true)
+            return
+        }
+
+        submitButton.isEnabled = false
+        submitButton.text = "Submitting…"
+
+        val lastKnown = prefs.getLastLocation()?.let { it.latitude to it.longitude }
+        val report = draft.toReport(uid, prefs.getDisplayName(), lastKnown, System.currentTimeMillis())
+
+        if (!isNetworkAvailable()) {
+            saveOffline(report)
+            return
+        }
+
+        // ── ONLINE path: write directly to Firestore ───────────────────────────
+        activity.lifecycleScope.launch {
+            try {
+                FirebaseRepository.submitReport(report)
+                // Also flush any older offline items that haven't synced yet
+                // (AppScope: must keep running after this screen closes)
+                AppScope.launch {
+                    try { FirebaseRepository.flushOfflineQueue(activity.applicationContext) }
+                    catch (_: Exception) { /* keep in queue for next attempt */ }
+                }
+                Toast.makeText(activity, "✅ Incident reported successfully!", Toast.LENGTH_LONG).show()
+                activity.finish()
+            } catch (e: Exception) {
+                // Network present but Firestore failed — show error, do NOT queue offline
+                submitButton.isEnabled = true
+                submitButton.text = "Submit Report"
+                activity.showTopMessage("⚠️ Server error — please try again.\n${e.message}", long = true)
+            }
+        }
+    }
+
+    /** OFFLINE path: save locally, and text a summary to the emergency contact as a fallback notice. */
+    private fun saveOffline(report: OfflineQueueManager.OfflineReport) {
+        OfflineQueueManager.queueReport(activity, report)
+
+        val emergencyPhone = prefs.getEmergencyNumber()
+        if (emergencyPhone.isNotBlank()) {
+            SmsHelper.sendReportSms(
+                context     = activity,
+                phone       = emergencyPhone,
+                displayName = report.userName,
+                type        = report.type,
+                description = report.description,
+                lat         = report.latitude,
+                lon         = report.longitude,
+                victimName  = report.victimName
+            )
+        }
+
+        Toast.makeText(
+            activity,
+            "📵 No internet — report saved offline.\nWill auto-sync when connected.\nSMS sent to emergency contact.",
+            Toast.LENGTH_LONG
+        ).show()
+        activity.finish()
+    }
+}
