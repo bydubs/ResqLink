@@ -1,0 +1,77 @@
+package com.rescuecircle.ui.admin.reports
+
+import com.rescuecircle.model.Report
+import com.rescuecircle.model.ReportStatus
+
+/** What one row of the Reports list shows. Colours are ARGB ints. */
+data class CardText(
+    val title: String,
+    val subtitle: String,
+    val description: String,
+    val department: String,
+    val badge: String,
+    val badgeColor: Int
+)
+
+/** What the tap-for-details dialog shows. */
+data class DetailText(val title: String, val message: String)
+
+/** The wording of the Reports screen, free of Android views so it can be tested. */
+object ReportCardFormat {
+    const val GREEN = 0xFF4CAF50.toInt()
+    const val RED = 0xFFFF3B30.toInt()
+    const val ORANGE = 0xFFFF9800.toInt()
+    const val CORAL = 0xFFEE5533.toInt()
+    const val GREY = 0xFF888888.toInt()
+
+    /** "User #abc123" for a report whose reporter left no name. */
+    private fun reporterName(r: Report): String =
+        r.userName?.takeIf { it.isNotBlank() } ?: "User #${(r.userId ?: r.id).takeLast(6)}"
+
+    /** The list row for [r]; [dateText] is its short date and [adminDepartment] the signed-in admin's unit. */
+    fun card(r: Report, dateText: String, adminDepartment: String): CardText {
+        if (r.isSos) {
+            val (badge, color) = if (r.statusOrPending.isResolved) "Resolved" to GREEN else "SOS" to RED
+            return CardText(
+                title = "SOS: ${r.userName ?: "Unknown"}",
+                subtitle = (if (r.hasLocation) "${"%.4f".format(r.latitude)}, ${"%.4f".format(r.longitude)} · " else "") + "$dateText · SOS",
+                description = r.description?.takeIf { it.isNotBlank() } ?: "SOS Emergency",
+                department = "SOS Request",
+                badge = badge, badgeColor = color
+            )
+        }
+        val userName = reporterName(r)
+        val status = r.statusOrPending
+        val (badge, color) = when (status) {
+            ReportStatus.COMPLETED  -> status.displayName to GREEN
+            ReportStatus.RESPONDING -> status.displayName to ORANGE
+            ReportStatus.IMMEDIATE, ReportStatus.PENDING -> r.typeLabel to CORAL
+            else -> status.displayName to GREY
+        }
+        return CardText(
+            title = r.victimName?.takeIf { it.isNotBlank() }?.let { "$userName · $it" } ?: userName,
+            subtitle = "${r.address ?: "Unknown location"} · $dateText · ${r.typeLabel}",
+            description = r.description?.takeIf { it.isNotBlank() } ?: "Emergency report filed.",
+            department = "${r.respondersLabel()} – $adminDepartment",
+            badge = badge, badgeColor = color
+        )
+    }
+
+    /** The details dialog for [r]; [dateText] is its full date and time. */
+    fun detail(r: Report, dateText: String): DetailText {
+        val locLine = if (r.hasLocation) "Loc: ${"%.5f".format(r.latitude)}, ${"%.5f".format(r.longitude)}" else "Location unavailable"
+        if (r.isSos) {
+            return DetailText(
+                title = "SOS — ${r.userName ?: "Unknown"}",
+                message = "$locLine\nTime: $dateText\nStatus: ${r.statusOrPending.raw}\n\n${r.description ?: "SOS Emergency"}"
+            )
+        }
+        // ACKNOWLEDGED is SOS-only; a report that somehow has it reads as Pending, as before.
+        val statusLabel = r.statusOrPending.takeIf { it != ReportStatus.ACKNOWLEDGED }?.displayName ?: ReportStatus.PENDING.displayName
+        return DetailText(
+            title = "${reporterName(r)} — ${r.typeLabel}",
+            message = "$locLine\nType: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\nTime: $dateText\n" +
+                "Victim: ${r.victimName ?: "—"}\nContact: ${r.victimContact ?: "—"}\n\n${r.description ?: "Emergency report filed."}"
+        )
+    }
+}

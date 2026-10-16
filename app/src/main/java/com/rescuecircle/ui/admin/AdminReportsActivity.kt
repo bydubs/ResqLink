@@ -5,16 +5,12 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.view.LayoutInflater
 import android.view.View
-import android.view.ViewGroup
-import android.widget.CheckBox
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
-import androidx.recyclerview.widget.RecyclerView
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminReportsBinding
 import com.rescuecircle.model.Report
@@ -25,6 +21,9 @@ import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.ui.admin.dashboard.ResponderLocation
+import com.rescuecircle.ui.admin.reports.ReportCardAdapter
+import com.rescuecircle.ui.admin.reports.ReportCardFormat
+import com.rescuecircle.ui.admin.reports.ReportSelection
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -37,9 +36,8 @@ class AdminReportsActivity : AppCompatActivity() {
     private var currentFilter = ReportFilter.ALL
 
     private val reports       = mutableListOf<Report>()
-    private val selectedItems = mutableSetOf<String>()
-    private var selectionMode = false
-    private lateinit var adapter: ReportAdapter
+    private val selection    = ReportSelection()
+    private lateinit var adapter: ReportCardAdapter
     private var loadJob: Job? = null
     private var reportsSubscription: Subscription? = null
     // The responder's position, to list open reports nearest first; stays null without permission
@@ -59,7 +57,8 @@ class AdminReportsActivity : AppCompatActivity() {
         b = ActivityAdminReportsBinding.inflate(layoutInflater)
         setContentView(b.root)
 
-        adapter = ReportAdapter(reports,
+        adapter = ReportCardAdapter(reports, selection,
+            adminDepartment = { getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", "") ?: "" },
             onClick     = { report -> onCardClick(report) },
             onLongClick = { report -> enterSelectionMode(report) }
         )
@@ -79,7 +78,7 @@ class AdminReportsActivity : AppCompatActivity() {
         // Reload when a report is filed or completed while this screen is open
         reportsSubscription = repository.observeActiveReports(
             onError = { e -> android.util.Log.e("AdminReports", "Reports listener error: ${e.message}") }
-        ) { if (!selectionMode) loadReports() }
+        ) { if (!selection.active) loadReports() }
     }
 
     override fun onStop() {
@@ -114,7 +113,7 @@ class AdminReportsActivity : AppCompatActivity() {
 
     /** Re-orders the list when the responder's position arrives or changes a good way. */
     private fun reRank() {
-        if (selectionMode || reports.size < 2) return   // don't shift rows under a selection in progress
+        if (selection.active || reports.size < 2) return   // don't shift rows under a selection in progress
         val ranked = ranked(reports.toList())
         if (ranked.map { it.id } == reports.map { it.id }) return
         reports.clear(); reports.addAll(ranked)
@@ -123,7 +122,7 @@ class AdminReportsActivity : AppCompatActivity() {
 
     /** Removes unattended reports that have just passed [Report.EXPIRY_MS]; finished ones never expire. */
     private fun dropExpired() {
-        if (selectionMode) return   // don't shift rows under a selection in progress
+        if (selection.active) return   // don't shift rows under a selection in progress
         val now = System.currentTimeMillis()
         if (!reports.removeAll { it.isExpired(now) }) return
         adapter.notifyDataSetChanged()
@@ -132,31 +131,26 @@ class AdminReportsActivity : AppCompatActivity() {
 
     // ── Selection mode ────────────────────────────────────────────────────────
     private fun enterSelectionMode(report: Report) {
-        selectionMode = true
-        selectedItems.clear()
-        selectedItems.add(report.id)
+        selection.enter(report.id)
         updateSelectionUI()
         adapter.notifyDataSetChanged()
     }
 
     private fun exitSelectionMode() {
-        selectionMode = false
-        selectedItems.clear()
+        selection.exit()
         b.selectionToolbar.visibility = View.GONE
         adapter.notifyDataSetChanged()
     }
 
     private fun updateSelectionUI() {
         b.selectionToolbar.visibility = View.VISIBLE
-        b.tvSelectionCount.text = "${selectedItems.size} selected"
+        b.tvSelectionCount.text = "${selection.count} selected"
     }
 
     private fun onCardClick(report: Report) {
-        if (selectionMode) {
-            if (selectedItems.contains(report.id)) selectedItems.remove(report.id)
-            else selectedItems.add(report.id)
-            if (selectedItems.isEmpty()) exitSelectionMode()
-            else updateSelectionUI()
+        if (selection.active) {
+            selection.toggle(report.id)
+            if (!selection.active) exitSelectionMode() else updateSelectionUI()
             adapter.notifyDataSetChanged()
         } else {
             showReportDetail(report)
@@ -164,7 +158,7 @@ class AdminReportsActivity : AppCompatActivity() {
     }
 
     private fun confirmDeleteSelected() {
-        val count = selectedItems.size
+        val count = selection.count
         if (count == 0) return
         AlertDialog.Builder(this)
             .setTitle("Delete $count report${if (count > 1) "s" else ""}?")
@@ -177,7 +171,7 @@ class AdminReportsActivity : AppCompatActivity() {
     private fun deleteSelected() {
         lifecycleScope.launch {
             var deleted = 0
-            val toDelete = selectedItems.toSet()
+            val toDelete = selection.selected()
             for (report in reports.filter { it.id in toDelete }) {
                 try {
                     repository.delete(report)
@@ -240,20 +234,8 @@ class AdminReportsActivity : AppCompatActivity() {
 
     // ── Detail dialog ─────────────────────────────────────────────────────────
     private fun showReportDetail(r: Report) {
-        val isSos = r.isSos
         val dateStr = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(r.timestamp))
-        val locLine = if (r.hasLocation) "Loc: ${"%.5f".format(r.latitude)}, ${"%.5f".format(r.longitude)}" else "Location unavailable"
-                val title: String; val message: String
-        if (isSos) {
-            title   = "SOS — ${r.userName ?: "Unknown"}"
-            message = "$locLine\nTime: $dateStr\nStatus: ${r.statusOrPending.raw}\n\n${r.description ?: "SOS Emergency"}"
-        } else {
-            val userName  = r.userName?.takeIf { it.isNotBlank() } ?: "User #${(r.userId ?: r.id).takeLast(6)}"
-            // ACKNOWLEDGED is SOS-only; a report that somehow has it reads as Pending, as before.
-            val statusLabel = r.statusOrPending.takeIf { it != ReportStatus.ACKNOWLEDGED }?.displayName ?: ReportStatus.PENDING.displayName
-            title   = "$userName — ${r.typeLabel}"
-            message = "$locLine\nType: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\nTime: $dateStr\nVictim: ${r.victimName?:"—"}\nContact: ${r.victimContact?:"—"}\n\n${r.description?:"Emergency report filed."}"
-        }
+        val (title, message) = ReportCardFormat.detail(r, dateStr)
         AlertDialog.Builder(this).setTitle(title).setMessage(message)
             .setPositiveButton("Track") { _, _ -> startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", r.id)) }
             .setNeutralButton("Mark Complete") { _, _ ->
@@ -274,68 +256,5 @@ class AdminReportsActivity : AppCompatActivity() {
     private fun setupBottomNav() {
         b.adminBottomNav.selectedItemId = R.id.admin_nav_reports
         b.adminBottomNav.setOnItemSelectedListener { AdminTabNavigator.switchTo(this, AdminTab.REPORTS, it.itemId) }
-    }
-
-    // ── RecyclerView Adapter ──────────────────────────────────────────────────
-    inner class ReportAdapter(
-        private val items: List<Report>,
-        private val onClick: (Report) -> Unit,
-        private val onLongClick: (Report) -> Unit
-    ) : RecyclerView.Adapter<ReportAdapter.VH>() {
-
-        inner class VH(view: View) : RecyclerView.ViewHolder(view) {
-            val cbSelect   = view.findViewById<CheckBox>(R.id.cbSelect)
-            val tvTitle    = view.findViewById<TextView>(R.id.tvCardTitle)
-            val tvBadge    = view.findViewById<TextView>(R.id.tvCardBadge)
-            val tvSubtitle = view.findViewById<TextView>(R.id.tvCardSubtitle)
-            val tvDesc     = view.findViewById<TextView>(R.id.tvCardDesc)
-            val tvDept     = view.findViewById<TextView>(R.id.tvCardDept)
-        }
-
-        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-            VH(LayoutInflater.from(parent.context).inflate(R.layout.item_report_card, parent, false))
-
-        override fun getItemCount() = items.size
-
-        override fun onBindViewHolder(h: VH, pos: Int) {
-            val r     = items[pos]
-            val isSos = r.isSos
-            val dateStr = SimpleDateFormat("MMM d, yyyy", Locale.getDefault()).format(Date(r.timestamp))
-
-            // Checkbox visibility + state
-            h.cbSelect.visibility = if (selectionMode) View.VISIBLE else View.GONE
-            h.cbSelect.isChecked  = selectedItems.contains(r.id)
-
-            // Card highlight when selected
-            (h.itemView as androidx.cardview.widget.CardView).setCardBackgroundColor(
-                if (selectedItems.contains(r.id)) 0xFF3a1a1a.toInt() else 0xFF252525.toInt()
-            )
-
-            if (isSos) {
-                h.tvTitle.text    = "SOS: ${r.userName ?: "Unknown"}"
-                h.tvSubtitle.text = (if (r.hasLocation) "${"%.4f".format(r.latitude)}, ${"%.4f".format(r.longitude)} · " else "") + "$dateStr · SOS"
-                h.tvDesc.text     = r.description?.takeIf { it.isNotBlank() } ?: "SOS Emergency"
-                h.tvDept.text     = "SOS Request"
-                val (txt, col) = if (r.statusOrPending.isResolved) Pair("Resolved", 0xFF4CAF50.toInt()) else Pair("SOS", 0xFFFF3B30.toInt())
-                h.tvBadge.text = txt; h.tvBadge.setTextColor(col)
-            } else {
-                val userName = r.userName?.takeIf { it.isNotBlank() } ?: "User #${(r.userId ?: r.id).takeLast(6)}"
-                h.tvTitle.text    = r.victimName?.takeIf { it.isNotBlank() }?.let { "$userName · $it" } ?: userName
-                h.tvSubtitle.text = "${r.address ?: "Unknown location"} · $dateStr · ${r.typeLabel}"
-                h.tvDesc.text     = r.description?.takeIf { it.isNotBlank() } ?: "Emergency report filed."
-                h.tvDept.text     = "${r.respondersLabel()} – ${getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department","")}"
-                val status = r.statusOrPending
-                val (txt, col) = when (status) {
-                    ReportStatus.COMPLETED  -> Pair(status.displayName, 0xFF4CAF50.toInt())
-                    ReportStatus.RESPONDING -> Pair(status.displayName, 0xFFFF9800.toInt())
-                    ReportStatus.IMMEDIATE, ReportStatus.PENDING -> Pair(r.typeLabel, 0xFFEE5533.toInt())
-                    else -> Pair(status.displayName, 0xFF888888.toInt())
-                }
-                h.tvBadge.text = txt; h.tvBadge.setTextColor(col)
-            }
-
-            h.itemView.setOnClickListener      { onClick(r) }
-            h.itemView.setOnLongClickListener  { onLongClick(r); true }
-        }
     }
 }
