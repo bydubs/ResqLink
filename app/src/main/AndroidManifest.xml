@@ -6,6 +6,9 @@
          LOCATION — Fine + Coarse for GPS fix
          Background — required for foreground service tracking
     ════════════════════════════════════════════════════ -->
+    <!-- SMS is optional: tablets and phones without a SIM still run the app (SOS then goes online only) -->
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
+
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />

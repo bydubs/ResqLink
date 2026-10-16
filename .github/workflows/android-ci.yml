@@ -31,10 +31,7 @@ jobs:
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace
 
-      # Lint has known existing errors, so it reports without failing the build for now.
-      # Remove continue-on-error once they are fixed (or record them in a lint baseline).
       - name: Lint
-        continue-on-error: true
         run: ./gradlew :app:lintDebug
 
       - name: Upload test and lint reports
