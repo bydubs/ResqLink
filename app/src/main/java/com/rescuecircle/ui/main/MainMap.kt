@@ -27,6 +27,7 @@ class MainMap(
     private var sosMarker: Marker? = null
     private var sosTrackLine: Polyline? = null
     private val trail = SosTrail()
+    private val firstFix = FirstFix()
     private var rotationOverlay: RotationGestureOverlay? = null
 
     /** Tiles, gestures and the starting view (last known position, else central Manila). */
@@ -69,6 +70,8 @@ class MainMap(
     /** A new position from the location service: move the pin, style it by source, and extend the SOS trail. */
     fun onPosition(lat: Double, lon: Double, accuracyM: Float, source: String) {
         showMe(lat, lon)
+        // Bring the map to the user once, on the first real position (see FirstFix)
+        if (firstFix.shouldCenter(lat, lon)) map.controller.animateTo(GeoPoint(lat, lon))
         // The SOS pin stays put where it was pressed — don't follow the live position.
         // Record movement since then as a breadcrumb trail instead.
         if (sosMarker != null && trail.add(lat, lon)) redrawTrail()
