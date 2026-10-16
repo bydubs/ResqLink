@@ -6,8 +6,8 @@ import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import android.content.Context
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import java.io.IOException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -140,25 +140,41 @@ object FirebaseRepository {
         db.collection("reports").add(report.toMap()).await()
     }
 
-    private val flushLock = Mutex()
+    @Volatile private var queueUpload: QueueUpload? = null
+
+    /** The one uploader of the offline queue, shared by every caller (see [QueueUpload]). */
+    private fun queueUpload(ctx: Context): QueueUpload = queueUpload ?: synchronized(this) {
+        queueUpload ?: run {
+            val app = ctx.applicationContext
+            QueueUpload(
+                snapshot = {
+                    QueueUpload.Snapshot(OfflineQueueManager.getPendingSos(app), OfflineQueueManager.getPendingReports(app))
+                },
+                start = { snap ->
+                    val batch = db.batch()
+                    snap.sos.forEach     { batch.set(db.collection("sos_requests").document(), it.toMap()) }
+                    snap.reports.forEach { batch.set(db.collection("reports").document(), it.toMap()) }
+                    val confirmed = CompletableDeferred<Unit>()
+                    batch.commit().addOnCompleteListener { task ->
+                        if (task.isSuccessful) confirmed.complete(Unit)
+                        else confirmed.completeExceptionally(task.exception ?: IOException("Upload failed"))
+                    }
+                    confirmed
+                },
+                delivered = { snap ->
+                    OfflineQueueManager.removeSos(app, snap.sos)
+                    OfflineQueueManager.removeReports(app, snap.reports)
+                    Log.d(TAG, "Flushed ${snap.sos.size} SOS + ${snap.reports.size} report(s).")
+                }
+            ).also { queueUpload = it }
+        }
+    }
 
     /**
-     * Uploads everything in the offline queue. Safe to call from several places at once.
+     * Uploads everything in the offline queue. Safe to call from several places at once. Throws if
+     * the server rejects it or doesn't confirm in time; the items stay queued and nothing is
+     * sent twice by trying again.
      * @return number of (SOS, reports) synced.
      */
-    suspend fun flushOfflineQueue(ctx: Context): Pair<Int, Int> = flushLock.withLock {
-        val pendingSos     = OfflineQueueManager.getPendingSos(ctx)
-        val pendingReports = OfflineQueueManager.getPendingReports(ctx)
-        if (pendingSos.isEmpty() && pendingReports.isEmpty()) return@withLock 0 to 0
-
-        val batch = db.batch()
-        pendingSos.forEach     { batch.set(db.collection("sos_requests").document(), it.toMap()) }
-        pendingReports.forEach { batch.set(db.collection("reports").document(), it.toMap()) }
-        batch.commit().await()
-
-        OfflineQueueManager.removeSos(ctx, pendingSos)
-        OfflineQueueManager.removeReports(ctx, pendingReports)
-        Log.d(TAG, "Flushed ${pendingSos.size} SOS + ${pendingReports.size} report(s).")
-        pendingSos.size to pendingReports.size
-    }
+    suspend fun flushOfflineQueue(ctx: Context): Pair<Int, Int> = queueUpload(ctx).flush()
 }
