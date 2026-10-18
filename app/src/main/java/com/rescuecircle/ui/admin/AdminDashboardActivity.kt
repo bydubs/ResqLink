@@ -14,6 +14,7 @@ import com.rescuecircle.databinding.ActivityAdminDashboardBinding
 import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.DashboardSummary
 import com.rescuecircle.model.Report
+import com.rescuecircle.ui.showTopMessage
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
@@ -226,8 +227,18 @@ class AdminDashboardActivity : AppCompatActivity() {
 
     /** Tap on an SOS row: zoom the map to it, mark it, and open Tracking for it. */
     private fun openSos(row: SosRow) {
-        val lat = row.lat ?: return
-        val lon = row.lon ?: return
+        val lat = row.lat
+        val lon = row.lon
+        if (lat == null || lon == null) {
+            // The sender had no GPS fix; Tracking can still follow their live position if they send one
+            showTopMessage("${row.userName} sent this SOS without a GPS fix, so there is no location to show yet", long = true)
+            startActivity(
+                Intent(this, AdminTrackingActivity::class.java)
+                    .putExtra("report_id", row.doc.id)
+                    .putExtra("sos_name", row.userName)
+            )
+            return
+        }
         dashMap.focus(lat, lon)
         dashMap.addDot(lat, lon, row.pinTitle, docId = row.doc.id, isSos = true,
             userId = row.doc.userId ?: "", sinceTimestamp = row.timestamp)

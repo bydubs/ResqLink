@@ -54,8 +54,15 @@ class DashboardTest {
 
     @Test fun sosRowWithoutALocationSaysSoAndIgnoresTheSuffix() {
         val row = SosRow(report("s1", isSos = true, lat = null, lon = null), " · 1.2 km", now)
-        assertEquals(" Location unavailable", row.coordsText)
+        assertEquals(" Location unavailable (no GPS fix)", row.coordsText)
         assertNull(row.lat)
+    }
+
+    @Test fun sosRowFromASenderWithNoGpsFixTreatsZeroZeroAsNoLocation() {
+        val row = SosRow(report("s1", isSos = true, lat = 0.0, lon = 0.0), " · 1.2 km", now)
+        assertEquals(" Location unavailable (no GPS fix)", row.coordsText)
+        assertNull(row.lat)
+        assertNull(row.lon)
     }
 
     // ── IncidentRow ─────────────────────────────────────────────────────────

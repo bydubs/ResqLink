@@ -7,13 +7,14 @@ import com.rescuecircle.utils.AgeText
 class SosRow(val doc: Report, suffix: String, nowMs: Long) {
     val userName: String = doc.userName ?: "Unknown"
     val reason: String = doc.description ?: "SOS"
-    val lat: Double? = doc.latitude
-    val lon: Double? = doc.longitude
+    /** Null when the sender had no GPS fix: the request then carries 0,0, which is not a place. */
+    val lat: Double? = doc.latitude.takeIf { doc.hasLocation }
+    val lon: Double? = doc.longitude.takeIf { doc.hasLocation }
     val timestamp: Long = doc.timestamp
     val timeText: String = AgeText.ago(nowMs - timestamp)
     /** "14.5995, 120.9842 · 1.2 km · 4 min", or that there is no location. */
     val coordsText: String =
-        if (lat != null && lon != null) " ${"%.4f".format(lat)}, ${"%.4f".format(lon)}$suffix" else " Location unavailable"
+        if (lat != null && lon != null) " ${"%.4f".format(lat)}, ${"%.4f".format(lon)}$suffix" else " Location unavailable (no GPS fix)"
     /** Pin caption when the row is tapped. */
     val pinTitle: String get() = " SOS: $userName"
 }
