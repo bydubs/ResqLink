@@ -108,7 +108,7 @@ abstract class LocationAwareAdminActivity : AppCompatActivity() {
             AlertDialog.Builder(this)
                 .setTitle("Location Permission Required")
                 .setMessage(
-                    "RescueCircle needs your location to show it on the map and calculate " +
+                    "ResQLink needs your location to show it on the map and calculate " +
                     "routes to incidents. Without it, \"Get Route\" cannot work.\n\n" +
                     "Please grant location permission in App Settings."
                 )

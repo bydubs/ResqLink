@@ -43,7 +43,7 @@ class PermissionFlow(
         AlertDialog.Builder(activity)
             .setTitle("Background Location")
             .setMessage(
-                "RescueCircle needs background location so it can track your position " +
+                "ResQLink needs background location so it can track your position " +
                 "and send SOS alerts even when the screen is off.\n\n" +
                 "Please select \"Allow all the time\" on the next screen."
             )
@@ -80,7 +80,7 @@ class PermissionFlow(
         AlertDialog.Builder(activity)
             .setTitle("Location Permission Required")
             .setMessage(
-                "RescueCircle needs location access to show your position on the map " +
+                "ResQLink needs location access to show your position on the map " +
                 "and send your coordinates during an SOS emergency.\n\n" +
                 "Please grant location permission in App Settings to use this app."
             )

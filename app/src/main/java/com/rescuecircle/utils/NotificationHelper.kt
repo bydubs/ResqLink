@@ -45,7 +45,7 @@ object NotificationHelper {
         )
         return NotificationCompat.Builder(ctx, CHANNEL_SERVICE)
             .setSmallIcon(R.drawable.ic_sos)
-            .setContentTitle("RescueCircle Active")
+            .setContentTitle("ResQLink Active")
             .setContentText(text)
             .setOngoing(true)
             .setContentIntent(pi)
