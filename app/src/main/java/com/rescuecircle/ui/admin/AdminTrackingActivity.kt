@@ -83,6 +83,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private var plan: RoutePlan? = null
     // True while walk mode is being suggested for the selected incident (responder < 15 m away):
     // the direct line is then a walking line, not the emergency drive-through-traffic route.
+    private var shownSteps: List<String> = emptyList()
     private var walkSuggested = false
     private var isFetchingRoute = false
     // The incident+destination a route was last fetched automatically for, so a failed or
@@ -382,6 +383,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         }
 
         b.btnMainRoute.setOnClickListener { applySelection(selection.toggleRoad()) }
+        b.tvRouteSteps.setOnClickListener { showDirections() }
         b.btnEmergencyRoute.setOnClickListener {
             applySelection(selection.toggleDirect(), warnIfDirect = true)
         }
@@ -578,6 +580,18 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         route ?: return
         b.tvTrackEta.text  = RouteFormat.formatDuration(route.durationSec)
         b.tvTrackDist.text = RouteFormat.formatDistance(route.distanceM)
+        shownSteps = route.steps
+        b.tvRouteSteps.visibility = if (shownSteps.isEmpty()) View.GONE else View.VISIBLE
+    }
+
+    /** The shown route's directions as a list: "After 350 m, turn left", … */
+    private fun showDirections() {
+        if (shownSteps.isEmpty()) return
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Directions")
+            .setItems(shownSteps.mapIndexed { i, step -> "${i + 1}. $step" }.toTypedArray(), null)
+            .setPositiveButton("Close", null)
+            .show()
     }
 
     private fun setRouteButtonSelected(btn: com.google.android.material.button.MaterialButton, colorHex: String) {
@@ -598,6 +612,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         selection.reset()
         walkSuggested = false
         b.tvRouteInfo.visibility      = View.GONE
+        b.tvRouteSteps.visibility     = View.GONE
+        shownSteps = emptyList()
         b.routeSelectorRow.visibility = View.GONE
     }
 
