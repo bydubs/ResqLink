@@ -36,6 +36,37 @@ class LocalGraphRouteProvider(
         toLat: Double, toLon: Double
     ): RouteResult? = compute(fromLat, fromLon, toLat, toLon, alternative = true)
 
+    /**
+     * A route over the same roads that ignores the rules: one-way streets can be driven the wrong
+     * way and turns cost nothing. Null outside the bundled map, so the caller falls back to a
+     * straight line. Only for an emergency response legally allowed to deviate.
+     */
+    suspend fun ruleFreeRoute(
+        fromLat: Double, fromLon: Double,
+        toLat: Double, toLon: Double
+    ): RouteResult? = withContext(Dispatchers.Default) {
+        try {
+            val graph = graphSource()?.twoWay ?: return@withContext null
+            val start = graph.nearestNode(fromLat, fromLon, SNAP_MAX_M)
+            val goal = graph.nearestNode(toLat, toLon, SNAP_MAX_M)
+            if (start == null || goal == null) return@withContext null
+            val path = AStar.shortestPath(graph, start, goal, ignoreTurns = true) ?: return@withContext null
+            RouteResult(
+                points = path.nodes.map { graph.lat[it] to graph.lon[it] },
+                distanceM = path.distanceM,
+                durationSec = path.durationSec,
+                steps = listOf(
+                    "🚨 Emergency route — follows the roads but ignores one-ways and turn rules. " +
+                    "Deviate from them only where legally permitted for emergency response."
+                ),
+                source = RULE_FREE_SOURCE
+            )
+        } catch (e: Exception) {
+            Log.w(TAG, "Rule-free route failed: ${e.message}")
+            null
+        }
+    }
+
     private suspend fun compute(
         fromLat: Double, fromLon: Double,
         toLat: Double, toLon: Double,
@@ -83,6 +114,8 @@ class LocalGraphRouteProvider(
     companion object {
         /** [RouteResult.source] of routes made here. */
         const val SOURCE = "local"
+        /** [RouteResult.source] of the emergency route that ignores one-ways and turn rules. */
+        const val RULE_FREE_SOURCE = "local-rule-free"
         private const val TAG = "LocalGraphRoute"
         /** An endpoint farther than this from any mapped road is outside the graph's coverage. */
         const val SNAP_MAX_M = 500.0

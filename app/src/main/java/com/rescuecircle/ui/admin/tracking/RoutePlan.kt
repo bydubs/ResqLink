@@ -7,6 +7,8 @@ import com.rescuecircle.routing.RouteFormat
 import com.rescuecircle.routing.RouteRecommendation
 import com.rescuecircle.routing.RoutingService
 import com.rescuecircle.routing.graph.LocalGraphRouteProvider
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 
 /** The routes found for one trip: the road routes (either may be missing) and the always-available direct line. */
 class RoutePlan(
@@ -25,7 +27,7 @@ class RoutePlan(
     val headline: RouteResult? get() = if (preferAlt) alt else main
 
     /**
-     * The info line, e.g. "🚗 3.2 km • 9 min | Alt: 3.6 km | 🚨 Direct: 2.1 km" plus a note on
+     * The info line, e.g. "🚗 3.2 km • 9 min | Alt: 3.6 km | 🚨 Emergency: 2.1 km" plus a note on
      * why (saved route, built-in map, faster alternative). Null when there is no road route.
      */
     fun infoText(nowMs: Long): String? {
@@ -36,7 +38,7 @@ class RoutePlan(
             preferAlt -> " | Main: ${RouteFormat.formatDistance(main.distanceM)}"
             else -> " | Alt: ${RouteFormat.formatDistance(alt.distanceM)}"
         }
-        val direct = " | 🚨 Direct: ${RouteFormat.formatDistance(direct.distanceM)}"
+        val direct = " | 🚨 Emergency: ${RouteFormat.formatDistance(direct.distanceM)}"
         val rec = recommendation
         val why = when {
             main.isCached -> "\n📴 Offline — showing the saved route from ${savedAgo(main.cachedAtMs, nowMs)}"
@@ -60,11 +62,14 @@ class RoutePlan(
 
 /** Finds the routes for a trip: main road, alternative, and the direct line. */
 class RouteFetcher(private val routing: RoutingService) {
-    suspend fun fetch(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): RoutePlan {
+    suspend fun fetch(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): RoutePlan = coroutineScope {
+        // The live alternative doesn't depend on the main route, so ask for both at once
+        val onlineAlt = async { routing.getOnlineAlternative(fromLat, fromLon, toLat, toLon) }
         val main = routing.getRoute(fromLat, fromLon, toLat, toLon)
-        val alt = routing.getAlternativeRoute(fromLat, fromLon, toLat, toLon, main?.source)
-        // The direct line needs no network call and never fails — always offered
-        val direct = routing.directRoute(fromLat, fromLon, toLat, toLon)
-        return RoutePlan(main, alt, direct, RouteChoice.recommend(main, alt))
+        val alt = onlineAlt.await()
+            ?: if (main?.source == LocalGraphRouteProvider.SOURCE) routing.getOfflineAlternative(fromLat, fromLon, toLat, toLon) else null
+        // The emergency route needs no network call and never fails (a straight line is its last resort)
+        val direct = routing.emergencyRoute(fromLat, fromLon, toLat, toLon)
+        RoutePlan(main, alt, direct, RouteChoice.recommend(main, alt))
     }
 }

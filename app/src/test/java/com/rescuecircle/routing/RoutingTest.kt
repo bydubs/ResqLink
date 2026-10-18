@@ -165,6 +165,22 @@ class RoutingTest {
         assertEquals(1, second.calls)
     }
 
+    @Test fun aSlowProviderIsGivenUpOnSoTheNextOneCanAnswer() = runBlocking {
+        val slow = object : RouteProvider {
+            override val name = "slow"
+            override suspend fun route(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): RouteResult? {
+                Thread.sleep(2_000)   // blocking, like a stuck HTTP call
+                return route(a, b)
+            }
+        }
+        val fast = Stub("fast", route(a, b))
+        val started = System.currentTimeMillis()
+        val r = RoutingService(listOf(slow, fast), networkTimeoutMs = 100)
+            .getRoute(a.first, a.second, b.first, b.second)
+        assertEquals("fast", r!!.source)
+        assertTrue("waited ${System.currentTimeMillis() - started} ms", System.currentTimeMillis() - started < 1_000)
+    }
+
     @Test fun serviceStopsAtFirstSuccess() = runBlocking {
         val first = Stub("one", route(a, b))
         val second = Stub("two", route(a, b))

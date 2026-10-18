@@ -50,6 +50,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     // Incident to mark done
     private var incidentDocId = ""
+    /** The emergency route follows roads (more than the straight-line fallback's two points). */
+    private var roadEmergency = false
     private var incidentIsSos = false
     @Volatile private var markingDone = false
 
@@ -84,6 +86,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         incidentIsSos = request.isSos
         reporterUserId = request.userId
         val isEmergencyDirect = request.isEmergencyDirect
+        roadEmergency = isEmergencyDirect && request.routePoints.size > 2
 
         engine = NavigationEngine(
             emergency = isEmergencyDirect,
@@ -97,10 +100,12 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         setupMap()
         updateDistanceEta(request.distanceM, request.durationSec)
         if (isEmergencyDirect) {
-            b.tvNavInstruction.text = "🚨 EMERGENCY — Direct path, not a road route"
+            b.tvNavInstruction.text = "🚨 EMERGENCY — roads without their rules"
             b.tvNavStatus.text = "🚨 Deviate from traffic rules only where legally permitted"
-            // Show the dashed line immediately instead of the two-point "road" polyline
-            // drawRoute() would otherwise draw as a plain solid line.
+            // A real emergency route (more than two points) is drawn along its roads; only the
+            // straight-line fallback is the live dashed line, drawn immediately instead of the
+            // two-point "road" polyline drawRoute() would otherwise make.
+            if (roadEmergency) navMap.drawRoute(engine.routePoints)
             showEmergencyLine(engine.lat, engine.lon, request.distanceM)
         } else {
             navMap.drawRoute(engine.routePoints)
@@ -259,7 +264,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         bearingDeg: Double = com.rescuecircle.utils.GeoUtils.bearingDegrees(fromLat, fromLon, engine.destLat, engine.destLon),
         etaSec: Double = distM / engine.speedMPerSec
     ) {
-        navMap.showDirectLine(fromLat, fromLon, engine.destLat, engine.destLon, "#FF3D00", floatArrayOf(26f, 16f))
+        if (!roadEmergency) navMap.showDirectLine(fromLat, fromLon, engine.destLat, engine.destLon, "#FF3D00", floatArrayOf(26f, 16f))
         b.tvNavInstruction.text = NavText.emergencyInstruction(bearingDeg, distM)
         // The route's own speed already reflects the emergency speed baked in by DirectLineRouteProvider
         updateDistanceEta(distM, etaSec)

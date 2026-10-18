@@ -298,7 +298,7 @@ class TrackingTest {
 
     @Test fun infoLineShowsMainAltAndDirectDistances() {
         val p = plan(route(3_200.0, 540.0), route(3_600.0, 600.0), RouteRecommendation(RoadChoice.MAIN, 60.0))
-        assertEquals("🚗 3.2 km • 9 min | Alt: 3.6 km | 🚨 Direct: 2.1 km\n★ Main route is the fastest", p.infoText(0))
+        assertEquals("🚗 3.2 km • 9 min | Alt: 3.6 km | 🚨 Emergency: 2.1 km\n★ Main route is the fastest", p.infoText(0))
     }
 
     @Test fun aClearlyFasterAltLeadsTheInfoLine() {
@@ -313,7 +313,7 @@ class TrackingTest {
     @Test fun withNoAltThereIsNoStarAndNoOtherDistance() {
         val p = plan(route(3_200.0, 540.0), null, RouteRecommendation(RoadChoice.MAIN, 0.0))
         assertNull(p.recommendedRoad)
-        assertEquals("🚗 3.2 km • 9 min | 🚨 Direct: 2.1 km", p.infoText(0))
+        assertEquals("🚗 3.2 km • 9 min | 🚨 Emergency: 2.1 km", p.infoText(0))
     }
 
     @Test fun aSavedRouteSaysHowOldItIs() {

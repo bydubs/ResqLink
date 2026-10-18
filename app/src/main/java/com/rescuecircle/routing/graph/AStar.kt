@@ -36,8 +36,14 @@ object AStar {
      * [edgeFactor] (one entry per edge, each ≥ 1) multiplies an edge's driving time while
      * searching, to steer the search away from roads — used to find an alternative route. The
      * returned path's durations are still the real ones.
+     *
+     * [ignoreTurns] drops every turn cost (U-turns included): the cost of a route that is not
+     * bound by junction rules. One-way streets are a property of the graph, see [RoadGraph.twoWay].
      */
-    fun shortestPath(graph: RoadGraph, from: Int, to: Int, edgeFactor: FloatArray? = null): GraphPath? {
+    fun shortestPath(
+        graph: RoadGraph, from: Int, to: Int,
+        edgeFactor: FloatArray? = null, ignoreTurns: Boolean = false
+    ): GraphPath? {
         require(from in 0 until graph.nodeCount && to in 0 until graph.nodeCount) { "node out of range" }
         require(edgeFactor == null || edgeFactor.size == graph.edgeCount) { "edgeFactor needs one entry per edge" }
         if (from == to) return GraphPath(intArrayOf(from), 0.0, 0.0)
@@ -63,11 +69,11 @@ object AStar {
             if (done[e]) continue
             done[e] = true
             val node = graph.edgeTo[e]
-            if (node == to) return build(graph, cameFrom, e, from)
+            if (node == to) return build(graph, cameFrom, e, from, ignoreTurns)
 
             for (next in graph.edgeStart[node] until graph.edgeStart[node + 1]) {
                 if (done[next]) continue
-                val candidate = g[e] + TurnCost.seconds(graph, e, next) + drive(next)
+                val candidate = g[e] + (if (ignoreTurns) 0.0 else TurnCost.seconds(graph, e, next)) + drive(next)
                 if (candidate < g[next]) {
                     g[next] = candidate
                     cameFrom[next] = e
@@ -78,7 +84,7 @@ object AStar {
         return null
     }
 
-    private fun build(graph: RoadGraph, cameFrom: IntArray, last: Int, from: Int): GraphPath {
+    private fun build(graph: RoadGraph, cameFrom: IntArray, last: Int, from: Int, ignoreTurns: Boolean): GraphPath {
         val reversed = ArrayList<Int>()
         var at = last
         while (at != -1) { reversed.add(at); at = cameFrom[at] }
@@ -91,7 +97,7 @@ object AStar {
             nodes[i + 1] = graph.edgeTo[edges[i]]
             metres += graph.edgeLengthM[edges[i]]
             seconds += graph.edgeSeconds[edges[i]].toDouble()
-            if (i > 0) seconds += TurnCost.seconds(graph, edges[i - 1], edges[i])
+            if (i > 0 && !ignoreTurns) seconds += TurnCost.seconds(graph, edges[i - 1], edges[i])
         }
         return GraphPath(nodes, metres, seconds, edges)
     }

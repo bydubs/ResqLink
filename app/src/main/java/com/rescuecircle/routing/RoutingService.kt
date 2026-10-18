@@ -7,6 +7,9 @@ import com.rescuecircle.model.RouteResult
 import com.rescuecircle.routing.graph.BundledRoadGraph
 import com.rescuecircle.routing.graph.LocalGraphRouteProvider
 import com.rescuecircle.routing.graph.LocalGraphTravelTimeProvider
+import com.rescuecircle.utils.AppScope
+import kotlinx.coroutines.async
+import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
@@ -23,8 +26,18 @@ class RoutingService(
     private val offlineAlternativeProvider: AlternativeRouteProvider? = null,
     private val direct: DirectLineRouteProvider = DirectLineRouteProvider(),
     private val travelTimes: TravelTimeProvider? = null,
-    private val cache: RouteCache? = null
+    private val cache: RouteCache? = null,
+    /** How long a network provider gets before the next one takes over; the offline map is never limited. */
+    private val networkTimeoutMs: Long = NETWORK_TIMEOUT_MS,
+    private val ruleFree: LocalGraphRouteProvider? = null
 ) {
+
+    /**
+     * Runs [block] for at most [networkTimeoutMs]. A blocking HTTP call can't be cancelled, so it
+     * runs in [AppScope] and is abandoned (finishing in the background) rather than waited for.
+     */
+    private suspend fun <T> withDeadline(block: suspend () -> T?): T? =
+        withTimeoutOrNull(networkTimeoutMs) { AppScope.async { block() }.await() }
 
     /**
      * First road route any provider can produce. If every provider fails, the last good route to
@@ -40,7 +53,11 @@ class RoutingService(
             return null
         }
         for (provider in providers) {
-            val result = provider.route(fromLat, fromLon, toLat, toLon)
+            val result = if (provider.name == LocalGraphRouteProvider.SOURCE) {
+                provider.route(fromLat, fromLon, toLat, toLon)
+            } else {
+                withDeadline { provider.route(fromLat, fromLon, toLat, toLon) }
+            }
             if (result != null) {
                 val connected = result.connectedTo(fromLat, fromLon, toLat, toLon).copy(source = result.source ?: provider.name)
                 cache?.put(toLat, toLon, connected)
@@ -64,12 +81,29 @@ class RoutingService(
         toLat: Double, toLon: Double,
         mainSource: String? = null
     ): RouteResult? {
+        val online = getOnlineAlternative(fromLat, fromLon, toLat, toLon)
+        if (online != null || mainSource != LocalGraphRouteProvider.SOURCE) return online
+        return getOfflineAlternative(fromLat, fromLon, toLat, toLon)
+    }
+
+    /** The live router's alternative. It doesn't depend on the main route, so it can run beside it. */
+    suspend fun getOnlineAlternative(
+        fromLat: Double, fromLon: Double,
+        toLat: Double, toLon: Double
+    ): RouteResult? {
+        if (!hasDestination(toLat, toLon) || alternativeProvider == null) return null
+        return withDeadline { alternativeProvider.alternativeRoute(fromLat, fromLon, toLat, toLon) }
+            ?.connectedTo(fromLat, fromLon, toLat, toLon)
+    }
+
+    /** The bundled road map's alternative, for when the main route is itself offline. */
+    suspend fun getOfflineAlternative(
+        fromLat: Double, fromLon: Double,
+        toLat: Double, toLon: Double
+    ): RouteResult? {
         if (!hasDestination(toLat, toLon)) return null
-        val alt = alternativeProvider?.alternativeRoute(fromLat, fromLon, toLat, toLon)
-            ?: if (mainSource == LocalGraphRouteProvider.SOURCE) {
-                offlineAlternativeProvider?.alternativeRoute(fromLat, fromLon, toLat, toLon)
-            } else null
-        return alt?.connectedTo(fromLat, fromLon, toLat, toLon)
+        return offlineAlternativeProvider?.alternativeRoute(fromLat, fromLon, toLat, toLon)
+            ?.connectedTo(fromLat, fromLon, toLat, toLon)
     }
 
     /** Road seconds to each of [destinations], or null if unavailable (see [TravelTimeProvider]). */
@@ -81,6 +115,16 @@ class RoutingService(
     /** True when the latest [travelTimesFrom] answer was an offline estimate. */
     val travelTimesApproximate: Boolean get() = travelTimes?.lastAnswerApproximate ?: false
 
+    /**
+     * The emergency route: the roads without their rules (one-ways, turns) from the bundled map,
+     * or the straight line when the trip is outside it. Never null.
+     */
+    suspend fun emergencyRoute(
+        fromLat: Double, fromLon: Double,
+        toLat: Double, toLon: Double
+    ): RouteResult = ruleFree?.ruleFreeRoute(fromLat, fromLon, toLat, toLon)
+        ?: directRoute(fromLat, fromLon, toLat, toLon)
+
     /** Straight line, no network. */
     fun directRoute(
         fromLat: Double, fromLon: Double,
@@ -91,6 +135,7 @@ class RoutingService(
 
     companion object {
         private const val TAG = "Routing"
+        private const val NETWORK_TIMEOUT_MS = 7_000L
         private const val ORS_BASE_URL = "https://api.openrouteservice.org/"
 
         /** The production chain: ORS (if keyed), then OSRM, then the bundled road map. */
@@ -110,6 +155,7 @@ class RoutingService(
                 providers = listOf(ors, osrm, local),
                 alternativeProvider = ors,
                 offlineAlternativeProvider = local,
+                ruleFree = local,
                 // Road times to rank incidents: OSRM when online, otherwise the bundled road map
                 travelTimes = ChainedTravelTimeProvider(listOf(
                     OsrmTableProvider(BuildConfig.OSRM_BASE_URL),

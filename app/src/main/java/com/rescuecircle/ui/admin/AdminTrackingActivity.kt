@@ -514,13 +514,15 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 b.routeSelectorRow.visibility = View.VISIBLE
                 applySelection(if (found.preferAlt) selection.selectAlt() else selection.selectMain())
             } else {
-                showMessage("❌ Road route unavailable — only the direct line can be used.", long = true)
+                showMessage("❌ Road route unavailable — only the emergency route can be used.", long = true)
                 b.tvRouteInfo.visibility = View.GONE
                 b.routeSelectorRow.visibility = View.VISIBLE
                 applySelection(selection.selectDirect(), warnIfDirect = true)
             }
             // Already right there: suggest walking instead of following a road route
-            if (shouldSuggestWalkMode(found.direct.distanceM)) suggestWalkMode(found.direct.distanceM)
+            // (measured in a straight line: the emergency route now follows roads and can be longer)
+            val straightM = com.rescuecircle.utils.GeoUtils.distanceMeters(gps.lat, gps.lon, destLat, destLon)
+            if (shouldSuggestWalkMode(straightM)) suggestWalkMode(straightM)
             isFetchingRoute = false
         }
     }
@@ -546,8 +548,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             RouteMode.EMERGENCY -> plan?.direct
         })
         if (warnIfDirect && selection.mode == RouteMode.EMERGENCY) {
-            showMessage("➤ Direct line selected — not a road route. Only deviate from traffic rules " +
-                "where legally permitted (lights & sirens).", long = true)
+            showMessage("➤ Emergency route selected — it follows the roads but ignores one-ways and turn " +
+                "rules. Only break them where legally permitted (lights & sirens).", long = true)
         }
     }
 

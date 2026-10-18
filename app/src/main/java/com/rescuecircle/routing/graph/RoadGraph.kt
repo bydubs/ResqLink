@@ -77,6 +77,23 @@ class RoadGraph(
         GeoUtils.bearingDegrees(lat[a], lon[a], lat[b], lon[b]).toFloat()
     }
 
+    /**
+     * The same roads with every one-way street also open the other way, for a route that is not
+     * bound by traffic rules. Built on first use and kept: a graph is large, the copy only needed
+     * for an emergency route.
+     */
+    val twoWay: RoadGraph by lazy {
+        val b = Builder()
+        for (n in 0 until nodeCount) b.node(lat[n], lon[n])
+        val have = HashSet<Long>()
+        for (e in 0 until edgeCount) have.add(edgeFrom[e].toLong() shl 32 or edgeTo[e].toLong())
+        for (e in 0 until edgeCount) {
+            b.edge(edgeFrom[e], edgeTo[e], edgeClass[e].toInt())
+            if (have.add(edgeTo[e].toLong() shl 32 or edgeFrom[e].toLong())) b.edge(edgeTo[e], edgeFrom[e], edgeClass[e].toInt())
+        }
+        b.build()
+    }
+
     // ── Nearest-node lookup ─────────────────────────────────────────────────
 
     private val grid: HashMap<Long, IntArray> by lazy {
