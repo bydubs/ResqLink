@@ -7,6 +7,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.auth.FirebaseAuth
 import com.rescuecircle.databinding.ActivityAdminSigninBinding
+import com.rescuecircle.utils.AuthErrorText
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.launch
 
@@ -69,7 +70,7 @@ class AdminSignInActivity : AppCompatActivity() {
                 } catch (e: Exception) {
                     b.btnAdminSignIn.isEnabled = true
                     b.btnAdminSignIn.text = "Sign In"
-                    Toast.makeText(this@AdminSignInActivity, "Error: ${e.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@AdminSignInActivity, AuthErrorText.signIn(e), Toast.LENGTH_LONG).show()
                 }
             }
         }

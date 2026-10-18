@@ -13,6 +13,7 @@ import com.rescuecircle.repository.AccountRepository
 import com.rescuecircle.repository.FirestoreAccountRepository
 import kotlinx.coroutines.launch
 import com.rescuecircle.R
+import com.rescuecircle.utils.AuthErrorText
 import com.rescuecircle.ui.admin.AdminDashboardActivity
 
 /**
@@ -85,7 +86,7 @@ class LoginActivity : AppCompatActivity() {
                 } else {
                     btnSignIn.isEnabled = true
                     btnSignIn.text = "Sign In"
-                    showTopMessage(task.exception?.message ?: "Sign in failed", long = true)
+                    showTopMessage(AuthErrorText.signIn(task.exception), long = true)
                 }
             }
     }
