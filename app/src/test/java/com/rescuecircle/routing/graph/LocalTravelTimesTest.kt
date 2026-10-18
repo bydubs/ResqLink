@@ -103,10 +103,10 @@ class LocalTravelTimesTest {
         assertNull(LocalGraphTravelTimeProvider { null }.durationsFrom(14.5, 121.0, listOf(14.501 to 121.0)))
     }
 
-    @Test fun twoDestinationsOnTheSameNodeGetTheSameTime() = runBlocking {
+    @Test fun twoDestinationsAMetreApartGetAlmostTheSameTime() = runBlocking {
         val r = LocalGraphTravelTimeProvider { graph() }
             .durationsFrom(14.500, 121.0, listOf(14.50301 to 121.0, 14.50299 to 121.0))!!
-        assertEquals(r[0]!!, r[1]!!, 0.0)
+        assertEquals(r[0]!!, r[1]!!, 1.0)
     }
 
     // ── ChainedTravelTimeProvider ───────────────────────────────────────────
@@ -162,9 +162,13 @@ class LocalTravelTimesTest {
         assertTrue("every incident on the connected map is reachable", r.all { it != null && it >= 0.0 })
         assertTrue("took $ms ms", ms < 3_000)
         // spot check against a single A* search
-        val start = g.nearestNode(14.5505, 121.0513, 500.0)!!
-        val goal = g.nearestNode(incidents[0].first, incidents[0].second, 500.0)!!
+        val start = g.nearestEdge(14.5505, 121.0513, 500.0)!!
+        val goal = g.nearestEdge(incidents[0].first, incidents[0].second, 500.0)!!
         assertEquals(AStar.shortestPath(g, start, goal)!!.durationSec, r[0]!!, 1e-6)
+        for (i in 1 until 5) {   // and a few more
+            val g2 = g.nearestEdge(incidents[i].first, incidents[i].second, 500.0)!!
+            assertEquals(AStar.shortestPath(g, start, g2)!!.durationSec, r[i]!!, 1e-6)
+        }
     }
 
     @Test fun chainReportsWhetherTheAnsweringProviderIsApproximate() = runBlocking {
