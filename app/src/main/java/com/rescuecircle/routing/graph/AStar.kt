@@ -101,4 +101,109 @@ object AStar {
         }
         return GraphPath(nodes, metres, seconds, edges)
     }
+
+    /**
+     * A route between two points *on* roads ([start], [goal]; see [RoadGraph.nearestEdge]), rather
+     * than between junctions: it leaves from the exact spot, in either direction where the street
+     * allows, and ends on the exact spot, so the line meets the road where the points are and not
+     * at the nearest junction, which can be a block away. Null if unreachable.
+     *
+     * Same costs as [shortestPath]; [edgeFactor] and [ignoreTurns] mean the same too. The edges of the
+     * returned path include the partly driven first and last ones, which count only for the part driven.
+     */
+    fun shortestPath(
+        graph: RoadGraph, start: EdgeSnap, goal: EdgeSnap,
+        edgeFactor: FloatArray? = null, ignoreTurns: Boolean = false
+    ): SnappedPath? {
+        val m = graph.edgeCount
+        val g = DoubleArray(m) { Double.POSITIVE_INFINITY }
+        val cameFrom = IntArray(m) { -1 }
+        val done = BooleanArray(m)
+        val enteredAt = HashMap<Int, Double>()    // seed edges: fraction already behind us
+        val goalAt = HashMap<Int, Double>()       // edges that reach the goal: fraction at which it sits
+
+        fun drive(e: Int): Double = (graph.edgeSeconds[e] * (edgeFactor?.get(e) ?: 1f)).toDouble()
+        val goalRev = graph.reverseEdge(goal.edge)
+        goalAt[goal.edge] = goal.fraction
+        if (goalRev != null) goalAt[goalRev] = 1.0 - goal.fraction
+
+        // Entries: (priority, edge); a negative id -1 - e is the finished route ending on edge e
+        val open = PriorityQueue<Pair<Double, Int>>(compareBy { it.first })
+
+        fun finishIfGoal(e: Int, cost: Double) {
+            val at = goalAt[e] ?: return
+            val from = enteredAt[e] ?: 0.0
+            if (at < from) return
+            open.add(cost - drive(e) * (1.0 - at) to (-1 - e))
+        }
+        fun h(node: Int) = GeoUtils.distanceMeters(graph.lat[node], graph.lon[node], goal.lat, goal.lon) / MAX_SPEED_M_PER_SEC
+
+        fun seed(e: Int, from: Double) {
+            enteredAt[e] = from
+            g[e] = drive(e) * (1.0 - from)
+            open.add(g[e] + h(graph.edgeTo[e]) to e)
+            finishIfGoal(e, g[e])
+        }
+        seed(start.edge, start.fraction)
+        graph.reverseEdge(start.edge)?.let { seed(it, 1.0 - start.fraction) }
+
+        var last = Int.MIN_VALUE
+        while (open.isNotEmpty()) {
+            val (_, id) = open.poll()
+            if (id < 0) { last = -1 - id; break }
+            val e = id
+            if (done[e]) continue
+            done[e] = true
+            val node = graph.edgeTo[e]
+            for (next in graph.edgeStart[node] until graph.edgeStart[node + 1]) {
+                if (done[next]) continue
+                val candidate = g[e] + (if (ignoreTurns) 0.0 else TurnCost.seconds(graph, e, next)) + drive(next)
+                if (candidate < g[next]) {
+                    g[next] = candidate
+                    cameFrom[next] = e
+                    enteredAt.remove(next)   // now reached by driving all of it, not by starting part-way
+                    open.add(candidate + h(graph.edgeTo[next]) to next)
+                    finishIfGoal(next, candidate)
+                }
+            }
+        }
+        if (last == Int.MIN_VALUE) return null
+
+        val reversed = ArrayList<Int>()
+        var at = last
+        while (at != -1) { reversed.add(at); at = cameFrom[at] }
+        val edges = reversed.reversed().toIntArray()
+
+        // The first and last edges count only for the part actually driven
+        val firstFrom = enteredAt[edges.first()] ?: 0.0
+        val lastTo = goalAt.getValue(edges.last())
+        var metres = 0.0
+        var seconds = 0.0
+        for (i in edges.indices) {
+            val from = if (i == 0) firstFrom else 0.0
+            val to = if (i == edges.size - 1) lastTo else 1.0
+            val share = (to - from).coerceAtLeast(0.0)
+            metres += graph.edgeLengthM[edges[i]] * share
+            seconds += graph.edgeSeconds[edges[i]] * share
+            if (i > 0 && !ignoreTurns) seconds += TurnCost.seconds(graph, edges[i - 1], edges[i])
+        }
+        val points = ArrayList<Pair<Double, Double>>()
+        fun add(lat: Double, lon: Double) {
+            // A spot that is itself a junction would otherwise appear twice in a row
+            val prev = points.lastOrNull()
+            if (prev == null || GeoUtils.distanceMeters(prev.first, prev.second, lat, lon) > 0.5) points.add(lat to lon)
+        }
+        add(start.lat, start.lon)
+        for (i in 0 until edges.size - 1) add(graph.lat[graph.edgeTo[edges[i]]], graph.lon[graph.edgeTo[edges[i]]])
+        add(goal.lat, goal.lon)
+        return SnappedPath(points, metres, seconds, edges)
+    }
 }
+
+/** A route between two spots on roads: its drawn points (exact ends, junctions between), totals and edges. */
+class SnappedPath(
+    val points: List<Pair<Double, Double>>,
+    val distanceM: Double,
+    val durationSec: Double,
+    val edges: IntArray
+)

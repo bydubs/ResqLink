@@ -47,12 +47,12 @@ class LocalGraphRouteProvider(
     ): RouteResult? = withContext(Dispatchers.Default) {
         try {
             val graph = graphSource()?.twoWay ?: return@withContext null
-            val start = graph.nearestNode(fromLat, fromLon, SNAP_MAX_M)
-            val goal = graph.nearestNode(toLat, toLon, SNAP_MAX_M)
+            val start = graph.nearestEdge(fromLat, fromLon, SNAP_MAX_M)
+            val goal = graph.nearestEdge(toLat, toLon, SNAP_MAX_M)
             if (start == null || goal == null) return@withContext null
             val path = AStar.shortestPath(graph, start, goal, ignoreTurns = true) ?: return@withContext null
             RouteResult(
-                points = path.nodes.map { graph.lat[it] to graph.lon[it] },
+                points = path.points,
                 distanceM = path.distanceM,
                 durationSec = path.durationSec,
                 steps = listOf(
@@ -74,8 +74,8 @@ class LocalGraphRouteProvider(
     ): RouteResult? = withContext(Dispatchers.Default) {
         try {
             val graph = graphSource() ?: return@withContext null
-            val start = graph.nearestNode(fromLat, fromLon, SNAP_MAX_M)
-            val goal = graph.nearestNode(toLat, toLon, SNAP_MAX_M)
+            val start = graph.nearestEdge(fromLat, fromLon, SNAP_MAX_M)
+            val goal = graph.nearestEdge(toLat, toLon, SNAP_MAX_M)
             if (start == null || goal == null) {
                 Log.i(TAG, "Outside the bundled map — no local route")
                 return@withContext null
@@ -83,10 +83,10 @@ class LocalGraphRouteProvider(
             val best = AStar.shortestPath(graph, start, goal) ?: return@withContext null
             val path = if (alternative) alternativeTo(graph, best, start, goal) ?: return@withContext null else best
             RouteResult(
-                points = path.nodes.map { graph.lat[it] to graph.lon[it] },
+                points = path.points,
                 distanceM = path.distanceM,
                 durationSec = path.durationSec,
-                steps = TurnInstructions.from(graph, path) +
+                steps = TurnInstructions.from(graph, path.edges) +
                     "Offline route from the built-in road map — no live traffic.",
                 source = SOURCE
             )
@@ -96,7 +96,7 @@ class LocalGraphRouteProvider(
         }
     }
 
-    private fun alternativeTo(graph: RoadGraph, best: GraphPath, start: Int, goal: Int): GraphPath? {
+    private fun alternativeTo(graph: RoadGraph, best: SnappedPath, start: EdgeSnap, goal: EdgeSnap): SnappedPath? {
         if (best.edges.isEmpty()) return null
         val factor = FloatArray(graph.edgeCount) { 1f }
         val onBest = HashSet<Int>()

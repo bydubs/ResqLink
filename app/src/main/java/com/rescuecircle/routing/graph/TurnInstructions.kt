@@ -10,8 +10,9 @@ import com.rescuecircle.utils.GeoUtils
  */
 object TurnInstructions {
 
-    fun from(graph: RoadGraph, path: GraphPath): List<String> {
-        val edges = path.edges
+    fun from(graph: RoadGraph, path: GraphPath): List<String> = from(graph, path.edges)
+
+    fun from(graph: RoadGraph, edges: IntArray): List<String> {
         if (edges.isEmpty()) return emptyList()
 
         val steps = ArrayList<String>()

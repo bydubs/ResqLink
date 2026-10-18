@@ -31,6 +31,9 @@ object RoadClass {
     val MAX_KMH: Int = KMH.max()
 }
 
+/** A point on a road: [fraction] (0..1) of the way along [edge] from its start, at ([lat], [lon]), [distM] from where it was asked for. */
+class EdgeSnap(val edge: Int, val fraction: Double, val lat: Double, val lon: Double, val distM: Double)
+
 /**
  * A directed road network in compressed-row form: node i's outgoing edges are
  * `edgeStart[i] until edgeStart[i + 1]`, each going to `edgeTo[e]` with road class `edgeClass[e]`.
@@ -130,6 +133,62 @@ class RoadGraph(
             if (best >= 0 && bestD <= r * cellM) break
         }
         return if (best >= 0 && bestD <= maxM) best else null
+    }
+
+    /**
+     * The road segment closest to ([lat], [lon]) within [maxM] metres, with the point on it that is
+     * closest (a point *along* the road, not the nearest junction), or null if no road is that
+     * near. Only the segment as stored is considered, so on a two-way street either direction's
+     * edge may be returned; [reverseEdge] finds the other one.
+     */
+    fun nearestEdge(lat: Double, lon: Double, maxM: Double): EdgeSnap? {
+        if (nodeCount == 0) return null
+        val ci = cellOf(lat)
+        val cj = cellOf(lon)
+        val cosLat = cos(Math.toRadians(lat)).coerceAtLeast(0.2)
+        val cellM = CELL_DEG * 111_320.0 * cosLat
+        val maxRing = (maxM / cellM).toInt() + 1
+        var best: EdgeSnap? = null
+        var bestRing = -1
+        for (r in 0..maxRing) {
+            // A segment can start in a cell one ring farther out than the point it passes closest to
+            if (best != null && r > bestRing + 1) break
+            for (di in -r..r) for (dj in -r..r) {
+                if (max(Math.abs(di), Math.abs(dj)) != r) continue
+                val nodes = grid[cellKey(ci + di, cj + dj)] ?: continue
+                for (n in nodes) for (e in edgeStart[n] until edgeStart[n + 1]) {
+                    val snap = project(e, lat, lon, cosLat)
+                    if (best == null || snap.distM < best.distM) { best = snap; if (bestRing < 0) bestRing = r }
+                }
+            }
+        }
+        return best?.takeIf { it.distM <= maxM }
+    }
+
+    private fun project(e: Int, qLat: Double, qLon: Double, cosLat: Double): EdgeSnap {
+        val a = edgeFrom[e]
+        val b = edgeTo[e]
+        // Flat metres around the query point: accurate enough over the few hundred metres involved
+        val ax = (lon[a] - qLon) * 111_320.0 * cosLat; val ay = (lat[a] - qLat) * 110_574.0
+        val bx = (lon[b] - qLon) * 111_320.0 * cosLat; val by = (lat[b] - qLat) * 110_574.0
+        val dx = bx - ax; val dy = by - ay
+        val len2 = dx * dx + dy * dy
+        val t = if (len2 == 0.0) 0.0 else ((-ax * dx - ay * dy) / len2).coerceIn(0.0, 1.0)
+        val px = ax + t * dx; val py = ay + t * dy
+        return EdgeSnap(
+            edge = e, fraction = t,
+            lat = lat[a] + t * (lat[b] - lat[a]),
+            lon = lon[a] + t * (lon[b] - lon[a]),
+            distM = Math.sqrt(px * px + py * py)
+        )
+    }
+
+    /** The edge running the opposite way along the same street as [e], or null on a one-way street. */
+    fun reverseEdge(e: Int): Int? {
+        val from = edgeFrom[e]
+        val to = edgeTo[e]
+        for (r in edgeStart[to] until edgeStart[to + 1]) if (edgeTo[r] == from) return r
+        return null
     }
 
     // ── Building and saving ─────────────────────────────────────────────────

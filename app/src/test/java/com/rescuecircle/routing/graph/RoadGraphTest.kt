@@ -187,8 +187,10 @@ class RoadGraphTest {
         val r = LocalGraphRouteProvider { smallGraph() }.route(14.5001, 121.0, 14.5049, 121.0)!!
         assertEquals(LocalGraphRouteProvider.SOURCE, r.source)
         assertEquals(6, r.points.size)
-        assertEquals(14.500 to 121.0, r.points.first())
-        assertTrue(r.distanceM > 540.0 && r.durationSec > 0.0)
+        // Starts and ends on the road at the asked-for spots, not at the nearest junctions
+        assertEquals(14.5001 to 121.0, r.points.first())
+        assertEquals(14.5049 to 121.0, r.points.last())
+        assertTrue(r.distanceM > 520.0 && r.distanceM < 540.0 && r.durationSec > 0.0)
     }
 
     @Test fun providerSaysNoRouteOutsideTheMap() = runBlocking {
