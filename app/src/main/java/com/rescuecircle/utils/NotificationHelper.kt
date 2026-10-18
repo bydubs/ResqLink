@@ -11,6 +11,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import com.rescuecircle.R
 import com.rescuecircle.ui.MainActivity
+import com.rescuecircle.ui.SplashActivity
 
 object NotificationHelper {
 
@@ -61,7 +62,8 @@ object NotificationHelper {
     @SuppressLint("MissingPermission")
     fun showSosNotification(ctx: Context, memberName: String, lat: Double, lon: Double) {
         val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val tap = Intent(ctx, MainActivity::class.java).apply {
+        // Splash opens the dashboard for an admin and the user home otherwise, keeping the extras
+        val tap = Intent(ctx, SplashActivity::class.java).apply {
             putExtra("focus_lat", lat)
             putExtra("focus_lon", lon)
         }

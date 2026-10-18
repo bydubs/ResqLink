@@ -101,6 +101,9 @@ class AdminDashboardActivity : AppCompatActivity() {
 
         setupGreeting()
         setupMap()
+        intent.getDoubleExtra("focus_lat", 0.0).takeIf { it != 0.0 }?.let {
+            dashMap.focus(it, intent.getDoubleExtra("focus_lon", 0.0))
+        }
         b.sosScroll.claimListDrags()
         b.incidentScroll.claimListDrags()
         loadDashboardData()

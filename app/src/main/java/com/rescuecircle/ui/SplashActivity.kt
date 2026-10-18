@@ -45,16 +45,18 @@ class SplashActivity : AppCompatActivity() {
     }
 
     private fun checkRoleAndRedirect(uid: String) {
+        // Carries focus_lat/focus_lon from an SOS notification through to whichever screen opens
+        fun open(target: Class<*>) = startActivity(Intent(this, target).apply { intent?.extras?.let { putExtras(it) } })
         lifecycleScope.launch {
             // Any lookup failure falls back to the user flow, as before
             val info = try { accounts.getAccountInfo(uid) } catch (e: Exception) { null }
             when {
                 info == null -> {
-                    startActivity(Intent(this@SplashActivity, MainActivity::class.java))
+                    open(MainActivity::class.java)
                     finish()
                 }
                 info.isAdmin && !info.awaitingApproval -> {
-                    startActivity(Intent(this@SplashActivity, AdminDashboardActivity::class.java))
+                    open(AdminDashboardActivity::class.java)
                     finish()
                 }
                 info.awaitingApproval -> {
@@ -66,7 +68,7 @@ class SplashActivity : AppCompatActivity() {
                 else -> {
                     // Signed up in Auth but no Firestore profile yet → collect it first
                     val next = if (info.hasUserProfile) MainActivity::class.java else UserInfoActivity::class.java
-                    startActivity(Intent(this@SplashActivity, next))
+                    open(next)
                     finish()
                 }
             }
