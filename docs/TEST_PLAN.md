@@ -254,3 +254,24 @@ Copy this table for each test run.
 | Manual cases passed / failed / blocked | |
 | Defects raised | |
 | Sign-off | |
+
+## Screen tests (Robolectric)
+
+`app/src/test/java/com/rescuecircle/ui/` holds tests that open real screens on the JVM
+(`HotlinesActivityTest`, `RegisterActivityTest`, `TopMessageTest`). Screens that need Firebase at
+start-up (sign-in, dashboards) are not covered yet: they would need a fake `FirebaseApp` first.
+
+Robolectric downloads a ~150–200 MB Android jar the first time it runs. On a slow connection that
+looks like a hang (the test stays "running" with no output for many minutes). To avoid it, fetch the
+jars once into `~/.robolectric-deps`; `app/build.gradle` then runs Robolectric offline from there:
+
+```
+mkdir -p ~/.robolectric-deps && cd ~/.robolectric-deps
+B=https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented
+curl -LO $B/15-robolectric-12650502-i7/android-all-instrumented-15-robolectric-12650502-i7.jar
+curl -LO $B/14-robolectric-10818077-i7/android-all-instrumented-14-robolectric-10818077-i7.jar   # only for @Config(sdk = [34])
+```
+
+Without that folder the tests still work, they just download the jar on first use (CI does).
+The unit-test JVM also needs `includeNoLocationClasses` for JaCoCo (set in `app/build.gradle`);
+without it Robolectric stalls under the coverage agent.

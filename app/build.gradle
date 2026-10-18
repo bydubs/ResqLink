@@ -94,6 +94,24 @@ android {
     // Unit tests run on the JVM; android.util.Log etc. return defaults instead of throwing
     testOptions {
         unitTests.returnDefaultValues = true
+        unitTests.includeAndroidResources = true
+        // Robolectric loads Android classes through its own classloader; without these the JaCoCo
+        // agent stalls it, and its default 512 MB heap is too small for the Android jar
+        unitTests.all {
+            maxHeapSize = '2g'
+            // Robolectric downloads a ~145 MB Android jar on first use, and over a slow link that
+            // looks like a hang. Fetch it once into ~/.robolectric-deps (see docs/TESTING.md) and
+            // it is used from there, offline.
+            def robolectricDeps = new File(System.getProperty('user.home'), '.robolectric-deps')
+            if (robolectricDeps.isDirectory()) {
+                systemProperty 'robolectric.offline', 'true'
+                systemProperty 'robolectric.dependency.dir', robolectricDeps.absolutePath
+            }
+            jacoco {
+                includeNoLocationClasses = true
+                excludes = ['jdk.internal.*']
+            }
+        }
     }
 
     // Disable problematic lint checks for broad API compatibility
@@ -145,4 +163,7 @@ dependencies {
 
     // ── Tests ──────────────────────────────────────────────────
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.robolectric:robolectric:4.14.1'
+    testImplementation 'androidx.test.ext:junit:1.2.1'
+    testImplementation 'androidx.test:core:1.6.1'
 }
