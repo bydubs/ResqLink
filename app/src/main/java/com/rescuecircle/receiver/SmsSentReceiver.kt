@@ -31,6 +31,9 @@ class SmsSentReceiver : BroadcastReceiver() {
         const val ACTION_SMS_SENT = "com.rescuecircle.SMS_SENT"
         const val EXTRA_PHONE = "phone"
 
+        /** The radio layer's "no SIM" result (SmsManager.RESULT_RIL_SIM_ABSENT, a hidden constant). */
+        private const val RESULT_SIM_ABSENT = 32
+
         /** Keeps only the last 4 digits so the number isn't written to logs or toasts in full. */
         fun maskedPhone(phone: String?): String =
             phone?.takeIf { it.length > 4 }?.let { "…" + it.takeLast(4) } ?: "contact"
@@ -40,6 +43,7 @@ class SmsSentReceiver : BroadcastReceiver() {
             SmsManager.RESULT_ERROR_NO_SERVICE      -> "no mobile service"
             SmsManager.RESULT_ERROR_NULL_PDU        -> "invalid message"
             SmsManager.RESULT_ERROR_RADIO_OFF       -> "airplane mode or radio off"
+            RESULT_SIM_ABSENT                       -> "no SIM card in the phone"
             else                                    -> "error $code"
         }
     }
