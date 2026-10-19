@@ -158,9 +158,13 @@ class RoadGraphTest {
     @Test fun graphSurvivesAWriteAndReadBack() {
         val b = RoadGraph.Builder()
         val a = b.node(14.500123, 121.000456); val c = b.node(14.501, 121.002); val d = b.node(14.503, 121.001)
-        b.road(a, c, RoadClass.PRIMARY).road(c, d, RoadClass.LINK, oneWay = true)
+        b.road(a, c, RoadClass.PRIMARY, name = "Bonifacio Drive").road(c, d, RoadClass.SERVICE, oneWay = true)
         val original = b.build()
         val copy = RoadGraphIO.read(RoadGraphIO.write(original))
+        assertEquals("Bonifacio Drive", copy.nameOf(0))
+        assertEquals("Bonifacio Drive", copy.nameOf(1))
+        assertEquals(null, copy.nameOf(2))
+        assertEquals(RoadClass.SERVICE, copy.edgeClass[2].toInt())
         assertEquals(original.nodeCount, copy.nodeCount)
         assertEquals(original.edgeCount, copy.edgeCount)
         assertArrayEquals(original.edgeTo, copy.edgeTo)
@@ -240,7 +244,7 @@ class RoadGraphTest {
         assertTrue(g.nodeCount > 10_000)
         assertTrue(g.edgeCount > g.nodeCount)
         assertTrue((0 until g.edgeCount).all { g.edgeTo[it] in 0 until g.nodeCount })
-        assertTrue((0 until g.nodeCount).all { g.lat[it] in 14.46..14.59 && g.lon[it] in 120.99..121.13 })
+        assertTrue((0 until g.nodeCount).all { g.lat[it] in 14.46..14.59 && g.lon[it] in 121.01..121.13 })
     }
 
     @Test fun anyTwoNodesOfTheBundledGraphAreConnected() {

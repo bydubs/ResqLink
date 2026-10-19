@@ -4,9 +4,9 @@ import com.rescuecircle.routing.RouteFormat
 import com.rescuecircle.utils.GeoUtils
 
 /**
- * Turn-by-turn text for a [GraphPath]. The graph carries no street names, so instructions are
- * "After 350 m, turn left". Only real junctions count: a bend in a road with no side streets is
- * followed, not announced.
+ * Turn-by-turn text for a [GraphPath], like "After 350 m, turn left onto Lawton Avenue". A road
+ * without a name in the map just gets "turn left". Only real junctions count: a bend in a road with
+ * no side streets is followed, not announced.
  */
 object TurnInstructions {
 
@@ -16,18 +16,22 @@ object TurnInstructions {
         if (edges.isEmpty()) return emptyList()
 
         val steps = ArrayList<String>()
-        steps.add(GeoUtils.compassDirection(graph.edgeBearing[edges[0]].toDouble()))
+        steps.add(GeoUtils.compassDirection(graph.edgeBearing[edges[0]].toDouble()) + onto(graph, edges[0], "on"))
         var sinceLast = 0.0
         for (i in edges.indices) {
             sinceLast += graph.edgeLengthM[edges[i]]
             if (i == edges.size - 1) break
             val action = action(graph, edges[i], edges[i + 1]) ?: continue
-            steps.add("After ${RouteFormat.formatDistance(sinceLast)}, $action")
+            steps.add("After ${RouteFormat.formatDistance(sinceLast)}, $action${onto(graph, edges[i + 1], "onto")}")
             sinceLast = 0.0
         }
         steps.add("After ${RouteFormat.formatDistance(sinceLast)}, arrive at your destination")
         return steps
     }
+
+    /** " onto Lawton Avenue" for the street [edge] is on, or nothing when the map has no name for it. */
+    private fun onto(graph: RoadGraph, edge: Int, word: String): String =
+        graph.nameOf(edge)?.let { " $word $it" } ?: ""
 
     /** What to say when going from edge [from] onto edge [to], or null if nothing needs saying. */
     private fun action(graph: RoadGraph, from: Int, to: Int): String? {

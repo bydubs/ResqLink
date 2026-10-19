@@ -200,4 +200,17 @@ class TurnAwareRoutingTest {
         val g = b.build()
         assertEquals(2, TurnInstructions.from(g, AStar.shortestPath(g, west, east)!!).size)   // head, arrive
     }
+
+    @Test fun instructionsNameTheStreetsWhenTheMapHasThem() {
+        val b = RoadGraph.Builder()
+        val west = b.node(14.5000, 121.0000)
+        val c = b.node(14.5000, 121.0020)
+        val north = b.node(14.5020, 121.0020)
+        val east = b.node(14.5000, 121.0040)
+        b.road(west, c, name = "Lawton Avenue").road(c, north, name = "5th Avenue").road(c, east, name = "Lawton Avenue")
+        val g = b.build()
+        val steps = TurnInstructions.from(g, AStar.shortestPath(g, west, north)!!)
+        assertEquals("Head East on Lawton Avenue", steps.first())
+        assertTrue(steps.any { it.contains("turn left onto 5th Avenue") })
+    }
 }

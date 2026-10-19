@@ -23,8 +23,9 @@ object RoadClass {
     const val RESIDENTIAL = 6
     const val LIVING_STREET = 7
     const val LINK = 8
+    const val SERVICE = 9
 
-    private val KMH = intArrayOf(60, 45, 40, 35, 30, 25, 20, 10, 25)
+    private val KMH = intArrayOf(60, 45, 40, 35, 30, 25, 20, 10, 25, 15)
 
     /** Assumed travel speed on a road of class [code] (unknown codes are treated as residential). */
     fun kmh(code: Int): Int = KMH.getOrElse(code) { KMH[RESIDENTIAL] }
@@ -36,7 +37,8 @@ class EdgeSnap(val edge: Int, val fraction: Double, val lat: Double, val lon: Do
 
 /**
  * A directed road network in compressed-row form: node i's outgoing edges are
- * `edgeStart[i] until edgeStart[i + 1]`, each going to `edgeTo[e]` with road class `edgeClass[e]`.
+ * `edgeStart[i] until edgeStart[i + 1]`, each going to `edgeTo[e]` with road class `edgeClass[e]`
+ * and street name `names[edgeName[e]]` (index 0 is "no name").
  * Two-way streets are two edges; one-way streets only the permitted direction, so a route found
  * on it obeys the road rules (unlike the direct line).
  */
@@ -45,7 +47,9 @@ class RoadGraph(
     val lon: DoubleArray,
     val edgeStart: IntArray,
     val edgeTo: IntArray,
-    val edgeClass: ByteArray
+    val edgeClass: ByteArray,
+    val edgeName: ShortArray = ShortArray(edgeTo.size),
+    val names: List<String> = listOf("")
 ) {
     val nodeCount: Int get() = lat.size
     val edgeCount: Int get() = edgeTo.size
@@ -54,7 +58,12 @@ class RoadGraph(
         require(lon.size == lat.size) { "lat/lon sizes differ" }
         require(edgeStart.size == lat.size + 1) { "edgeStart needs nodeCount + 1 entries" }
         require(edgeStart.last() == edgeTo.size && edgeClass.size == edgeTo.size) { "edge arrays disagree" }
+        require(edgeName.size == edgeTo.size) { "edge name array disagrees" }
+        require(names.isNotEmpty() && names[0].isEmpty()) { "name 0 must be the empty name" }
     }
+
+    /** The street name of edge [e], or null when the road has none. */
+    fun nameOf(e: Int): String? = names[edgeName[e].toInt() and 0xffff].ifEmpty { null }
 
     /** Length in metres of each edge, from the endpoints' coordinates. */
     val edgeLengthM: FloatArray = FloatArray(edgeTo.size).also { len ->
@@ -91,8 +100,8 @@ class RoadGraph(
         val have = HashSet<Long>()
         for (e in 0 until edgeCount) have.add(edgeFrom[e].toLong() shl 32 or edgeTo[e].toLong())
         for (e in 0 until edgeCount) {
-            b.edge(edgeFrom[e], edgeTo[e], edgeClass[e].toInt())
-            if (have.add(edgeTo[e].toLong() shl 32 or edgeFrom[e].toLong())) b.edge(edgeTo[e], edgeFrom[e], edgeClass[e].toInt())
+            b.edge(edgeFrom[e], edgeTo[e], edgeClass[e].toInt(), nameOf(e))
+            if (have.add(edgeTo[e].toLong() shl 32 or edgeFrom[e].toLong())) b.edge(edgeTo[e], edgeFrom[e], edgeClass[e].toInt(), nameOf(e))
         }
         b.build()
     }
@@ -197,31 +206,41 @@ class RoadGraph(
     class Builder {
         private val lats = ArrayList<Double>()
         private val lons = ArrayList<Double>()
-        private val edges = ArrayList<Triple<Int, Int, Int>>()
+        private val edges = ArrayList<Edge>()
+        private val names = arrayListOf("")
+
+        private class Edge(val from: Int, val to: Int, val roadClass: Int, val name: Int)
 
         fun node(lat: Double, lon: Double): Int { lats.add(lat); lons.add(lon); return lats.size - 1 }
 
-        fun edge(from: Int, to: Int, roadClass: Int = RoadClass.RESIDENTIAL): Builder {
-            edges.add(Triple(from, to, roadClass)); return this
+        fun edge(from: Int, to: Int, roadClass: Int = RoadClass.RESIDENTIAL, name: String? = null): Builder {
+            var idx = 0
+            if (!name.isNullOrEmpty()) {
+                idx = names.indexOf(name).takeIf { it >= 0 } ?: names.size.also { names.add(name) }
+                require(idx <= 0xffff) { "The format allows 65535 street names" }
+            }
+            edges.add(Edge(from, to, roadClass, idx)); return this
         }
 
         /** A road between [a] and [b]: both directions, or only a→b when [oneWay]. */
-        fun road(a: Int, b: Int, roadClass: Int = RoadClass.RESIDENTIAL, oneWay: Boolean = false): Builder {
-            edge(a, b, roadClass)
-            if (!oneWay) edge(b, a, roadClass)
+        fun road(a: Int, b: Int, roadClass: Int = RoadClass.RESIDENTIAL, oneWay: Boolean = false, name: String? = null): Builder {
+            edge(a, b, roadClass, name)
+            if (!oneWay) edge(b, a, roadClass, name)
             return this
         }
 
         fun build(): RoadGraph {
             val n = lats.size
-            val sorted = edges.sortedBy { it.first }
+            val sorted = edges.sortedBy { it.from }
             val start = IntArray(n + 1)
-            for (e in sorted) start[e.first + 1]++
+            for (e in sorted) start[e.from + 1]++
             for (i in 0 until n) start[i + 1] += start[i]
             return RoadGraph(
                 lats.toDoubleArray(), lons.toDoubleArray(), start,
-                IntArray(sorted.size) { sorted[it].second },
-                ByteArray(sorted.size) { sorted[it].third.toByte() }
+                IntArray(sorted.size) { sorted[it].to },
+                ByteArray(sorted.size) { sorted[it].roadClass.toByte() },
+                ShortArray(sorted.size) { sorted[it].name.toShort() },
+                names.toList()
             )
         }
     }
@@ -234,12 +253,14 @@ class RoadGraph(
 
 /**
  * The compact `.rcg` file format, big-endian:
- * `"RCG1"`, nodeCount (int), edgeCount (int), nodeCount × latitude and longitude in microdegrees
+ * `"RCG2"`, nodeCount (int), edgeCount (int), nodeCount × latitude and longitude in microdegrees
  * (ints), nodeCount × out-degree (unsigned byte), then each node's edges in node order as
- * target (int) + road class (byte).
+ * target (int) + road class (byte) + name index (unsigned short, 0 = no name), then
+ * nameCount (int, counting the empty name 0) and each name from index 1 as a length (unsigned
+ * short) and that many UTF-8 bytes.
  */
 object RoadGraphIO {
-    private const val MAGIC = 0x52434731   // "RCG1"
+    private const val MAGIC = 0x52434732   // "RCG2"
     private const val E6 = 1_000_000.0
 
     fun read(bytes: ByteArray): RoadGraph {
@@ -254,8 +275,17 @@ object RoadGraphIO {
         require(start[n] == m) { "Edge count does not match the out-degrees" }
         val to = IntArray(m)
         val cls = ByteArray(m)
-        for (e in 0 until m) { to[e] = buf.int; cls[e] = buf.get() }
-        return RoadGraph(lat, lon, start, to, cls)
+        val name = ShortArray(m)
+        for (e in 0 until m) { to[e] = buf.int; cls[e] = buf.get(); name[e] = buf.short }
+        val names = ArrayList<String>()
+        names.add("")
+        repeat(buf.int - 1) {
+            val len = buf.short.toInt() and 0xffff
+            val text = ByteArray(len)
+            buf.get(text)
+            names.add(String(text, Charsets.UTF_8))
+        }
+        return RoadGraph(lat, lon, start, to, cls, name, names)
     }
 
     fun write(graph: RoadGraph): ByteArray {
@@ -269,7 +299,14 @@ object RoadGraphIO {
                 require(deg <= 255) { "Node $i has $deg outgoing edges; the format allows 255" }
                 out.writeByte(deg)
             }
-            for (e in 0 until graph.edgeCount) { out.writeInt(graph.edgeTo[e]); out.writeByte(graph.edgeClass[e].toInt()) }
+            for (e in 0 until graph.edgeCount) {
+                out.writeInt(graph.edgeTo[e]); out.writeByte(graph.edgeClass[e].toInt()); out.writeShort(graph.edgeName[e].toInt())
+            }
+            out.writeInt(graph.names.size)
+            for (i in 1 until graph.names.size) {
+                val text = graph.names[i].toByteArray(Charsets.UTF_8)
+                out.writeShort(text.size); out.write(text)
+            }
         }
         return bytes.toByteArray()
     }
