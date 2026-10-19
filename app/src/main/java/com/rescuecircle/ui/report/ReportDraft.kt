@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.report
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.utils.OfflineQueueManager
@@ -42,7 +43,7 @@ class ReportDraft {
 
     /** The location line on the details step. */
     fun locationLabel(): String =
-        if (locationAcquired) "Lat: ${"%.5f".format(lat)}, Lon: ${"%.5f".format(lon)}" else "Acquiring GPS…"
+        if (locationAcquired) PlaceLabel.ofBundled(lat, lon) ?: "Lat: ${"%.5f".format(lat)}, Lon: ${"%.5f".format(lon)}" else "Acquiring GPS…"
 
     /** Label/value pairs for the review step; [dateText] is the time shown. */
     fun summaryRows(dateText: String): List<Pair<String, String>> = listOf(
@@ -51,7 +52,7 @@ class ReportDraft {
         "Victim"      to victimName.ifEmpty { "—" },
         "Contact"     to victimContact.ifEmpty { "—" },
         "Description" to description.ifEmpty { "—" },
-        "Location"    to if (locationAcquired) "${"%.5f".format(lat)}, ${"%.5f".format(lon)}" else "Unknown",
+        "Location"    to if (locationAcquired) PlaceLabel.ofBundled(lat, lon) ?: "${"%.5f".format(lat)}, ${"%.5f".format(lon)}" else "Unknown",
         "Time"        to dateText
     )
 
@@ -76,7 +77,7 @@ class ReportDraft {
             description   = description.take(1000),
             latitude      = reportLat,
             longitude     = reportLon,
-            address       = if (hasPosition) SmsHelper.formatCoords(reportLat, reportLon) else "Unknown",
+            address       = if (hasPosition) (PlaceLabel.ofBundled(reportLat, reportLon) ?: SmsHelper.formatCoords(reportLat, reportLon)).take(200) else "Unknown",
             status        = ReportStatus.PENDING.raw,
             timestamp     = nowMs
         )

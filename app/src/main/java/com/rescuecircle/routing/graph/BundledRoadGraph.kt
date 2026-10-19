@@ -14,6 +14,9 @@ object BundledRoadGraph {
     @Volatile private var graph: RoadGraph? = null
     @Volatile private var failed = false
 
+    /** The graph if it has already been loaded, else null; never reads the asset, so it is safe on the main thread. */
+    fun peek(): RoadGraph? = graph
+
     /** The graph, or null if the asset is missing or unreadable (the local router then just says "no route"). */
     fun get(context: Context): RoadGraph? {
         graph?.let { return it }

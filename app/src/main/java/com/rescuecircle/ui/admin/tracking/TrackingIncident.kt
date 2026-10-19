@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin.tracking
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.repository.ReportRepository
@@ -53,8 +54,8 @@ data class TrackingIncident(
             val lon = r.longitude ?: 0.0
             val userName = r.userName?.takeIf { it.isNotBlank() }
                 ?: if (isSos) "SOS Alert" else "Unknown User"
-            val address = r.address?.takeIf { it.isNotBlank() }
-                ?: if (lat != 0.0) "${"%.4f".format(lat)}, ${"%.4f".format(lon)}" else "Location unknown"
+            val address = if (lat != 0.0) PlaceLabel.forAddress(r.address, lat, lon)
+                else r.address?.takeIf { it.isNotBlank() } ?: "Location unknown"
             return TrackingIncident(
                 docId = r.id,
                 userName = userName,
@@ -109,7 +110,7 @@ object IncidentList {
      */
     fun withDashboardCoordinates(list: List<TrackingIncident>, lat: Double, lon: Double): List<TrackingIncident> {
         if (lat == 0.0 || lon == 0.0 || list.isEmpty() || list[0].lat != 0.0) return list
-        val first = list[0].copy(lat = lat, lon = lon, address = "${"%.4f".format(lat)}, ${"%.4f".format(lon)}")
+        val first = list[0].copy(lat = lat, lon = lon, address = PlaceLabel.ofBundledOrCoordinates(lat, lon))
         return listOf(first) + list.drop(1)
     }
 

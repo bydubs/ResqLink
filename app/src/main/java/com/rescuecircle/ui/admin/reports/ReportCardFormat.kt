@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin.reports
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
 
@@ -34,7 +35,7 @@ object ReportCardFormat {
             val (badge, color) = if (r.statusOrPending.isResolved) "Resolved" to GREEN else "SOS" to RED
             return CardText(
                 title = "SOS: ${r.userName ?: "Unknown"}",
-                subtitle = (if (r.hasLocation) "${"%.4f".format(r.latitude)}, ${"%.4f".format(r.longitude)} · " else "") + "$dateText · SOS",
+                subtitle = (if (r.hasLocation) "${PlaceLabel.forAddress(null, r.latitude, r.longitude)} · " else "") + "$dateText · SOS",
                 description = r.description?.takeIf { it.isNotBlank() } ?: "SOS Emergency",
                 department = "SOS Request",
                 badge = badge, badgeColor = color
@@ -50,7 +51,7 @@ object ReportCardFormat {
         }
         return CardText(
             title = r.victimName?.takeIf { it.isNotBlank() }?.let { "$userName · $it" } ?: userName,
-            subtitle = "${r.address ?: "Unknown location"} · $dateText · ${r.typeLabel}",
+            subtitle = "${if (r.hasLocation) PlaceLabel.forAddress(r.address, r.latitude, r.longitude) else r.address ?: "Unknown location"} · $dateText · ${r.typeLabel}",
             description = r.description?.takeIf { it.isNotBlank() } ?: "Emergency report filed.",
             department = "${r.respondersLabel()} – $adminDepartment",
             badge = badge, badgeColor = color
@@ -59,7 +60,7 @@ object ReportCardFormat {
 
     /** The details dialog for [r]; [dateText] is its full date and time. */
     fun detail(r: Report, dateText: String): DetailText {
-        val locLine = if (r.hasLocation) "Loc: ${"%.5f".format(r.latitude)}, ${"%.5f".format(r.longitude)}" else "Location unavailable"
+        val locLine = if (r.hasLocation) "Loc: ${PlaceLabel.forAddress(r.address, r.latitude, r.longitude, decimals = 5)}" else "Location unavailable"
         if (r.isSos) {
             return DetailText(
                 title = "SOS — ${r.userName ?: "Unknown"}",

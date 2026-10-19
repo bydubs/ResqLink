@@ -85,7 +85,7 @@ class ReportsScreenTest {
 
     @Test fun unknownAddressAndAdminDepartmentAppear() {
         val c = ReportCardFormat.card(report("r"), "Oct 1", "BFP")
-        assertTrue(c.subtitle.startsWith("Unknown location · Oct 1"))
+        assertTrue(c.subtitle.startsWith("14.5995, 120.9842 · Oct 1"))   // no address stored: the coordinates
         assertTrue(c.department.endsWith("– BFP"))
         assertEquals("Emergency report filed.", c.description)
     }

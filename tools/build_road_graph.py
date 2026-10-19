@@ -3,25 +3,24 @@
 Builds the bundled offline road graph (app/src/main/assets/road_graph/taguig.rcg, which now holds Taguig and Pateros) from OpenStreetMap.
 
 Usage:
-  1. Download drivable roads inside the city's administrative border (Overpass API). Taguig and Pateros are
-     city-level boundary relations; admin_level 6 keeps out same-named barangays and the like:
+  1. Download each city's drivable roads inside its administrative border (Overpass API), one
+     file per city so every road knows which city it is in. admin_level 6 is a city or
+     municipality in the Philippines and keeps out same-named barangays and the like. For Taguig:
 
        [out:json][timeout:180];
-       (
-         area["name"="Taguig"]["boundary"="administrative"]["admin_level"="6"];
-         area["name"="Pateros"]["boundary"="administrative"]["admin_level"="6"];
-       )->.city;
+       area["name"="Taguig"]["boundary"="administrative"]["admin_level"="6"]->.city;
        way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street|service)$"]["access"!~"^(no|private)$"]["service"!~"^(parking_aisle|driveway|drive-through)$"](area.city);
        out geom;
 
-     e.g. curl -A "your-app/1.0" --data-urlencode data@query.txt https://overpass-api.de/api/interpreter -o roads.json
+     e.g. curl -A "your-app/1.0" --data-urlencode data@query.txt https://overpass-api.de/api/interpreter -o roads_taguig.json
+     and the same with "Pateros" for roads_pateros.json.
 
-     A road that crosses the border is returned whole, so it pokes a little past the line.
-     (To use a rectangle instead, swap the area line for a bounding box on the way line, e.g.
-     (14.488,121.031,14.578,121.119).) If the result is empty, check the relation's admin_level
-     on openstreetmap.org and adjust.
+     A road that crosses the border is returned whole, so it pokes a little past the line; one
+     returned for two cities counts for the first one listed in step 2. If a result is empty,
+     check the relation's admin_level on openstreetmap.org and adjust.
 
-  2. python3 tools/build_road_graph.py roads.json app/src/main/assets/road_graph/taguig.rcg
+  2. python3 tools/build_road_graph.py app/src/main/assets/road_graph/taguig.rcg \
+         Taguig=roads_taguig.json Pateros=roads_pateros.json
 
 Every OSM vertex becomes a graph node, one-way rules become directed edges, and only the largest
 strongly connected component is kept, so any node can reach any other (no dead-end islands to snap
@@ -95,13 +94,20 @@ def report_dropped(n, edges, coords, comp, keep_comp):
         print("  %d nodes near %.5f, %.5f" % (len(g), lat, lon))
 
 
-def main(src, dst):
-    with open(src) as f:
-        elements = json.load(f)["elements"]
+def main(dst, sources):
+    """[sources]: (city name, Overpass JSON file) pairs, most important city first."""
+    elements = []
+    cities = [""]                    # city index 0 means "unknown"
+    for city, src in sources:
+        with open(src) as f:
+            for el in json.load(f)["elements"]:
+                el["_city"] = len(cities)
+                elements.append(el)
+        cities.append(city)
 
     index = {}                       # OSM node id -> graph index
     coords = []                      # (lat_e6, lon_e6)
-    edges = {}                       # (from, to) -> (class, street name) (fastest class kept)
+    edges = {}                       # (from, to) -> (class, street name, city) (fastest class kept)
 
     def node(osm_id, pt):
         i = index.get(osm_id)
@@ -110,10 +116,10 @@ def main(src, dst):
             coords.append((round(pt["lat"] * E6), round(pt["lon"] * E6)))
         return i
 
-    def add(a, b, cls, name):
-        # Keep the fastest class if two ways share a segment; ignore zero-length self loops
-        if a != b and cls < edges.get((a, b), (99, ""))[0]:
-            edges[(a, b)] = (cls, name)
+    def add(a, b, cls, name, city):
+        # Keep the fastest class if two ways share a segment (the first city on a tie); ignore zero-length self loops
+        if a != b and cls < edges.get((a, b), (99, "", 0))[0]:
+            edges[(a, b)] = (cls, name, city)
 
     for el in elements:
         if el.get("type") != "way" or "geometry" not in el or "nodes" not in el:
@@ -124,6 +130,7 @@ def main(src, dst):
             continue
         way_dir = direction(tags, cls)
         name = street_name(tags)
+        city = el["_city"]
         ids = el["nodes"]
         geom = el["geometry"]
         if len(ids) != len(geom):
@@ -134,9 +141,9 @@ def main(src, dst):
             a = node(ids[k], geom[k])
             b = node(ids[k + 1], geom[k + 1])
             if way_dir in ("both", "forward"):
-                add(a, b, cls, name)
+                add(a, b, cls, name, city)
             if way_dir in ("both", "backward"):
-                add(b, a, cls, name)
+                add(b, a, cls, name, city)
 
     n = len(coords)
     out_adj = [[] for _ in range(n)]
@@ -192,29 +199,30 @@ def main(src, dst):
     new_out = [[] for _ in range(len(remap))]
     names = [""]                      # name index 0 means "no name"
     name_index = {"": 0}
-    for (a, b), (cls, name) in edges.items():
+    for (a, b), (cls, name, city) in edges.items():
         if a in remap and b in remap:
             if name not in name_index:
                 name_index[name] = len(names)
                 names.append(name)
-            new_out[remap[a]].append((remap[b], cls, name_index[name]))
+            new_out[remap[a]].append((remap[b], cls, name_index[name], city))
     assert len(names) <= 65535, "more street names than the format allows"
 
     m = sum(len(x) for x in new_out)
     assert all(len(x) <= 255 for x in new_out), "a node has more than 255 outgoing edges"
     with open(dst, "wb") as f:
-        f.write(b"RCG2")
+        f.write(b"RCG3")
         f.write(struct.pack(">ii", len(new_coords), m))
         f.write(struct.pack(">%di" % len(new_coords), *[c[0] for c in new_coords]))
         f.write(struct.pack(">%di" % len(new_coords), *[c[1] for c in new_coords]))
         f.write(bytes(len(x) for x in new_out))
         for lst in new_out:
-            for (to, cls, name) in lst:
-                f.write(struct.pack(">iBH", to, cls, name))
-        f.write(struct.pack(">i", len(names)))
-        for text in names[1:]:
-            raw = text.encode("utf-8")
-            f.write(struct.pack(">H", len(raw)) + raw)
+            for (to, cls, name, city) in lst:
+                f.write(struct.pack(">iBHB", to, cls, name, city))
+        for table in (names, cities):
+            f.write(struct.pack(">i", len(table)))
+            for text in table[1:]:
+                raw = text.encode("utf-8")
+                f.write(struct.pack(">H", len(raw)) + raw)
     print("ways read: %d | nodes %d -> kept %d (largest connected part) | edges %d | %s: %.1f KB" % (
         sum(1 for e in elements if e.get("type") == "way"), n, len(new_coords), m, dst,
         os.path.getsize(dst) / 1024))
@@ -222,6 +230,7 @@ def main(src, dst):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) != 3:
+    pairs = [a.split("=", 1) for a in sys.argv[2:]]
+    if len(sys.argv) < 3 or any(len(p) != 2 for p in pairs):
         sys.exit(__doc__)
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[1], [(city, path) for city, path in pairs])

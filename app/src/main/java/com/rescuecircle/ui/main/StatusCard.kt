@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.main
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.model.SosStatus
 import com.rescuecircle.model.SyncStatus
 
@@ -63,7 +64,7 @@ object SosStatusReaction {
     fun of(status: SosStatus, hasPendingSos: Boolean): Action = when (status) {
         is SosStatus.Responding -> Action.ShowResponder(StatusCard.Responder(
             status.responderName,
-            if (status.hasPosition) "${"%.4f".format(status.responderLat)}, ${"%.4f".format(status.responderLon)}" else ""
+            status.responderLat?.let { la -> status.responderLon?.let { lo -> PlaceLabel.ofBundledOrCoordinates(la, lo) } }.takeIf { status.hasPosition } ?: ""
         ))
         SosStatus.Pending -> Action.EmergencyOn
         // An SOS still in the offline queue isn't on the server yet, so the server saying

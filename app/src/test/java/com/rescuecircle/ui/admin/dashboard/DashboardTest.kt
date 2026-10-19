@@ -86,7 +86,7 @@ class DashboardTest {
         assertEquals("1h", r.timeText)
         assertEquals(" Ana", r.title)
         assertEquals(r.doc.typeLabel, r.pinTitle)                  // a report's pin is captioned with its type
-        assertEquals("Location unavailable", IncidentRow(report("r2"), "", now).address)
+        assertEquals("14.5995, 120.9842", IncidentRow(report("r2"), "", now).address)   // no address stored, map not loaded: the coordinates
         assertEquals("SOS: Juan", IncidentRow(report("s", isSos = true, extra = mapOf("userName" to "Juan")), "", now).pinTitle)
     }
 

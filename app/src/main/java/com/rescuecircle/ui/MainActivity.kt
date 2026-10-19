@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -60,6 +61,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlaceLabel.preload(this)
 
         Configuration.getInstance().userAgentValue = packageName
 

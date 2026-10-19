@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
@@ -77,6 +78,7 @@ class AdminDashboardActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlaceLabel.preload(this)
         MapConfig.apply(this)
         b = ActivityAdminDashboardBinding.inflate(layoutInflater)
         setContentView(b.root)

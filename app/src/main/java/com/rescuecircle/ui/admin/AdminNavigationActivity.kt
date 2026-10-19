@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.location.Location
@@ -66,6 +67,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlaceLabel.preload(this)
         MapConfig.apply(this)
         b = ActivityAdminNavigationBinding.inflate(layoutInflater)
         setContentView(b.root)
@@ -126,7 +128,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         startLocationUpdates()
     }
 
-    private fun destinationText() = "${"%.4f".format(engine.destLat)}, ${"%.4f".format(engine.destLon)}"
+    private fun destinationText() = PlaceLabel.ofBundledOrCoordinates(engine.destLat, engine.destLon)
 
     /**
      * Follow the reporter's live location (Point B) so the destination — and the drawn

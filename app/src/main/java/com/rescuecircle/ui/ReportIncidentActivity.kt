@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import android.os.Bundle
 import android.view.View
 import android.widget.LinearLayout
@@ -38,6 +39,7 @@ class ReportIncidentActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlaceLabel.preload(this)
         binding = ActivityReportIncidentBinding.inflate(layoutInflater)
         setContentView(binding.root)
         val prefs = PrefsManager(this)

@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -108,6 +109,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlaceLabel.preload(this)
         MapConfig.apply(this)
         b = ActivityAdminTrackingBinding.inflate(layoutInflater)
         setContentView(b.root)

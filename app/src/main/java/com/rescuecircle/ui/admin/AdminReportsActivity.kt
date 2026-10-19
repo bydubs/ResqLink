@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.routing.graph.PlaceLabel
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
@@ -54,6 +55,7 @@ class AdminReportsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PlaceLabel.preload(this)
         b = ActivityAdminReportsBinding.inflate(layoutInflater)
         setContentView(b.root)
 
