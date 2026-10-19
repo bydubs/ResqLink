@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 """
-Builds the bundled offline road graph (app/src/main/assets/road_graph/taguig.rcg) from OpenStreetMap.
+Builds the bundled offline road graph (app/src/main/assets/road_graph/taguig.rcg, which now holds Taguig and Makati) from OpenStreetMap.
 
 Usage:
-  1. Download drivable roads inside the city's administrative border (Overpass API). Taguig is a
-     city-level boundary relation; admin_level 6 keeps out same-named barangays and the like:
+  1. Download drivable roads inside the city's administrative border (Overpass API). Taguig and Makati are
+     city-level boundary relations; admin_level 6 keeps out same-named barangays and the like:
 
        [out:json][timeout:180];
-       area["name"="Taguig"]["boundary"="administrative"]["admin_level"="6"]->.city;
+       (
+         area["name"="Taguig"]["boundary"="administrative"]["admin_level"="6"];
+         area["name"="Makati"]["boundary"="administrative"]["admin_level"="6"];
+       )->.city;
        way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$"]["access"!~"^(no|private)$"](area.city);
        out geom;
 

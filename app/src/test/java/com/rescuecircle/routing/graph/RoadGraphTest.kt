@@ -240,7 +240,7 @@ class RoadGraphTest {
         assertTrue(g.nodeCount > 10_000)
         assertTrue(g.edgeCount > g.nodeCount)
         assertTrue((0 until g.edgeCount).all { g.edgeTo[it] in 0 until g.nodeCount })
-        assertTrue((0 until g.nodeCount).all { g.lat[it] in 14.46..14.59 && g.lon[it] in 121.01..121.13 })
+        assertTrue((0 until g.nodeCount).all { g.lat[it] in 14.46..14.59 && g.lon[it] in 120.99..121.13 })
     }
 
     @Test fun anyTwoNodesOfTheBundledGraphAreConnected() {
