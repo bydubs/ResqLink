@@ -499,33 +499,44 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 return@launch
             }
 
+            // Show the bundled map's route straight away; the live route replaces it when it arrives
+            val preview = routeFetcher.preview(gps.lat, gps.lon, destLat, destLon)
+            if (preview != null) showPlan(preview, preview = true)
+            val wasEmergency = preview != null && selection.mode == RouteMode.EMERGENCY
             val found = routeFetcher.fetch(gps.lat, gps.lon, destLat, destLon)
-            plan = found
-            found.main?.let { map.drawRoute(it.points, RouteMode.MAIN) }
-            found.alt?.let { map.drawRoute(it.points, RouteMode.ALT) }
-            map.drawRoute(found.direct.points, RouteMode.EMERGENCY)
-            selection.routesLoaded(
-                main = found.main != null, alt = found.alt != null, direct = true,
-                recommended = found.recommendedRoad
-            )
-
-            val info = found.infoText(System.currentTimeMillis())
-            if (info != null) {
-                b.tvRouteInfo.text = info
-                b.tvRouteInfo.visibility = View.VISIBLE
-                b.routeSelectorRow.visibility = View.VISIBLE
-                applySelection(if (found.preferAlt) selection.selectAlt() else selection.selectMain())
-            } else {
-                showMessage("❌ Road route unavailable — only the emergency route can be used.", long = true)
-                b.tvRouteInfo.visibility = View.GONE
-                b.routeSelectorRow.visibility = View.VISIBLE
-                applySelection(selection.selectDirect(), warnIfDirect = true)
-            }
+            if (preview != null) clearRoutes()
+            showPlan(found)
+            if (wasEmergency) applySelection(selection.selectDirect())
             // Already right there: suggest walking instead of following a road route
             // (measured in a straight line: the emergency route now follows roads and can be longer)
             val straightM = com.rescuecircle.utils.GeoUtils.distanceMeters(gps.lat, gps.lon, destLat, destLon)
             if (shouldSuggestWalkMode(straightM)) suggestWalkMode(straightM)
             isFetchingRoute = false
+        }
+    }
+
+    /** Draws [found] and shows its figures. A [preview] says it is still looking for the live route. */
+    private fun showPlan(found: RoutePlan, preview: Boolean = false) {
+        plan = found
+        found.main?.let { map.drawRoute(it.points, RouteMode.MAIN) }
+        found.alt?.let { map.drawRoute(it.points, RouteMode.ALT) }
+        map.drawRoute(found.direct.points, RouteMode.EMERGENCY)
+        selection.routesLoaded(
+            main = found.main != null, alt = found.alt != null, direct = true,
+            recommended = found.recommendedRoad
+        )
+
+        val info = found.infoText(System.currentTimeMillis())
+        if (info != null) {
+            b.tvRouteInfo.text = if (preview) "$info\n🔎 Checking for a live route…" else info
+            b.tvRouteInfo.visibility = View.VISIBLE
+            b.routeSelectorRow.visibility = View.VISIBLE
+            applySelection(if (found.preferAlt) selection.selectAlt() else selection.selectMain())
+        } else {
+            showMessage("❌ Road route unavailable — only the emergency route can be used.", long = true)
+            b.tvRouteInfo.visibility = View.GONE
+            b.routeSelectorRow.visibility = View.VISIBLE
+            applySelection(selection.selectDirect(), warnIfDirect = true)
         }
     }
 

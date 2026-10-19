@@ -106,6 +106,21 @@ class RoutingService(
             ?.connectedTo(fromLat, fromLon, toLat, toLon)
     }
 
+    /**
+     * The bundled road map's route alone, with no network wait, or null when the trip is outside
+     * the map. Used as a quick first answer while the live providers are still working.
+     */
+    suspend fun getOfflineRoute(
+        fromLat: Double, fromLon: Double,
+        toLat: Double, toLon: Double
+    ): RouteResult? {
+        if (!hasDestination(toLat, toLon)) return null
+        val local = providers.firstOrNull { it.name == LocalGraphRouteProvider.SOURCE } ?: return null
+        return local.route(fromLat, fromLon, toLat, toLon)
+            ?.connectedTo(fromLat, fromLon, toLat, toLon)
+            ?.copy(source = LocalGraphRouteProvider.SOURCE)
+    }
+
     /** Road seconds to each of [destinations], or null if unavailable (see [TravelTimeProvider]). */
     suspend fun travelTimesFrom(
         fromLat: Double, fromLon: Double,

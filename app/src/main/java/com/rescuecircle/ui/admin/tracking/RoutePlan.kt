@@ -62,6 +62,16 @@ class RoutePlan(
 
 /** Finds the routes for a trip: main road, alternative, and the direct line. */
 class RouteFetcher(private val routing: RoutingService) {
+    /**
+     * A first plan from the bundled road map alone (no network), or null when the trip is outside
+     * it. Meant to be shown while [fetch] is still waiting on the live providers.
+     */
+    suspend fun preview(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): RoutePlan? {
+        val main = routing.getOfflineRoute(fromLat, fromLon, toLat, toLon) ?: return null
+        val direct = routing.emergencyRoute(fromLat, fromLon, toLat, toLon)
+        return RoutePlan(main, null, direct, null)
+    }
+
     suspend fun fetch(fromLat: Double, fromLon: Double, toLat: Double, toLon: Double): RoutePlan = coroutineScope {
         // The live alternative doesn't depend on the main route, so ask for both at once
         val onlineAlt = async { routing.getOnlineAlternative(fromLat, fromLon, toLat, toLon) }
