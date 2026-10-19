@@ -350,6 +350,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private fun setupMap() {
         b.trackingMapView.setTileSource(MapConfig.tileSource)
         b.trackingMapView.setMultiTouchControls(true)
+        MapConfig.addAttribution(b.trackingMapView)
         b.trackingMapView.controller.setZoom(13.0)
         // Don't center on hardcoded coords — wait for real incident to load
         b.trackingMapView.controller.setCenter(GeoPoint(14.5995, 120.9842)) // Manila center

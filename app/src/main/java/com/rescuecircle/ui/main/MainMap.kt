@@ -35,6 +35,7 @@ class MainMap(
         map.apply {
             setTileSource(MapConfig.tileSource)
             setMultiTouchControls(true)
+            MapConfig.addAttribution(this)
             setBuiltInZoomControls(false)
             controller.setZoom(15.0)
 

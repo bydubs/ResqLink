@@ -315,6 +315,7 @@ class AdminDashboardActivity : AppCompatActivity() {
     private fun setupMap() {
         b.adminMapView.setTileSource(MapConfig.tileSource)
         b.adminMapView.setMultiTouchControls(true)
+        MapConfig.addAttribution(b.adminMapView)
         b.adminMapView.controller.setZoom(13.0)
         b.adminMapView.controller.setCenter(GeoPoint(14.5580, 121.0650)) // Taguig, until an incident or the admin's position moves it
 

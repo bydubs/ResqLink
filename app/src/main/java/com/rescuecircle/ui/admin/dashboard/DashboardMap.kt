@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin.dashboard
 
+import com.rescuecircle.map.MapConfig
 import android.content.Context
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -38,6 +39,7 @@ class DashboardMap(
     /** Removes every dot and trail, before a redraw. */
     fun clear() {
         map.overlays.clear()
+        MapConfig.addAttribution(map)
         // overlays.clear() detached the Marker/Polyline objects — forget them too, so a still-active
         // SOS gets a freshly added marker/trail instead of silently reusing one that's off the map.
         markers.clear()

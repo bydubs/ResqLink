@@ -4,6 +4,8 @@ import android.content.Context
 import com.rescuecircle.utils.AssetUtils
 import org.osmdroid.config.Configuration
 import org.osmdroid.tileprovider.tilesource.XYTileSource
+import org.osmdroid.views.MapView
+import org.osmdroid.views.overlay.CopyrightOverlay
 import java.io.File
 
 /**
@@ -23,8 +25,14 @@ object MapConfig {
     val tileSource = XYTileSource(
         "OpenStreetMap Public Transport",
         0, 18, 256, ".png",
-        arrayOf("https://tile.openstreetmap.org/")
+        arrayOf("https://tile.openstreetmap.org/"),
+        "© OpenStreetMap contributors"
     )
+
+    /** Puts the "© OpenStreetMap contributors" credit (required by the ODbL) on [map]. */
+    fun addAttribution(map: MapView) {
+        map.overlays.add(CopyrightOverlay(map.context))
+    }
 
     /** Where the tile cache database and the bundled pack live. */
     fun tileDir(context: Context): File = File(context.getExternalFilesDir(null), "osm_tiles")

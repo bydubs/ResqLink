@@ -169,6 +169,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     private fun setupMap() {
         b.navMapView.setTileSource(MapConfig.tileSource)
         b.navMapView.setMultiTouchControls(true)
+        MapConfig.addAttribution(b.navMapView)
         navMap = NavMap(b.navMapView)
         navMap.setup(engine.lat, engine.lon, engine.destLat, engine.destLon)
     }
