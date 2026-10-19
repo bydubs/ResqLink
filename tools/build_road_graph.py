@@ -3,13 +3,20 @@
 Builds the bundled offline road graph (app/src/main/assets/road_graph/taguig.rcg) from OpenStreetMap.
 
 Usage:
-  1. Download drivable roads for the area the offline map tiles cover (Overpass API):
+  1. Download drivable roads inside the city's administrative border (Overpass API). Taguig is a
+     city-level boundary relation; admin_level 6 keeps out same-named barangays and the like:
 
        [out:json][timeout:180];
-       way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$"]["access"!~"^(no|private)$"](14.488,121.031,14.578,121.119);
+       area["name"="Taguig"]["boundary"="administrative"]["admin_level"="6"]->.city;
+       way["highway"~"^(motorway|motorway_link|trunk|trunk_link|primary|primary_link|secondary|secondary_link|tertiary|tertiary_link|unclassified|residential|living_street)$"]["access"!~"^(no|private)$"](area.city);
        out geom;
 
      e.g. curl -A "your-app/1.0" --data-urlencode data@query.txt https://overpass-api.de/api/interpreter -o roads.json
+
+     A road that crosses the border is returned whole, so it pokes a little past the line.
+     (To use a rectangle instead, swap the area line for a bounding box on the way line, e.g.
+     (14.488,121.031,14.578,121.119).) If the result is empty, check the relation's admin_level
+     on openstreetmap.org and adjust.
 
   2. python3 tools/build_road_graph.py roads.json app/src/main/assets/road_graph/taguig.rcg
 
