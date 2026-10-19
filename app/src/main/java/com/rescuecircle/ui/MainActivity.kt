@@ -137,9 +137,13 @@ class MainActivity : AppCompatActivity() {
     private fun startSosStatusListener() {
         sosStatusSubscription?.cancel()
         val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        sosStatusSubscription = repository.observeUserSos(uid, onError = {}) { requests ->
+        sosStatusSubscription = repository.observeUserSos(uid, onError = { e ->
+            android.util.Log.w("MainActivity", "SOS status listener failed: ${e.message}")
+            showTopMessage("⚠️ Can't check your SOS status right now (${e.message?.take(80)})", long = true)
+        }) { requests ->
+            android.util.Log.i("MainActivity", "SOS status: ${requests.size} request(s), statuses=${requests.map { it.status?.raw }}")
             responder = null
-            when (val action = SosStatusReaction.of(SosStatus.from(requests), SyncMonitor.status(this).hasPendingSos)) {
+            when (val action = SosStatusReaction.of(SosStatus.from(requests, System.currentTimeMillis()), SyncMonitor.status(this).hasPendingSos)) {
                 is SosStatusReaction.Action.ShowResponder -> responder = action.responder
                 SosStatusReaction.Action.EmergencyOn -> prefs.setEmergencyMode(true)
                 SosStatusReaction.Action.AllClear -> {

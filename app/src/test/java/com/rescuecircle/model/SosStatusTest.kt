@@ -47,4 +47,15 @@ class SosStatusTest {
         assertEquals(SosStatus.AllClear, SosStatus.from(listOf(sos("acknowledged", 3))))
         assertEquals(SosStatus.AllClear, SosStatus.from(listOf(sos(null, 3))))
     }
+
+    @Test fun anUnansweredRequestOlderThanTheExpiryDoesNotKeepItRed() {
+        val now = 10 * Report.EXPIRY_MS
+        assertEquals(SosStatus.AllClear, SosStatus.from(listOf(sos("pending", now - Report.EXPIRY_MS - 1)), now))
+        assertEquals(SosStatus.Pending, SosStatus.from(listOf(sos("pending", now - Report.EXPIRY_MS + 60_000L)), now))
+    }
+
+    @Test fun aRespondingRequestNeverExpires() {
+        val now = 10 * Report.EXPIRY_MS
+        assertTrue(SosStatus.from(listOf(sos("responding", 5)), now) is SosStatus.Responding)
+    }
 }
