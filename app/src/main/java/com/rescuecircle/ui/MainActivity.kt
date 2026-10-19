@@ -131,6 +131,13 @@ class MainActivity : AppCompatActivity() {
         MapConfig.apply(this, copyBundledPack = false)
         val last = prefs.getLastLocation()
         homeMap.setup(last?.latitude, last?.longitude)
+        if (last != null) showCurrentPlace(last.latitude, last.longitude, null)
+    }
+
+    /** The line under the map: where you are now, as street and city (coordinates outside the mapped area). */
+    private fun showCurrentPlace(lat: Double, lon: Double, accuracyM: Float?) {
+        val place = PlaceLabel.ofBundledOrCoordinates(lat, lon, decimals = 5)
+        b.tvCurrentAddress.text = if (accuracyM != null && accuracyM > 0f) "$place · ±${accuracyM.toInt()} m" else place
     }
 
     // ── Listen to user's own SOS status in Firestore ─────────────────────────
@@ -245,10 +252,10 @@ class MainActivity : AppCompatActivity() {
                         val accuracy = intent.getFloatExtra("accuracy", 0f)
                         val source = intent.getStringExtra("source") ?: ""
                         android.util.Log.d("MainActivity", "📍 $source (±${accuracy.toInt()}m)")
-                        homeMap.onPosition(
-                            intent.getDoubleExtra("latitude", 0.0), intent.getDoubleExtra("longitude", 0.0),
-                            accuracy, source
-                        )
+                        val lat = intent.getDoubleExtra("latitude", 0.0)
+                        val lon = intent.getDoubleExtra("longitude", 0.0)
+                        homeMap.onPosition(lat, lon, accuracy, source)
+                        showCurrentPlace(lat, lon, accuracy)
                     }
                     LocationService.ACTION_SYNC_CHANGED -> refreshSyncState()
                     SmsReceiver.ACTION_SMS_RESCUE -> {

@@ -29,9 +29,10 @@ object MapConfig {
         "© OpenStreetMap contributors"
     )
 
-    /** Puts the "© OpenStreetMap contributors" credit (required by the ODbL) on [map]. */
+    /** Puts the "© OpenStreetMap contributors" credit (required by the ODbL) and the coverage border on [map]. */
     fun addAttribution(map: MapView) {
         map.overlays.add(CopyrightOverlay(map.context))
+        CoverageArea.addTo(map)   // the dashed border of where the app is meant to be used
     }
 
     /** Where the tile cache database and the bundled pack live. */

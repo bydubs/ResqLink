@@ -14,6 +14,7 @@ import com.rescuecircle.utils.OfflineQueueManager
 import com.rescuecircle.utils.PrefsManager
 import com.rescuecircle.utils.SmsHelper
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Sends a finished [ReportDraft]: straight to Firestore when online, otherwise saved in the offline
@@ -25,9 +26,12 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
         val cm = activity.getSystemService(ConnectivityManager::class.java)
         val nw = cm.activeNetwork ?: return false
         val cap = cm.getNetworkCapabilities(nw) ?: return false
-        return cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-               cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-               cap.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)
+        // VALIDATED: Android has checked this network really reaches the internet. A Wi-Fi with no
+        // internet, or mobile data with no load, is connected but not validated.
+        return cap.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+               (cap.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
+                cap.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
+                cap.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET))
     }
 
     /** [submitButton] is disabled while sending and restored if the server rejects the report. */
@@ -53,7 +57,19 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
         // ── ONLINE path: write directly to Firestore ───────────────────────────
         activity.lifecycleScope.launch {
             try {
-                FirebaseRepository.submitReport(report)
+                // Firestore keeps a write it can't send yet and sends it when the connection returns,
+                // but its call only finishes once the server has answered. Don't leave the screen
+                // stuck on "Submitting…" for that long.
+                val answered = withTimeoutOrNull(SERVER_WAIT_MS) { FirebaseRepository.submitReport(report) }
+                if (answered == null) {
+                    Toast.makeText(
+                        activity,
+                        "📶 Waiting for internet to submit your report. It is saved on this phone and will send by itself.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                    activity.finish()
+                    return@launch
+                }
                 // Also flush any older offline items that haven't synced yet
                 // (AppScope: must keep running after this screen closes)
                 AppScope.launch {
@@ -69,6 +85,11 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
                 activity.showTopMessage("⚠️ Server error — please try again.\n${e.message}", long = true)
             }
         }
+    }
+
+    private companion object {
+        /** How long to wait for the server before telling the user the report will send later. */
+        const val SERVER_WAIT_MS = 12_000L
     }
 
     /** OFFLINE path: save locally, and text a summary to the emergency contact as a fallback notice. */
@@ -91,7 +112,7 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
 
         Toast.makeText(
             activity,
-            "📵 No internet — report saved offline.\nWill auto-sync when connected.\nSMS sent to emergency contact.",
+            "📵 Waiting for internet to submit your report.\nIt is saved on this phone and will send by itself.\nAn SMS was sent to your emergency contact.",
             Toast.LENGTH_LONG
         ).show()
         activity.finish()
