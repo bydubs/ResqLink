@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.utils.FirebaseRepository
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -72,8 +73,11 @@ class SosLinkActivity : AppCompatActivity() {
             // AppScope: the write must finish even if this screen is closed right away
             AppScope.launch {
                 // Skip if already saved; if the duplicate check itself fails, write anyway
-                val alreadySaved = try { repository.relayedSosExists(uid, ts) } catch (e: Exception) { false }
+                // Only an approved admin's phone may save a relayed SOS (firestore.rules)
+                val isAdmin = try { FirebaseRepository.isAdmin() } catch (e: Exception) { false }
+                val alreadySaved = isAdmin && try { repository.relayedSosExists(uid, ts) } catch (e: Exception) { false }
                 val outcome = when {
+                    !isAdmin -> SaveOutcome.NOT_RESPONDER
                     alreadySaved -> SaveOutcome.ALREADY
                     else -> try { repository.saveRelayedSos(sos); SaveOutcome.SAVED }
                             catch (e: Exception) { Log.w("SosLink", "Relay save failed: ${e.message}"); SaveOutcome.FAILED }
@@ -84,13 +88,15 @@ class SosLinkActivity : AppCompatActivity() {
                         SaveOutcome.SAVED   -> "SOS Saved to Admin"
                         SaveOutcome.ALREADY -> "This SOS was already sent"
                         SaveOutcome.FAILED  -> "Could not send this SOS"
+                        SaveOutcome.NOT_RESPONDER -> "Only responders can send this SOS"
                     }
                     statusView.text = when (outcome) {
                         SaveOutcome.SAVED   -> "✅ SOS data has been saved to the admin database"
                         SaveOutcome.ALREADY -> "✅ The admin database already has it"
                         SaveOutcome.FAILED  -> "⚠️ Check your connection and try again"
+                        SaveOutcome.NOT_RESPONDER -> "⚠️ This account is not an approved responder. Call the person or the hotline."
                     }
-                    statusView.setTextColor(if (outcome == SaveOutcome.FAILED) 0xFFFF8A65.toInt() else 0xFF4CAF50.toInt())
+                    statusView.setTextColor(if (outcome == SaveOutcome.FAILED || outcome == SaveOutcome.NOT_RESPONDER) 0xFFFF8A65.toInt() else 0xFF4CAF50.toInt())
                 }
             }
         }
@@ -146,5 +152,5 @@ class SosLinkActivity : AppCompatActivity() {
 }
 
 /** How saving a relayed SOS ended, so the screen can say so. */
-private enum class SaveOutcome { SAVED, ALREADY, FAILED }
+private enum class SaveOutcome { SAVED, ALREADY, FAILED, NOT_RESPONDER }
 

@@ -98,9 +98,12 @@ service cloud.firestore {
         && d.longitude is number && d.longitude >= -180 && d.longitude <= 180
         && d.timestamp is number;
     }
+    // Only an approved admin's phone may relay: an SOS text or link can claim to come from
+    // anyone, so a regular account must not be able to file one on someone else's behalf.
     function isRelayedSos(d) {
       return d.get('source', '') in ['sms_received', 'sms_deeplink']
-        && d.get('relayedBy', '') == request.auth.uid;
+        && d.get('relayedBy', '') == request.auth.uid
+        && isAdmin();
     }
 
     match /sos_requests/{sosId} {

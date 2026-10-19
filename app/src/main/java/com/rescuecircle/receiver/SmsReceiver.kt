@@ -71,23 +71,24 @@ class SmsReceiver : BroadcastReceiver() {
             //    This bridges the gap: offline user sent SMS, admin (online) receives
             //    it and their app saves it to Firestore so dashboard shows it.
             val relayer = FirebaseRepository.uid   // rules require the relaying account's uid
-            // RelayGuard drops repeats and per-sender floods (a text can claim to be from anyone)
             if (relayer != null && phone.isNotEmpty() && lat in -90.0..90.0 && lon in -180.0..180.0 &&
-                isNetworkAvailable(context) &&
-                RelayGuard.shared.tryRelay(phone, RelayGuard.fingerprint(lat, lon), System.currentTimeMillis())) {
-                val sos = RelayedSos(
-                    userId    = phone.take(128),        // use sender phone as id
-                    userName  = name.take(100),
-                    latitude  = lat,
-                    longitude = lon,
-                    reason    = "SMS SOS (offline sender)",
-                    timestamp = System.currentTimeMillis(),
-                    source    = SosSource.SMS,
-                    relayedBy = relayer
-                )
+                isNetworkAvailable(context)) {
                 AppScope.launch {
                     try {
-                        repository.saveRelayedSos(sos)
+                        // Only an approved admin's phone may save a relayed SOS (firestore.rules)
+                        if (!FirebaseRepository.isAdmin()) return@launch
+                        // RelayGuard drops repeats and per-sender floods (a text can claim to be from anyone)
+                        if (!RelayGuard.shared.tryRelay(phone, RelayGuard.fingerprint(lat, lon), System.currentTimeMillis())) return@launch
+                        repository.saveRelayedSos(RelayedSos(
+                            userId    = phone.take(128),        // use sender phone as id
+                            userName  = name.take(100),
+                            latitude  = lat,
+                            longitude = lon,
+                            reason    = "SMS SOS (offline sender)",
+                            timestamp = System.currentTimeMillis(),
+                            source    = SosSource.SMS,
+                            relayedBy = relayer
+                        ))
                         Log.i(TAG, "Auto-saved offline SOS to Firestore")
                     } catch (e: Exception) {
                         Log.e(TAG, "Failed to auto-save SOS: ${e.message}")
