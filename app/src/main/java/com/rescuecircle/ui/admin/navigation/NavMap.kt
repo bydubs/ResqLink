@@ -15,6 +15,33 @@ class NavMap(private val map: MapView) {
     private var routeLine: Polyline? = null
     private var directLine: Polyline? = null
 
+    private var heading = Double.NaN
+
+    /**
+     * Google-style driving view: the map turns so the way you face is up, and leans back [TILT_DEG]
+     * degrees. osmdroid has no 3D camera, so the lean is the view's own X rotation, scaled up so the
+     * tilted map still fills the screen.
+     */
+    fun enableDrivingView() {
+        map.cameraDistance = 12000f * map.resources.displayMetrics.density
+        map.post {
+            map.pivotX = map.width / 2f
+            map.pivotY = map.height * 0.62f
+            map.scaleX = TILT_SCALE
+            map.scaleY = TILT_SCALE
+            map.rotationX = TILT_DEG
+        }
+    }
+
+    /** Turns the map so [bearingDeg] (compass, degrees clockwise from north) points up, smoothly. */
+    fun faceHeading(bearingDeg: Double) {
+        heading = if (heading.isNaN()) bearingDeg else {
+            val diff = ((bearingDeg - heading + 540.0) % 360.0) - 180.0
+            (heading + diff * 0.4 + 360.0) % 360.0
+        }
+        map.mapOrientation = (-heading).toFloat()
+    }
+
     /** Initial zoom and centre, and the incident and responder pins. */
     fun setup(startLat: Double, startLon: Double, destLat: Double, destLon: Double) {
         map.controller.setZoom(17.0)
@@ -95,5 +122,10 @@ class NavMap(private val map: MapView) {
         directLine?.let { map.overlays.remove(it) }
         directLine = null
         map.invalidate()
+    }
+
+    private companion object {
+        const val TILT_DEG = 45f
+        const val TILT_SCALE = 1.7f
     }
 }

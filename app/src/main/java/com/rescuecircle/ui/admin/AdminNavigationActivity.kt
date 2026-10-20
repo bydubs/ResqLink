@@ -31,6 +31,9 @@ import com.rescuecircle.ui.admin.navigation.NavigationEngine
 import com.rescuecircle.ui.admin.navigation.ThrottledPosition
 import kotlinx.coroutines.launch
 
+/** Below this speed the GPS bearing is noise, so the map keeps its last heading. */
+private const val MIN_HEADING_SPEED_M_S = 1.5f
+
 /**
  * Guides the responder to the incident. The decisions for each GPS fix (arrived, walking, emergency
  * line, on the road, off route, reroute) are [NavigationEngine]'s; [NavMap] draws, [NavText] words
@@ -175,6 +178,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         MapConfig.addAttribution(b.navMapView)
         navMap = NavMap(b.navMapView)
         navMap.setup(engine.lat, engine.lon, engine.destLat, engine.destLon)
+        navMap.enableDrivingView()
     }
 
     @SuppressLint("MissingPermission")
@@ -195,6 +199,10 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         ) ?: return   // a coarse fix, ignored
 
         navMap.moveAdmin(engine.lat, engine.lon)
+        // Face the way the responder is moving; a standing or crawling fix has no reliable bearing
+        if (location.hasBearing() && location.hasSpeed() && location.speed > MIN_HEADING_SPEED_M_S) {
+            navMap.faceHeading(location.bearing.toDouble())
+        }
         writeResponderPositionIfDue(now)
 
         when (step) {
