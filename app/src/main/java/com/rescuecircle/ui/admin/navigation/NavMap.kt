@@ -63,6 +63,14 @@ class NavMap(private val map: MapView) {
         map.invalidate()
     }
 
+    /** Shortens the drawn road route to the part still ahead, so the stretch already driven disappears. */
+    fun trimRoute(remaining: List<Pair<Double, Double>>) {
+        val line = routeLine ?: return
+        if (remaining.size < 2) return
+        line.setPoints(remaining.map { GeoPoint(it.first, it.second) })
+        map.invalidate()
+    }
+
     /** Fades the road route (while following the dashed line) or brings it back. */
     fun dimRoute(dim: Boolean) {
         routeLine?.outlinePaint?.alpha = if (dim) 70 else 220

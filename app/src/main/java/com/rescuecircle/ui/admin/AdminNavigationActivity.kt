@@ -20,6 +20,7 @@ import com.rescuecircle.model.Report
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
+import com.rescuecircle.routing.RouteProgress
 import com.rescuecircle.routing.RoutingService
 import com.rescuecircle.routing.graph.LocalGraphRouteProvider
 import com.rescuecircle.ui.admin.navigation.NavMap
@@ -214,7 +215,10 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 }
             }
 
-            is NavStep.EmergencyLine -> showEmergencyLine(engine.lat, engine.lon, step.distM, step.bearingDeg, step.etaSec)
+            is NavStep.EmergencyLine -> {
+                showEmergencyLine(engine.lat, engine.lon, step.distM, step.bearingDeg, step.etaSec)
+                if (roadEmergency) trimPassedRoute()
+            }
 
             is NavStep.WalkingLine -> showWalkingLine(step)
 
@@ -223,11 +227,16 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                     navMap.clearDirectLine()
                     navMap.dimRoute(false)
                 }
-                if (step.reroute) triggerReroute()
+                if (step.reroute) triggerReroute() else trimPassedRoute()
                 step.hint?.let { b.tvNavInstruction.text = NavText.roadInstruction(it.bearingDeg, it.distM) }
                 updateDistanceEta(step.remainingM, step.etaSec)
             }
         }
+    }
+
+    /** Drops the stretch of the drawn road route the responder has already passed. */
+    private fun trimPassedRoute() {
+        RouteProgress.remainingPoints(engine.routePoints, engine.lat, engine.lon)?.let { navMap.trimRoute(it) }
     }
 
     /** Periodically push the responder's live position so the reporter's app shows real movement. */

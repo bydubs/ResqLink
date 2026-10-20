@@ -71,6 +71,19 @@ object RouteProgress {
     }
 
     /**
+     * The part of the route still ahead: the nearest point on it, then the remaining vertices.
+     * Null when there is no route or the position is farther than [maxOffM] from it (off route,
+     * the whole line stays so the responder can see where to rejoin).
+     */
+    fun remainingPoints(
+        points: List<Pair<Double, Double>>, lat: Double, lon: Double, maxOffM: Double = 40.0
+    ): List<Pair<Double, Double>>? {
+        val c = closest(points, lat, lon) ?: return null
+        if (c.distM > maxOffM) return null
+        return listOf(c.lat to c.lon) + points.subList(c.segment + 1, points.size)
+    }
+
+    /**
      * Bearing and distance to the route vertex [LOOK_AHEAD_POINTS] after the one nearest to the
      * position (capped at the last), or null when already at the last vertex or there is no route.
      */
