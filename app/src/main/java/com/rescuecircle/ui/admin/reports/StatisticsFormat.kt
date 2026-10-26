@@ -10,6 +10,8 @@ data class StatsSection(val title: String, val lines: List<String>)
 object StatisticsFormat {
     private fun pct(v: Double?) = v?.let { String.format(Locale.US, "%.0f%%", it * 100) } ?: "—"
 
+    fun hourLabel(h: Int): String = hour(h)
+
     private fun hour(h: Int): String {
         val next = (h + 1) % 24
         fun label(x: Int) = "${if (x % 12 == 0) 12 else x % 12} ${if (x < 12) "AM" else "PM"}"

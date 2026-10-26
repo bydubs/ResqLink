@@ -17,6 +17,8 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.firebase.auth.FirebaseAuth
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminReportsBinding
+import com.rescuecircle.map.CoverageArea
+import com.rescuecircle.model.Areas
 import com.rescuecircle.model.CommandCenter
 import com.rescuecircle.model.CommandCenters
 import com.rescuecircle.model.Report
@@ -249,7 +251,8 @@ class AdminReportsActivity : AppCompatActivity() {
     // ── Detail dialog ─────────────────────────────────────────────────────────
     private fun showReportDetail(r: Report) {
         val dateStr = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(r.timestamp))
-        val (title, message) = ReportCardFormat.detail(r, dateStr)
+        val barangays = CoverageArea.barangays(this)
+        val (title, message) = ReportCardFormat.detail(r, dateStr, barangays = barangays)
         val dialog = AlertDialog.Builder(this).setTitle(title).setMessage(message)
             .setPositiveButton("Track") { _, _ -> startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", r.id)) }
             .setNeutralButton("Verify / Actions") { _, _ -> showActions(r) }
@@ -260,25 +263,55 @@ class AdminReportsActivity : AppCompatActivity() {
             val centers = centers ?: try {
                 withTimeoutOrNull(4000) { commandCenters.all() }?.also { centers = it }
             } catch (e: Exception) { null } ?: return@launch
-            val nearest = CommandCenters.nearest(centers, r, com.rescuecircle.map.CoverageArea.barangays(this@AdminReportsActivity)) ?: return@launch
-            if (dialog.isShowing) dialog.setMessage(ReportCardFormat.detail(r, dateStr, nearest).message)
+            val nearest = CommandCenters.nearest(centers, r, barangays) ?: return@launch
+            if (dialog.isShowing) dialog.setMessage(ReportCardFormat.detail(r, dateStr, nearest, barangays).message)
         }
     }
 
-    /** Call the reporter, record what the call found, or close the report. Verifying never changes its status. */
+    /** Call the reporter, record what the call found, fix the barangay, or close the report. Verifying never changes its status. */
     private fun showActions(r: Report) {
         val outcomes = Verification.outcomes
-        val labels = (listOf("Call reporter") + outcomes.map { it.displayName } + "Mark complete").toTypedArray()
+        val labels = (listOf("Call reporter") + outcomes.map { it.displayName } + "Set barangay" + "Mark complete").toTypedArray()
         AlertDialog.Builder(this).setTitle("Verify by call")
             .setItems(labels) { _, which ->
                 when {
                     which == 0 -> callReporter(r)
                     which <= outcomes.size -> askNoteThenVerify(r, outcomes[which - 1])
+                    which == outcomes.size + 1 -> pickBarangay(r)
                     else -> markComplete(r)
                 }
             }
             .setNegativeButton("Back") { _, _ -> showReportDetail(r) }
             .show()
+    }
+
+    /**
+     * GPS can drift across a border, so after asking the reporter where they are the admin can pin the
+     * barangay. The first entry hands the decision back to the GPS position.
+     */
+    private fun pickBarangay(r: Report) {
+        val areas = CoverageArea.barangays(this)
+        if (areas.isEmpty()) { Toast.makeText(this, "Barangay map missing", Toast.LENGTH_LONG).show(); return }
+        val names = areas.map { it.name }.sorted()
+        val gps = Areas.barangayOf(areas, r.copy(barangay = null)) ?: "no location"
+        val items = (listOf("Use GPS location ($gps)" + if (r.barangay == null) "  ✓" else "") +
+            names.map { if (it == r.barangay) "$it  ✓" else it }).toTypedArray()
+        AlertDialog.Builder(this).setTitle("Barangay")
+            .setItems(items) { _, which -> saveBarangay(r, names.getOrNull(which - 1)) }
+            .setNegativeButton("Back") { _, _ -> showActions(r) }
+            .show()
+    }
+
+    private fun saveBarangay(r: Report, barangay: String?) {
+        lifecycleScope.launch {
+            try {
+                repository.setBarangay(r, barangay)
+                Toast.makeText(this@AdminReportsActivity, barangay?.let { "Barangay: $it" } ?: "Using GPS location", Toast.LENGTH_SHORT).show()
+                loadReports()
+            } catch (e: Exception) {
+                Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     /** Opens the dialer on the reporter's number; the admin dials, then records the outcome. */

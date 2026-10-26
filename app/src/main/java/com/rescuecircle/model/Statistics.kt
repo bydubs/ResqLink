@@ -54,6 +54,23 @@ data class Statistics(
         /** Repeat offenders start at this many false alarms. */
         const val FLAG_AT = 2
 
+        /**
+         * One [Statistics] per area that has something in [period], busiest first, so barangays can be
+         * compared. A report with no location belongs to no area and is left out.
+         */
+        fun byArea(
+            areas: List<AreaBorder>, sos: List<Report>, reports: List<Report>, period: StatsPeriod,
+            now: Long = System.currentTimeMillis(), zone: TimeZone = MANILA
+        ): List<Pair<String, Statistics>> =
+            (areas.map { it.name } + Areas.OUTSIDE)
+                .map { name ->
+                    name to from(
+                        sos.filter { Areas.matches(areas, name, it) },
+                        reports.filter { Areas.matches(areas, name, it) }, period, now, zone)
+                }
+                .filter { it.second.total > 0 }
+                .sortedByDescending { it.second.total }
+
         fun from(
             sos: List<Report>, reports: List<Report>, period: StatsPeriod,
             now: Long = System.currentTimeMillis(), zone: TimeZone = MANILA

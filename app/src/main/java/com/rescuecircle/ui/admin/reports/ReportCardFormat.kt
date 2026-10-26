@@ -1,6 +1,8 @@
 package com.rescuecircle.ui.admin.reports
 
 import com.rescuecircle.routing.graph.PlaceLabel
+import com.rescuecircle.model.AreaBorder
+import com.rescuecircle.model.Areas
 import com.rescuecircle.model.NearestCenter
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
@@ -75,20 +77,38 @@ object ReportCardFormat {
         if (c == null) "" else "Nearest station: ${c.label}" +
             (if (c.responders.isEmpty()) "" else " (${c.responders.joinToString()})") + "\n"
 
-    /** The details dialog for [r]; [dateText] is its full date and time, [nearest] the closest command center if known. */
-    fun detail(r: Report, dateText: String, nearest: NearestCenter? = null): DetailText {
+    /**
+     * "Barangay: X" for the details dialog. An admin-set barangay is stated as such; otherwise it is
+     * the GPS one, with a warning when a neighbour's border is close enough that GPS drift could
+     * have put the report on the wrong side. Nothing when the barangay map is unavailable.
+     */
+    private fun barangayLine(r: Report, areas: List<AreaBorder>): String {
+        if (areas.isEmpty()) return ""
+        if (!r.barangay.isNullOrBlank()) return "Barangay: ${r.barangay} (set by admin)\n"
+        val lat = r.latitude; val lon = r.longitude
+        if (!r.hasLocation || lat == null || lon == null) return ""
+        val near = Areas.nearBorder(areas, lat, lon)
+            ?.let { (other, m) -> "⚠ ${m.toInt()} m from $other: GPS may be off, confirm by call\n" }.orEmpty()
+        return "Barangay: ${Areas.nameOf(areas, lat, lon)}\n$near"
+    }
+
+    /**
+     * The details dialog for [r]; [dateText] is its full date and time, [nearest] the closest command
+     * center if known, [barangays] the barangay borders (empty to leave the barangay line out).
+     */
+    fun detail(r: Report, dateText: String, nearest: NearestCenter? = null, barangays: List<AreaBorder> = emptyList()): DetailText {
         val locLine = if (r.hasLocation) "Loc: ${PlaceLabel.forAddress(r.address, r.latitude, r.longitude, decimals = 5)}" else "Location unavailable"
         if (r.isSos) {
             return DetailText(
                 title = "SOS — ${r.userName ?: "Unknown"}",
-                message = "$locLine\n${centerLine(nearest)}Time: $dateText\nStatus: ${r.statusOrPending.raw}\n${verifiedLine(r)}\n${r.description ?: "SOS Emergency"}"
+                message = "$locLine\n${barangayLine(r, barangays)}${centerLine(nearest)}Time: $dateText\nStatus: ${r.statusOrPending.raw}\n${verifiedLine(r)}\n${r.description ?: "SOS Emergency"}"
             )
         }
         // ACKNOWLEDGED is SOS-only; a report that somehow has it reads as Pending, as before.
         val statusLabel = r.statusOrPending.takeIf { it != ReportStatus.ACKNOWLEDGED }?.displayName ?: ReportStatus.PENDING.displayName
         return DetailText(
             title = "${reporterName(r)} — ${r.typeLabel}",
-            message = "$locLine\n${centerLine(nearest)}Type: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\n${verifiedLine(r)}Time: $dateText\n" +
+            message = "$locLine\n${barangayLine(r, barangays)}${centerLine(nearest)}Type: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\n${verifiedLine(r)}Time: $dateText\n" +
                 "Victim: ${r.victimName ?: "—"}\nContact: ${r.victimContact ?: "—"}\n\n${r.description ?: "Emergency report filed."}"
         )
     }

@@ -40,7 +40,9 @@ data class Report(
     val verification: Verification = Verification.UNVERIFIED,
     val verificationNote: String? = null,
     val verifiedBy: String? = null,
-    val verifiedAt: Long? = null
+    val verifiedAt: Long? = null,
+    /** Barangay an admin set after asking the reporter where they are; beats the GPS position when GPS drifted. */
+    val barangay: String? = null
 ) {
     /** Status with the "no status yet means pending" default most screens apply. */
     val statusOrPending: ReportStatus get() = status ?: ReportStatus.PENDING
@@ -112,7 +114,8 @@ data class Report(
                 verification     = Verification.fromRaw(data["verification"] as? String),
                 verificationNote = data["verificationNote"] as? String,
                 verifiedBy       = data["verifiedBy"] as? String,
-                verifiedAt       = (data["verifiedAt"] as? Number)?.toLong()
+                verifiedAt       = (data["verifiedAt"] as? Number)?.toLong(),
+                barangay         = (data["barangay"] as? String)?.takeIf { it.isNotBlank() }
             )
         }
 

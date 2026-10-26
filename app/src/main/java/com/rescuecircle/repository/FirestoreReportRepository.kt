@@ -167,6 +167,11 @@ class FirestoreReportRepository(
         )).await()
     }
 
+    override suspend fun setBarangay(report: Report, barangay: String?) {
+        db.collection(report.collection).document(report.id)
+            .update("barangay", barangay ?: FieldValue.delete()).await()
+    }
+
     override suspend fun getUserPhone(userId: String): String? =
         db.collection("users").document(userId).get().await()
             .let { it.getString("phone") ?: it.getString("contact") }

@@ -83,6 +83,12 @@ interface ReportRepository {
      */
     suspend fun setVerification(report: Report, verification: Verification, note: String?, adminUid: String)
 
+    /**
+     * Sets the barangay an admin confirmed for [report] (GPS can drift across a border), or
+     * clears it when [barangay] is null so the GPS position decides again.
+     */
+    suspend fun setBarangay(report: Report, barangay: String?)
+
     /** The phone number on [userId]'s profile, or null when there is none (e.g. a relayed SOS). */
     suspend fun getUserPhone(userId: String): String?
 

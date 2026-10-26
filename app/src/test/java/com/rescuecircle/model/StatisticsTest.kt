@@ -56,6 +56,62 @@ class StatisticsTest {
         assertEquals(1, s.busiestHour)
     }
 
+    @Test fun byAreaSplitsByBarangayAndLeavesOutReportsWithoutLocation() {
+        val a = AreaBorder("A", listOf(listOf(0.0 to 0.0, 0.0 to 2.0, 2.0 to 2.0, 2.0 to 0.0)))
+        val b = AreaBorder("B", listOf(listOf(0.0 to 3.0, 0.0 to 5.0, 2.0 to 5.0, 2.0 to 3.0)))
+        fun at(id: String, lat: Double?, lon: Double?, v: Verification) =
+            Report.fromMap(id, false, buildMap {
+                put("timestamp", at(26, 9)); put("verification", v.raw)
+                lat?.let { put("latitude", it) }; lon?.let { put("longitude", it) }
+            })
+        val list = listOf(
+            at("1", 1.0, 1.0, Verification.CONFIRMED), at("2", 1.0, 1.5, Verification.FALSE_ALARM),
+            at("3", 1.0, 4.0, Verification.CONFIRMED), at("4", 9.0, 9.0, Verification.UNVERIFIED),
+            at("5", null, null, Verification.CONFIRMED))
+        val rows = Statistics.byArea(listOf(a, b), emptyList(), list, StatsPeriod.TODAY, now, zone)
+        assertEquals(listOf("A", "B", Areas.OUTSIDE), rows.map { it.first })
+        assertEquals(listOf(2, 1, 1), rows.map { it.second.total })
+        assertEquals(0.5, rows.first().second.falseAlarmRate!!, 0.0001)
+    }
+
+    private val west = AreaBorder("West", listOf(listOf(14.50 to 121.00, 14.50 to 121.10, 14.60 to 121.10, 14.60 to 121.00)))
+    private val east = AreaBorder("East", listOf(listOf(14.50 to 121.10, 14.50 to 121.20, 14.60 to 121.20, 14.60 to 121.10)))
+
+    private fun at(lat: Double, lon: Double, barangay: String? = null) =
+        Report.fromMap("x", false, buildMap {
+            put("latitude", lat); put("longitude", lon); put("timestamp", at(26, 9))
+            barangay?.let { put("barangay", it) }
+        })
+
+    @Test fun adminSetBarangayBeatsGpsInFilterAndStatistics() {
+        val drifted = at(14.55, 121.0997, barangay = "East")   // GPS says West, the reporter is in East
+        val areas = listOf(west, east)
+        assertEquals("East", Areas.barangayOf(areas, drifted))
+        assertEquals("West", Areas.barangayOf(areas, drifted.copy(barangay = null)))
+        assertEquals(true, Areas.matches(areas, "East", drifted))
+        assertEquals(false, Areas.matches(areas, "West", drifted))
+        val rows = Statistics.byArea(areas, emptyList(), listOf(drifted), StatsPeriod.TODAY, now, zone)
+        assertEquals(listOf("East"), rows.map { it.first })
+    }
+
+    @Test fun nearBorderNamesTheNeighbourOnlyWhenCloseEnough() {
+        val areas = listOf(west, east)
+        val (other, m) = Areas.nearBorder(areas, 14.55, 121.0997)!!   // about 32 m from East
+        assertEquals("East", other); assertEquals(32.0, m, 3.0)
+        assertNull(Areas.nearBorder(areas, 14.55, 121.05))
+        assertNull(Areas.nearBorder(areas, 14.55, 121.0990))          // about 108 m away
+    }
+
+    @Test fun detailWarnsNearBorderUnlessAdminSetTheBarangay() {
+        val areas = listOf(west, east)
+        val near = at(14.55, 121.0997)
+        val warned = com.rescuecircle.ui.admin.reports.ReportCardFormat.detail(near, "now", barangays = areas).message
+        assertEquals(true, warned.contains("Barangay: West")); assertEquals(true, warned.contains("from East"))
+        val set = com.rescuecircle.ui.admin.reports.ReportCardFormat.detail(near.copy(barangay = "East"), "now", barangays = areas).message
+        assertEquals(true, set.contains("Barangay: East (set by admin)")); assertEquals(false, set.contains("GPS may be off"))
+        assertEquals(false, com.rescuecircle.ui.admin.reports.ReportCardFormat.detail(near, "now").message.contains("Barangay"))
+    }
+
     @Test fun formatSaysWhenThereIsNothing() {
         val s = Statistics.from(emptyList(), emptyList(), StatsPeriod.TODAY, now, zone)
         assertEquals("No SOS or reports in this period.", StatisticsFormat.sections(s).single().lines.single())

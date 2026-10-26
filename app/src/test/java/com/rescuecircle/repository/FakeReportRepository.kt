@@ -146,6 +146,13 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
         notifySubscribers()
     }
 
+    override suspend fun setBarangay(report: Report, barangay: String?) {
+        failWith?.let { throw it }
+        val i = stored.indexOfFirst { it.id == report.id && it.isSos == report.isSos }
+        if (i >= 0) stored[i] = stored[i].copy(barangay = barangay)
+        notifySubscribers()
+    }
+
     override suspend fun getUserPhone(userId: String): String? {
         failWith?.let { throw it }
         return phones[userId]

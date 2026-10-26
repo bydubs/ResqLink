@@ -70,7 +70,7 @@ object CommandCenters {
         if (!report.hasLocation || lat == null || lon == null) return null
         val dept = departmentFor(report.type)
         // The barangay the incident is in answers first; only when nobody registered for it does distance decide.
-        val own = Areas.nameOf(barangays, lat, lon).takeIf { it != Areas.OUTSIDE }
+        val own = Areas.barangayOf(barangays, report)?.takeIf { it != Areas.OUTSIDE }
             ?.let { b -> centers.filter { it.name.equals(barangayCenterName(b), ignoreCase = true) } }.orEmpty()
         val pool = own.ifEmpty {
             centers.filter { dept != null && it.department.equals(dept, ignoreCase = true) }.ifEmpty { centers }
