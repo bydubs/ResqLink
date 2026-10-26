@@ -8,7 +8,6 @@ import android.content.IntentFilter
 import android.app.AlertDialog
 import android.os.Build
 import android.os.Bundle
-import android.widget.Toast
 import android.os.Handler
 import android.os.Looper
 import androidx.appcompat.app.AppCompatActivity
@@ -33,8 +32,6 @@ import com.rescuecircle.utils.AssetUtils
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.NotificationHelper
 import com.rescuecircle.utils.PrefsManager
-import com.rescuecircle.utils.SmsHelper
-import com.rescuecircle.utils.SosCode
 import com.rescuecircle.utils.SyncMonitor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -199,7 +196,6 @@ class MainActivity : AppCompatActivity() {
 
     private fun setupSosButton() {
         b.cardSos.setOnClickListener { showSosDialog() }
-        b.btnShareSos.setOnClickListener { shareSos() }
     }
 
     private fun setupReportButton() {
@@ -227,21 +223,6 @@ class MainActivity : AppCompatActivity() {
             sendSos()
         }
         dialog.show()
-    }
-
-    /**
-     * Opens the share sheet with the SOS text and its paste-in code, for a contact or admin reachable
-     * by any app. The code carries the last known position and its own time, not the time of sharing.
-     */
-    private fun shareSos() {
-        val last = prefs.getLastLocation()
-        if (last == null) { Toast.makeText(this, "No location yet. Wait for a GPS fix.", Toast.LENGTH_LONG).show(); return }
-        val name = prefs.getDisplayName()
-        val at = last.timestamp.takeIf { it > 0 } ?: System.currentTimeMillis()
-        val text = SmsHelper.buildSosMessage(name, last.latitude, last.longitude) +
-            " " + SosCode.encode(name, last.latitude, last.longitude, at)
-        startActivity(Intent.createChooser(
-            Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, text) }, "Share SOS"))
     }
 
     private fun sendSos() {
