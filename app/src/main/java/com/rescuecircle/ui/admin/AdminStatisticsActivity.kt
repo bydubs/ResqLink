@@ -19,8 +19,8 @@ import com.rescuecircle.model.StatsPeriod
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.ui.admin.reports.StatisticsFormat
+import com.rescuecircle.ui.admin.reports.StatisticsFormat.pct
 import kotlinx.coroutines.launch
-import java.util.Locale
 
 /**
  * Admin statistics: real vs. false alarm vs. unverified, from the call-back results. The Today
@@ -152,8 +152,6 @@ class AdminStatisticsActivity : AppCompatActivity() {
             layoutParams = LinearLayout.LayoutParams(-1, dp(8)).apply { topMargin = dp(4) }
         })
     }
-
-    private fun pct(v: Double?) = v?.let { String.format(Locale.US, "%.0f%%", it * 100) } ?: "—"
 
     /** Highlights the chip whose tag is [selected]. */
     private fun styleChips(row: LinearLayout, selected: Any?) {

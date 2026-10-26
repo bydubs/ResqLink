@@ -112,8 +112,10 @@ class StatisticsTest {
         assertEquals(false, com.rescuecircle.ui.admin.reports.ReportCardFormat.detail(near, "now").message.contains("Barangay"))
     }
 
-    @Test fun formatSaysWhenThereIsNothing() {
-        val s = Statistics.from(emptyList(), emptyList(), StatsPeriod.TODAY, now, zone)
-        assertEquals("No SOS or reports in this period.", StatisticsFormat.sections(s).single().lines.single())
+    @Test fun formatShowsPercentagesAndHourRanges() {
+        assertEquals("25%", StatisticsFormat.pct(0.25)); assertEquals("—", StatisticsFormat.pct(null))
+        assertEquals("1 PM – 2 PM", StatisticsFormat.hourLabel(13))
+        assertEquals("11 PM – 12 AM", StatisticsFormat.hourLabel(23))
+        assertEquals("12 AM – 1 AM", StatisticsFormat.hourLabel(0))
     }
 }
