@@ -1,13 +1,13 @@
 {
-  "_note": "Barangay name -> the number its SOS fallback text goes to (e.g. +639171234567). A blank number means no text for that barangay.",
-  "San Pedro": "",
-  "Tabacalera": "",
-  "Magtanggol": "",
-  "Aguho": "",
-  "Martires del 96": "",
-  "Poblacion": "",
-  "San Roque": "",
-  "Santa Ana": "",
-  "Santo Rosario-Kanluran": "",
-  "Santo Rosario-Silangan": ""
+  "_note": "Barangay name -> the number its SOS fallback text goes to (e.g. 09171234567). A blank number means no text for that barangay.",
+  "San Pedro": "09498444257",
+  "Tabacalera": "09498444257",
+  "Magtanggol": "09498444257",
+  "Aguho": "09498444257",
+  "Martires del 96": "09498444257",
+  "Poblacion": "09498444257",
+  "San Roque": "09498444257",
+  "Santa Ana": "09498444257",
+  "Santo Rosario-Kanluran": "09498444257",
+  "Santo Rosario-Silangan": "09498444257"
 }
