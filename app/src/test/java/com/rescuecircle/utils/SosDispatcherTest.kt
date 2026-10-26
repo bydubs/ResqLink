@@ -47,10 +47,11 @@ class SosDispatcherTest {
         fix: LocationModel? = this.fix,
         place: String? = this.place,
         reason: String = "SOS",
-        suffix: String = ""
+        suffix: String = "",
+        barangay: Pair<String, String>? = null
     ) = SosDispatcher.Request(
         displayName = "Juan Dela Cruz", reason = reason, countSuffix = suffix,
-        contacts = contacts, uid = uid, fix = fix, place = place, nowMs = now
+        contacts = contacts, uid = uid, fix = fix, place = place, nowMs = now, barangay = barangay
     )
 
     private fun run(h: Harness, r: SosDispatcher.Request) = runBlocking { h.dispatcher.dispatch(r) }
@@ -80,6 +81,36 @@ class SosDispatcherTest {
         assertTrue(msg, "crash detected" in msg.lowercase())
         assertTrue(msg, place in msg)
         assertTrue(msg, " (2/5) Ref " in msg)
+    }
+
+    private val brgy = "San Pedro" to "+639170000001"
+
+    @Test fun barangayIsTextedWithTheCodeWhenTheSosCannotReachTheServer() {
+        val h = Harness().apply { online = false }
+        run(h, request(barangay = brgy))
+        val (number, msg) = h.texts.last()
+        assertEquals("+639170000001", number)
+        assertEquals("Juan", SosCode.decode(msg)?.name)
+    }
+
+    @Test fun barangayIsNotTextedWhenTheSosWasSubmitted() {
+        val h = Harness()
+        run(h, request(barangay = brgy))
+        assertTrue(h.texts.none { it.first == "+639170000001" })
+    }
+
+    @Test fun barangayIsNotTextedJustBecauseNobodyIsSignedInAndNotTwiceWhenAlreadyAContact() {
+        val h = Harness()
+        run(h, request(uid = null, barangay = brgy))
+        assertTrue(h.texts.none { it.first == "+639170000001" })
+        val h2 = Harness().apply { online = false }
+        run(h2, request(contacts = listOf("Official" to "+63 917 000 0001"), barangay = brgy))
+        assertEquals(1, h2.texts.size)
+    }
+
+    @Test fun aFailedBarangayTextDoesNotChangeTheOutcome() {
+        val h = Harness().apply { online = false; smsFailsFor = setOf("+639170000001") }
+        assertEquals(SosDispatcher.Outcome.QUEUED, run(h, request(barangay = brgy)))
     }
 
     @Test fun everyTextEndsWithTheCodeAnAdminCanPaste() {

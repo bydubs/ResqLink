@@ -32,7 +32,9 @@ class SosDispatcher(
         val fix: LocationModel?,
         /** Place text for [fix], or null with no fix. */
         val place: String?,
-        val nowMs: Long
+        val nowMs: Long,
+        /** (barangay name, saved number) of the barangay [fix] is in, or null; texted when the SOS can't reach the server. */
+        val barangay: Pair<String, String>? = null
     )
 
     enum class Outcome {
@@ -45,6 +47,27 @@ class SosDispatcher(
     }
 
     suspend fun dispatch(r: Request): Outcome {
+        val outcome = textContactsAndStore(r)
+        // A countermeasure for being offline: when the SOS had to be queued (no internet, or the write
+        // failed), the barangay is told by text as well. Online, the admins already see it.
+        if (outcome == Outcome.QUEUED) textBarangay(r)
+        return outcome
+    }
+
+    /** Texts the saved barangay number unless it is already one of the emergency contacts. A failure is only logged. */
+    private fun textBarangay(r: Request) {
+        val (barangay, number) = r.barangay ?: return
+        val fix = r.fix ?: return
+        fun digits(s: String) = s.filter { it.isDigit() }
+        if (r.contacts.any { digits(it.second) == digits(number) }) return
+        val location = SmsHelper.formatSosLocation(r.place, r.nowMs - fix.timestamp)
+        val msg = SmsHelper.buildSosMessage(r.displayName, fix.latitude, fix.longitude, r.reason, locationLink = location) +
+            r.countSuffix + " " + SosCode.encode(r.displayName, fix.latitude, fix.longitude, r.nowMs)
+        try { sendSms(number, msg) }
+        catch (e: Exception) { Log.e(TAG, "SMS to barangay $barangay failed: ${e.message}") }
+    }
+
+    private suspend fun textContactsAndStore(r: Request): Outcome {
         val lat = r.fix?.latitude ?: 0.0
         val lon = r.fix?.longitude ?: 0.0
         val location = SmsHelper.formatSosLocation(r.place, r.nowMs - (r.fix?.timestamp ?: r.nowMs))

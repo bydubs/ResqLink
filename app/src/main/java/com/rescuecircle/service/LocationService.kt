@@ -18,6 +18,8 @@ import com.google.android.gms.location.*
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.firebase.auth.FirebaseAuth
 import com.google.firebase.firestore.ListenerRegistration
+import com.rescuecircle.map.BarangayNumbers
+import com.rescuecircle.map.CoverageArea
 import com.rescuecircle.model.LocationModel
 import com.rescuecircle.model.LocationUpdate
 import com.rescuecircle.repository.FirestoreLocationRepository
@@ -58,6 +60,8 @@ class LocationService : Service() {
 
     private val handler    = Handler(Looper.getMainLooper())
     private val sosLimiter = SosRateLimiter()
+    /** Each barangay's saved fallback number (see [BarangayNumbers]). */
+    private val barangayNumbers by lazy { BarangayNumbers.load(this) }
     private val sosDispatcher = SosDispatcher(
         sendSms  = { number, message -> SmsHelper.sendSms(this, number, message) },
         submit   = { sos -> FirebaseRepository.submitSos(sos) },
@@ -433,11 +437,14 @@ class LocationService : Service() {
             val fix = bestLocation.resolve()
             Log.d(TAG, "triggerSingleSos location: $fix")
             val place = fix?.let { resolvePlaceName(it.latitude, it.longitude) }
+            val barangay = fix?.let {
+                BarangayNumbers.numberFor(barangayNumbers, CoverageArea.barangays(this@LocationService), it.latitude, it.longitude)
+            }
 
             // Texts, then Firestore or the offline queue (see SosDispatcher)
             val outcome = sosDispatcher.dispatch(SosDispatcher.Request(
                 displayName = name, reason = reason, countSuffix = countSuffix,
-                contacts = emergencyContacts, uid = uid, fix = fix, place = place, nowMs = now
+                contacts = emergencyContacts, uid = uid, fix = fix, place = place, nowMs = now, barangay = barangay
             ))
             if (BuildConfig.DEBUG) Log.d(TAG, "SOS dispatched: $outcome")
         }
