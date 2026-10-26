@@ -5,6 +5,7 @@ import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.Verification
 
 /**
  * Where the admin screens get reports from and change them. Screens depend on this interface,
@@ -75,6 +76,15 @@ interface ReportRepository {
 
     /** Whether an SOS from [userId] with exactly this [timestamp] is already saved. */
     suspend fun relayedSosExists(userId: String, timestamp: Long): Boolean
+
+    /**
+     * Records the result of calling the reporter back: [verification], an optional [note], who
+     * ([adminUid]) and when. Does not change the report's status.
+     */
+    suspend fun setVerification(report: Report, verification: Verification, note: String?, adminUid: String)
+
+    /** The phone number on [userId]'s profile, or null when there is none (e.g. a relayed SOS). */
+    suspend fun getUserPhone(userId: String): String?
 
     /** Marks [report] completed and clears the responder name/position fields. */
     suspend fun markCompleted(report: Report)

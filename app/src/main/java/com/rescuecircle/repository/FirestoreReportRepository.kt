@@ -9,6 +9,7 @@ import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.Verification
 import kotlinx.coroutines.tasks.await
 
 /**
@@ -156,6 +157,20 @@ class FirestoreReportRepository(
             .whereEqualTo("userId", userId)
             .whereEqualTo("timestamp", timestamp)
             .get().await().isEmpty
+
+    override suspend fun setVerification(report: Report, verification: Verification, note: String?, adminUid: String) {
+        db.collection(report.collection).document(report.id).update(mapOf(
+            "verification"     to verification.raw,
+            "verificationNote" to (note?.trim()?.takeIf { it.isNotEmpty() } ?: FieldValue.delete()),
+            "verifiedBy"       to adminUid,
+            "verifiedAt"       to System.currentTimeMillis()
+        )).await()
+    }
+
+    override suspend fun getUserPhone(userId: String): String? =
+        db.collection("users").document(userId).get().await()
+            .let { it.getString("phone") ?: it.getString("contact") }
+            ?.takeIf { it.isNotBlank() }
 
     override suspend fun markCompleted(report: Report) {
         db.collection(report.collection).document(report.id).update(mapOf(

@@ -35,7 +35,12 @@ data class Report(
     /** Set while a responder is on the way; cleared when the incident is completed. */
     val responderName: String? = null,
     val responderLat: Double? = null,
-    val responderLon: Double? = null
+    val responderLon: Double? = null,
+    /** What the admin's call-back found; [Verification.UNVERIFIED] until someone calls. */
+    val verification: Verification = Verification.UNVERIFIED,
+    val verificationNote: String? = null,
+    val verifiedBy: String? = null,
+    val verifiedAt: Long? = null
 ) {
     /** Status with the "no status yet means pending" default most screens apply. */
     val statusOrPending: ReportStatus get() = status ?: ReportStatus.PENDING
@@ -103,7 +108,11 @@ data class Report(
                 timestamp     = (data["timestamp"] as? Number)?.toLong() ?: 0L,
                 responderName = data["responderName"] as? String,
                 responderLat  = (data["responderLat"] as? Number)?.toDouble(),
-                responderLon  = (data["responderLon"] as? Number)?.toDouble()
+                responderLon  = (data["responderLon"] as? Number)?.toDouble(),
+                verification     = Verification.fromRaw(data["verification"] as? String),
+                verificationNote = data["verificationNote"] as? String,
+                verifiedBy       = data["verifiedBy"] as? String,
+                verifiedAt       = (data["verifiedAt"] as? Number)?.toLong()
             )
         }
 

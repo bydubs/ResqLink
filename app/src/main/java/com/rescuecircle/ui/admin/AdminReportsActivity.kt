@@ -3,21 +3,25 @@ package com.rescuecircle.ui.admin
 import com.rescuecircle.routing.graph.PlaceLabel
 import android.app.AlertDialog
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.View
+import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.google.firebase.auth.FirebaseAuth
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminReportsBinding
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.model.ResponderOrder
+import com.rescuecircle.model.Verification
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
@@ -240,18 +244,76 @@ class AdminReportsActivity : AppCompatActivity() {
         val (title, message) = ReportCardFormat.detail(r, dateStr)
         AlertDialog.Builder(this).setTitle(title).setMessage(message)
             .setPositiveButton("Track") { _, _ -> startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", r.id)) }
-            .setNeutralButton("Mark Complete") { _, _ ->
-                lifecycleScope.launch {
-                    try {
-                        repository.markCompleted(r)
-                        Toast.makeText(this@AdminReportsActivity, "Marked as completed", Toast.LENGTH_SHORT).show()
-                        loadReports()
-                    } catch (e: Exception) {
-                        Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
-                    }
+            .setNeutralButton("Verify / Actions") { _, _ -> showActions(r) }
+            .setNegativeButton("Close", null).show()
+    }
+
+    /** Call the reporter, record what the call found, or close the report. Verifying never changes its status. */
+    private fun showActions(r: Report) {
+        val outcomes = Verification.outcomes
+        val labels = (listOf("Call reporter") + outcomes.map { it.displayName } + "Mark complete").toTypedArray()
+        AlertDialog.Builder(this).setTitle("Verify by call")
+            .setItems(labels) { _, which ->
+                when {
+                    which == 0 -> callReporter(r)
+                    which <= outcomes.size -> askNoteThenVerify(r, outcomes[which - 1])
+                    else -> markComplete(r)
                 }
             }
-            .setNegativeButton("Close", null).show()
+            .setNegativeButton("Back") { _, _ -> showReportDetail(r) }
+            .show()
+    }
+
+    /** Opens the dialer on the reporter's number; the admin dials, then records the outcome. */
+    private fun callReporter(r: Report) {
+        lifecycleScope.launch {
+            val number = reporterNumber(r)
+            if (number == null) {
+                Toast.makeText(this@AdminReportsActivity, "No phone number on file for this reporter", Toast.LENGTH_LONG).show()
+                return@launch
+            }
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+        }
+    }
+
+    /** A report's victim contact, else the reporter's profile phone, else a relayed SOS's own phone-number id. */
+    private suspend fun reporterNumber(r: Report): String? {
+        r.victimContact?.takeIf { it.isNotBlank() }?.let { return it }
+        val uid = r.userId ?: return null
+        return try { repository.getUserPhone(uid) } catch (e: Exception) { null }
+            ?: uid.takeIf { id -> id.count { it.isDigit() } >= 7 && id.all { it.isDigit() || it in "+- ()" } }
+    }
+
+    private fun askNoteThenVerify(r: Report, outcome: Verification) {
+        val input = EditText(this).apply { hint = "Note (optional)"; setSingleLine(false) }
+        AlertDialog.Builder(this).setTitle(outcome.displayName).setView(input)
+            .setPositiveButton("Save") { _, _ -> saveVerification(r, outcome, input.text.toString()) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun saveVerification(r: Report, outcome: Verification, note: String) {
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        lifecycleScope.launch {
+            try {
+                repository.setVerification(r, outcome, note, uid)
+                Toast.makeText(this@AdminReportsActivity, "Marked: ${outcome.displayName}", Toast.LENGTH_SHORT).show()
+                loadReports()
+            } catch (e: Exception) {
+                Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+
+    private fun markComplete(r: Report) {
+        lifecycleScope.launch {
+            try {
+                repository.markCompleted(r)
+                Toast.makeText(this@AdminReportsActivity, "Marked as completed", Toast.LENGTH_SHORT).show()
+                loadReports()
+            } catch (e: Exception) {
+                Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     // ── Bottom nav ────────────────────────────────────────────────────────────

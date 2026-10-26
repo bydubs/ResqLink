@@ -29,13 +29,24 @@ object ReportCardFormat {
     private fun reporterName(r: Report): String =
         r.userName?.takeIf { it.isNotBlank() } ?: "User #${(r.userId ?: r.id).takeLast(6)}"
 
+    /** " · Confirmed real" once an admin has called the reporter, otherwise nothing. */
+    private fun verifiedSuffix(r: Report): String =
+        if (r.verification.isVerified) " · ${r.verification.displayName}" else ""
+
+    /** "Verified: …" line for the details dialog, with the admin's note when there is one. */
+    private fun verifiedLine(r: Report): String {
+        if (!r.verification.isVerified) return ""
+        val note = r.verificationNote?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
+        return "Verified: ${r.verification.displayName}$note\n"
+    }
+
     /** The list row for [r]; [dateText] is its short date and [adminDepartment] the signed-in admin's unit. */
     fun card(r: Report, dateText: String, adminDepartment: String): CardText {
         if (r.isSos) {
             val (badge, color) = if (r.statusOrPending.isResolved) "Resolved" to GREEN else "SOS" to RED
             return CardText(
                 title = "SOS: ${r.userName ?: "Unknown"}",
-                subtitle = (if (r.hasLocation) "${PlaceLabel.forAddress(null, r.latitude, r.longitude)} · " else "") + "$dateText · SOS",
+                subtitle = (if (r.hasLocation) "${PlaceLabel.forAddress(null, r.latitude, r.longitude)} · " else "") + "$dateText · SOS" + verifiedSuffix(r),
                 description = r.description?.takeIf { it.isNotBlank() } ?: "SOS Emergency",
                 department = "SOS Request",
                 badge = badge, badgeColor = color
@@ -51,7 +62,7 @@ object ReportCardFormat {
         }
         return CardText(
             title = r.victimName?.takeIf { it.isNotBlank() }?.let { "$userName · $it" } ?: userName,
-            subtitle = "${if (r.hasLocation) PlaceLabel.forAddress(r.address, r.latitude, r.longitude) else r.address ?: "Unknown location"} · $dateText · ${r.typeLabel}",
+            subtitle = "${if (r.hasLocation) PlaceLabel.forAddress(r.address, r.latitude, r.longitude) else r.address ?: "Unknown location"} · $dateText · ${r.typeLabel}" + verifiedSuffix(r),
             description = r.description?.takeIf { it.isNotBlank() } ?: "Emergency report filed.",
             department = "${r.respondersLabel()} – $adminDepartment",
             badge = badge, badgeColor = color
@@ -64,14 +75,14 @@ object ReportCardFormat {
         if (r.isSos) {
             return DetailText(
                 title = "SOS — ${r.userName ?: "Unknown"}",
-                message = "$locLine\nTime: $dateText\nStatus: ${r.statusOrPending.raw}\n\n${r.description ?: "SOS Emergency"}"
+                message = "$locLine\nTime: $dateText\nStatus: ${r.statusOrPending.raw}\n${verifiedLine(r)}\n${r.description ?: "SOS Emergency"}"
             )
         }
         // ACKNOWLEDGED is SOS-only; a report that somehow has it reads as Pending, as before.
         val statusLabel = r.statusOrPending.takeIf { it != ReportStatus.ACKNOWLEDGED }?.displayName ?: ReportStatus.PENDING.displayName
         return DetailText(
             title = "${reporterName(r)} — ${r.typeLabel}",
-            message = "$locLine\nType: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\nTime: $dateText\n" +
+            message = "$locLine\nType: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\n${verifiedLine(r)}Time: $dateText\n" +
                 "Victim: ${r.victimName ?: "—"}\nContact: ${r.victimContact ?: "—"}\n\n${r.description ?: "Emergency report filed."}"
         )
     }

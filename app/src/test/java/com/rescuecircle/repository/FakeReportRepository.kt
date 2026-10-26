@@ -5,6 +5,7 @@ import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.Verification
 
 /** In-memory [ReportRepository] for tests: no Firestore, same filter meaning via [ReportFilter.matches]. */
 class FakeReportRepository(initial: List<Report> = emptyList()) : ReportRepository {
@@ -131,6 +132,23 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
     override suspend fun relayedSosExists(userId: String, timestamp: Long): Boolean {
         failWith?.let { throw it }
         return relayedSos.any { it.userId == userId && it.timestamp == timestamp }
+    }
+
+    val phones = mutableMapOf<String, String>()
+
+    override suspend fun setVerification(report: Report, verification: Verification, note: String?, adminUid: String) {
+        failWith?.let { throw it }
+        val i = stored.indexOfFirst { it.id == report.id && it.isSos == report.isSos }
+        if (i >= 0) stored[i] = stored[i].copy(
+            verification = verification, verificationNote = note?.trim()?.takeIf { it.isNotEmpty() },
+            verifiedBy = adminUid, verifiedAt = 1L
+        )
+        notifySubscribers()
+    }
+
+    override suspend fun getUserPhone(userId: String): String? {
+        failWith?.let { throw it }
+        return phones[userId]
     }
 
     override suspend fun markCompleted(report: Report) {
