@@ -179,6 +179,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         navMap = NavMap(b.navMapView)
         navMap.setup(engine.lat, engine.lon, engine.destLat, engine.destLon)
         navMap.enableDrivingView()
+        navMap.enableGestures()
     }
 
     @SuppressLint("MissingPermission")

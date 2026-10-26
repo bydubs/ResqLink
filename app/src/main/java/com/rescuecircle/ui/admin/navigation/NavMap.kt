@@ -1,11 +1,21 @@
 package com.rescuecircle.ui.admin.navigation
 
+import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.BitmapDrawable
+import android.graphics.drawable.Drawable
+import android.view.MotionEvent
+import org.osmdroid.events.MapListener
+import org.osmdroid.events.ScrollEvent
+import org.osmdroid.events.ZoomEvent
+import org.osmdroid.views.overlay.Overlay
+import kotlin.math.pow
 import android.graphics.DashPathEffect
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
+import org.osmdroid.views.overlay.gestures.RotationGestureOverlay
 
 /** Everything drawn on the Navigation map: the two pins, the road route, and the live dashed line. */
 class NavMap(private val map: MapView) {
@@ -16,6 +26,38 @@ class NavMap(private val map: MapView) {
     private var directLine: Polyline? = null
 
     private var heading = Double.NaN
+
+    private var lastGestureAt = 0L
+
+    /** True while the responder is turning or tilting the map by hand; the GPS heading then waits. */
+    private val freeLook get() = System.currentTimeMillis() - lastGestureAt < FREE_LOOK_MS
+
+    /** Two-finger twist turns the map a full 360 degrees; the GPS heading waits 10 seconds after. */
+    fun enableGestures() {
+        map.overlays.add(RotationGestureOverlay(map).apply { isEnabled = true })
+        map.overlays.add(object : Overlay() {
+            override fun onTouchEvent(e: MotionEvent, mapView: MapView): Boolean {
+                if (e.pointerCount == 2) lastGestureAt = System.currentTimeMillis()
+                return false
+            }
+        })
+    }
+
+    private var iconBase: Drawable? = null
+
+    /** Resizes the pins with the zoom level so they stay small when zoomed out and clear when zoomed in. */
+    fun scalePins() {
+        val res = map.resources
+        val base = iconBase ?: (adminMarker?.icon ?: return).also { iconBase = it }
+        val bmp = (base as? BitmapDrawable)?.bitmap ?: return
+        val f = (2.0.pow(map.zoomLevelDouble - 17.0)).coerceIn(0.35, 1.2).toFloat() / TILT_SCALE * 1.2f
+        val w = (bmp.width * f).toInt().coerceAtLeast(8)
+        val h = (bmp.height * f).toInt().coerceAtLeast(8)
+        val d = BitmapDrawable(res, Bitmap.createScaledBitmap(bmp, w, h, true))
+        adminMarker?.icon = d
+        destMarker?.icon = d
+        map.invalidate()
+    }
 
     /**
      * Google-style driving view: the map turns so the way you face is up, and leans back [TILT_DEG]
@@ -35,6 +77,7 @@ class NavMap(private val map: MapView) {
 
     /** Turns the map so [bearingDeg] (compass, degrees clockwise from north) points up, smoothly. */
     fun faceHeading(bearingDeg: Double) {
+        if (freeLook) return
         heading = if (heading.isNaN()) bearingDeg else {
             val diff = ((bearingDeg - heading + 540.0) % 360.0) - 180.0
             (heading + diff * 0.4 + 360.0) % 360.0
@@ -60,6 +103,12 @@ class NavMap(private val map: MapView) {
             title = "You"
         }
         map.overlays.add(adminMarker)
+
+        map.addMapListener(object : MapListener {
+            override fun onScroll(event: ScrollEvent?) = false
+            override fun onZoom(event: ZoomEvent?): Boolean { scalePins(); return false }
+        })
+        scalePins()
     }
 
     /** Moves the responder's pin, and the camera follows. */
@@ -125,7 +174,8 @@ class NavMap(private val map: MapView) {
     }
 
     private companion object {
-        const val TILT_DEG = 45f
-        const val TILT_SCALE = 1.7f
+        const val TILT_DEG = 0f
+        const val TILT_SCALE = 1f
+        const val FREE_LOOK_MS = 10_000L
     }
 }
