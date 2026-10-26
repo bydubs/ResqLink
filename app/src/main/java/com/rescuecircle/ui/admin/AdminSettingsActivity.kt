@@ -119,44 +119,33 @@ class AdminSettingsActivity : AppCompatActivity() {
         setupBottomNav()
     }
 
-    /** Registers this admin's station: a name plus where the phone is right now. */
-    @android.annotation.SuppressLint("MissingPermission")
+    /** Registers this admin as a responder of one of the 10 Pateros barangays; the barangay's middle is its location. */
     private fun editCommandCenter(prefs: android.content.SharedPreferences) {
         val user = FirebaseAuth.getInstance().currentUser ?: return
-        val granted = androidx.core.content.ContextCompat.checkSelfPermission(
-            this, android.Manifest.permission.ACCESS_FINE_LOCATION) == android.content.pm.PackageManager.PERMISSION_GRANTED
-        if (!granted) {
-            Toast.makeText(this, "Allow location first (open the Tracking tab once)", Toast.LENGTH_LONG).show()
-            return
-        }
-        val input = EditText(this).apply {
-            hint = "e.g. Taguig Fire Station"
-            setText(prefs.getString("command_center", ""))
-            setPadding(48, 32, 48, 32)
-        }
+        val barangays = com.rescuecircle.map.CoverageArea.barangays(this).sortedBy { it.name }
+        if (barangays.isEmpty()) { Toast.makeText(this, "Barangay map missing", Toast.LENGTH_LONG).show(); return }
+        val current = prefs.getString("command_center", "")
+        val checked = barangays.indexOfFirst { com.rescuecircle.model.CommandCenters.barangayCenterName(it.name) == current }
+        var picked = checked
         AlertDialog.Builder(this)
-            .setTitle("Command center")
-            .setMessage("Stand at your station, then save: this phone's position becomes its location. Admins who use the same name are its responders.")
-            .setView(input)
-            .setPositiveButton("Save here") { _, _ ->
-                val name = input.text.toString().trim()
-                if (name.isEmpty()) { Toast.makeText(this, "Enter a name", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
-                com.google.android.gms.location.LocationServices.getFusedLocationProviderClient(this).lastLocation
-                    .addOnSuccessListener { loc ->
-                        if (loc == null) { Toast.makeText(this, "No location fix yet, try again", Toast.LENGTH_LONG).show(); return@addOnSuccessListener }
-                        lifecycleScope.launch {
-                            try {
-                                com.rescuecircle.repository.FirestoreCommandCenterRepository().save(
-                                    com.rescuecircle.model.CommandCenter(user.uid, name,
-                                        prefs.getString("department", "") ?: "", loc.latitude, loc.longitude,
-                                        user.displayName))
-                                prefs.edit().putString("command_center", name).apply()
-                                Toast.makeText(this@AdminSettingsActivity, "Command center saved", Toast.LENGTH_SHORT).show()
-                            } catch (e: Exception) {
-                                Toast.makeText(this@AdminSettingsActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
-                            }
-                        }
+            .setTitle("Your barangay")
+            .setSingleChoiceItems(barangays.map { it.name }.toTypedArray(), checked) { _, which -> picked = which }
+            .setPositiveButton("Save") { _, _ ->
+                val area = barangays.getOrNull(picked)
+                    ?: run { Toast.makeText(this, "Pick a barangay", Toast.LENGTH_SHORT).show(); return@setPositiveButton }
+                val (lat, lon) = com.rescuecircle.model.Areas.centroid(area) ?: return@setPositiveButton
+                val name = com.rescuecircle.model.CommandCenters.barangayCenterName(area.name)
+                lifecycleScope.launch {
+                    try {
+                        com.rescuecircle.repository.FirestoreCommandCenterRepository().save(
+                            com.rescuecircle.model.CommandCenter(user.uid, name,
+                                prefs.getString("department", "") ?: "", lat, lon, user.displayName))
+                        prefs.edit().putString("command_center", name).apply()
+                        Toast.makeText(this@AdminSettingsActivity, "Saved: $name", Toast.LENGTH_SHORT).show()
+                    } catch (e: Exception) {
+                        Toast.makeText(this@AdminSettingsActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
                     }
+                }
             }
             .setNegativeButton("Cancel", null)
             .show()

@@ -260,7 +260,7 @@ class AdminReportsActivity : AppCompatActivity() {
             val centers = centers ?: try {
                 withTimeoutOrNull(4000) { commandCenters.all() }?.also { centers = it }
             } catch (e: Exception) { null } ?: return@launch
-            val nearest = CommandCenters.nearest(centers, r) ?: return@launch
+            val nearest = CommandCenters.nearest(centers, r, com.rescuecircle.map.CoverageArea.barangays(this@AdminReportsActivity)) ?: return@launch
             if (dialog.isShowing) dialog.setMessage(ReportCardFormat.detail(r, dateStr, nearest).message)
         }
     }

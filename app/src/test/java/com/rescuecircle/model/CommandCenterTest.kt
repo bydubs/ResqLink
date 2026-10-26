@@ -68,4 +68,21 @@ class CommandCenterTest {
         assertTrue(!Areas.matches(areas, "Taguig", report(lat = null, lon = null)))
         assertTrue(!Areas.matches(areas, "Pateros", report(lat = 14.5, lon = 121.5)))
     }
+
+    @Test fun theBarangayTheIncidentIsInAnswersBeforeACloserCenter() {
+        val inside = listOf(14.5 to 121.0, 14.5 to 121.1, 14.6 to 121.1, 14.6 to 121.0)
+        val barangays = listOf(AreaBorder("Aguho", listOf(inside)))
+        val aguho = center("a", CommandCenters.barangayCenterName("Aguho"), "", 14.55, 121.05)
+        val other = center("b", "Brgy. Tabacalera", "", 14.5201, 121.0501)
+        val r = report("fire", lat = 14.52, lon = 121.05)
+        assertEquals("Brgy. Aguho", CommandCenters.nearest(listOf(other, aguho), r, barangays)?.name)
+        // nobody registered for Aguho: distance decides
+        assertEquals("Brgy. Tabacalera", CommandCenters.nearest(listOf(other), r, barangays)?.name)
+    }
+
+    @Test fun centroidIsInsideASimpleArea() {
+        val sq = AreaBorder("S", listOf(listOf(0.0 to 0.0, 0.0 to 2.0, 2.0 to 2.0, 2.0 to 0.0)))
+        assertEquals(1.0 to 1.0, Areas.centroid(sq))
+        assertNull(Areas.centroid(AreaBorder("E", emptyList())))
+    }
 }

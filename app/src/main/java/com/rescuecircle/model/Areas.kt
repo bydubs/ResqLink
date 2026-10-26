@@ -33,4 +33,10 @@ object Areas {
         }
         return inside
     }
+
+    /** The middle of an area's biggest ring (vertex average), used as the spot a barangay answers from. */
+    fun centroid(area: AreaBorder): Pair<Double, Double>? {
+        val ring = area.rings.maxByOrNull { it.size } ?: return null
+        return ring.sumOf { it.first } / ring.size to ring.sumOf { it.second } / ring.size
+    }
 }

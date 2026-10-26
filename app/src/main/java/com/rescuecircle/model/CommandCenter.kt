@@ -46,6 +46,9 @@ data class NearestCenter(
 }
 
 object CommandCenters {
+    /** The name a barangay's command center is registered under. */
+    fun barangayCenterName(barangay: String) = "Brgy. $barangay"
+
     /** The department that handles an incident type; null (any department) when it has no clear owner. */
     fun departmentFor(type: IncidentType?): String? = when (type) {
         IncidentType.FIRE -> "Fire"
@@ -57,16 +60,21 @@ object CommandCenters {
     }
 
     /**
-     * The closest center to [report] (straight-line), preferring ones of the department that
+     * The center of the barangay [report] falls in, if one is registered; otherwise the closest center
+     * (straight-line), preferring ones of the department that
      * handles its type and falling back to any center when none match. Null when the report has
      * no location or there are no centers.
      */
-    fun nearest(centers: List<CommandCenter>, report: Report): NearestCenter? {
+    fun nearest(centers: List<CommandCenter>, report: Report, barangays: List<AreaBorder> = emptyList()): NearestCenter? {
         val lat = report.latitude; val lon = report.longitude
         if (!report.hasLocation || lat == null || lon == null) return null
         val dept = departmentFor(report.type)
-        val pool = centers.filter { dept != null && it.department.equals(dept, ignoreCase = true) }
-            .ifEmpty { centers }
+        // The barangay the incident is in answers first; only when nobody registered for it does distance decide.
+        val own = Areas.nameOf(barangays, lat, lon).takeIf { it != Areas.OUTSIDE }
+            ?.let { b -> centers.filter { it.name.equals(barangayCenterName(b), ignoreCase = true) } }.orEmpty()
+        val pool = own.ifEmpty {
+            centers.filter { dept != null && it.department.equals(dept, ignoreCase = true) }.ifEmpty { centers }
+        }
         val best = pool.minByOrNull { GeoUtils.distanceMeters(lat, lon, it.latitude, it.longitude) } ?: return null
         val same = pool.filter { it.name.equals(best.name, ignoreCase = true) }
         return NearestCenter(

@@ -141,8 +141,8 @@
                 </FrameLayout>
 
                 <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Command center" android:textColor="#FFFFFF" android:textSize="13sp" />
-                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Set your station so reports show the nearest one" android:textColor="#555555" android:textSize="11sp" android:layout_marginTop="1dp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="My barangay" android:textColor="#FFFFFF" android:textSize="13sp" />
+                    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="Pick your Pateros barangay; it answers reports inside it" android:textColor="#555555" android:textSize="11sp" android:layout_marginTop="1dp" />
                 </LinearLayout>
 
                 <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="›" android:textColor="#444444" android:textSize="20sp" />
