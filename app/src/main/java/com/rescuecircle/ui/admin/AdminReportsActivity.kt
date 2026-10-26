@@ -21,16 +21,22 @@ import com.rescuecircle.map.CoverageArea
 import com.rescuecircle.model.Areas
 import com.rescuecircle.model.CommandCenter
 import com.rescuecircle.model.CommandCenters
+import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.model.ResponderOrder
+import com.rescuecircle.model.SosSource
 import com.rescuecircle.model.Verification
 import com.rescuecircle.repository.CommandCenterRepository
 import com.rescuecircle.repository.FirestoreCommandCenterRepository
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
+import com.rescuecircle.utils.FirebaseRepository
+import com.rescuecircle.utils.RelayGuard
+import com.rescuecircle.utils.SmsHelper
+import com.rescuecircle.utils.SosCode
 import com.rescuecircle.ui.admin.dashboard.ResponderLocation
 import com.rescuecircle.ui.admin.reports.ReportCardAdapter
 import com.rescuecircle.ui.admin.reports.ReportCardFormat
@@ -81,6 +87,7 @@ class AdminReportsActivity : AppCompatActivity() {
         b.rvReports.adapter = adapter
 
         b.btnStatistics.setOnClickListener { startActivity(Intent(this, AdminStatisticsActivity::class.java)) }
+        b.btnPasteSos.setOnClickListener { pasteSosCode() }
         b.btnCancelSelection.setOnClickListener { exitSelectionMode() }
         b.btnDeleteSelected.setOnClickListener  { confirmDeleteSelected() }
 
@@ -311,6 +318,62 @@ class AdminReportsActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
             }
+        }
+    }
+
+    /** Takes a pasted SOS text or code (see [SosCode]), shows what it says, and saves it as an SOS on confirmation. */
+    private fun pasteSosCode() {
+        val input = EditText(this).apply {
+            hint = "Paste the SOS text or its Ref code"
+            minLines = 3; gravity = android.view.Gravity.TOP
+        }
+        AlertDialog.Builder(this).setTitle("Paste SOS code").setView(input)
+            .setPositiveButton("Read") { _, _ ->
+                val code = SosCode.decode(input.text.toString())
+                if (code == null) {
+                    Toast.makeText(this, "No valid SOS code found. Copy the whole text, including the Ref code.", Toast.LENGTH_LONG).show()
+                } else confirmSosCode(code)
+            }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    private fun confirmSosCode(code: SosCode.Decoded) {
+        val ageMin = ((System.currentTimeMillis() - code.atMs) / 60_000L).coerceAtLeast(0)
+        val stale = if (ageMin * 60_000L > Report.EXPIRY_MS) "\n\nOlder than 95 minutes: the dashboard will not list it as active." else ""
+        val place = PlaceLabel.ofBundled(code.latitude, code.longitude) ?: SmsHelper.formatCoords(code.latitude, code.longitude)
+        AlertDialog.Builder(this).setTitle("Save this SOS?")
+            .setMessage("${code.name.ifBlank { "Unknown" }}\n$place\n$ageMin min ago$stale")
+            .setPositiveButton("Save") { _, _ -> saveSosCode(code) }
+            .setNegativeButton("Cancel", null).show()
+    }
+
+    /**
+     * Saves the SOS the way a relayed text does (admin-only by the rules, repeats and floods dropped by
+     * [RelayGuard]). A code carries no phone number, so it is filed under its own id and has no call-back number.
+     */
+    private fun saveSosCode(code: SosCode.Decoded) {
+        val relayer = FirebaseAuth.getInstance().currentUser?.uid ?: return
+        val minute = code.atMs / 60_000L
+        val id = "code-${code.name.uppercase()}-$minute"
+        lifecycleScope.launch {
+            val msg = try {
+                when {
+                    !FirebaseRepository.isAdmin() -> "Only approved admins can save an SOS code"
+                    repository.relayedSosExists(id, code.atMs) -> "This SOS is already saved"
+                    !RelayGuard.shared.tryRelay(id, RelayGuard.fingerprint(code.latitude, code.longitude), System.currentTimeMillis()) ->
+                        "Too many SOS saved just now. Try again in a few minutes."
+                    else -> {
+                        repository.saveRelayedSos(RelayedSos(
+                            userId = id, userName = code.name.ifBlank { "Unknown" }.take(100),
+                            latitude = code.latitude, longitude = code.longitude,
+                            reason = "SOS code (pasted by admin)", timestamp = code.atMs,
+                            source = SosSource.SMS, relayedBy = relayer
+                        ))
+                        "SOS saved"
+                    }
+                }
+            } catch (e: Exception) { "Failed: ${e.message}" }
+            Toast.makeText(this@AdminReportsActivity, msg, Toast.LENGTH_LONG).show()
         }
     }
 

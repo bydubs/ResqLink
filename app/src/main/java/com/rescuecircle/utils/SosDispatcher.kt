@@ -49,13 +49,16 @@ class SosDispatcher(
         val lon = r.fix?.longitude ?: 0.0
         val location = SmsHelper.formatSosLocation(r.place, r.nowMs - (r.fix?.timestamp ?: r.nowMs))
 
+        // The code an admin can paste into the admin app; none without a position to carry.
+        val code = r.fix?.let { SosCode.encode(r.displayName, lat, lon, r.nowMs) }
+
         // 1. Text every emergency contact
         if (r.contacts.isEmpty()) Log.w(TAG, "No emergency contacts set — no SOS SMS to send")
         r.contacts.forEachIndexed { idx, (contactName, contactNum) ->
             val msg = SmsHelper.buildSosMessage(r.displayName, lat, lon, r.reason,
                 recipientName = contactName,
                 templateIndex = idx,
-                locationLink = location) + r.countSuffix
+                locationLink = location) + r.countSuffix + (code?.let { " $it" } ?: "")
             // One failing text must not stop the others, or the Firestore record
             try { sendSms(contactNum, msg) }
             catch (e: Exception) { Log.e(TAG, "SMS to a contact failed: ${e.message}") }

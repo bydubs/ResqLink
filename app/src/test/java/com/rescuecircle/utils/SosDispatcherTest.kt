@@ -79,7 +79,15 @@ class SosDispatcherTest {
         assertTrue(msg, "Juan Dela Cruz" in msg)
         assertTrue(msg, "crash detected" in msg.lowercase())
         assertTrue(msg, place in msg)
-        assertTrue(msg, msg.endsWith(" (2/5)"))
+        assertTrue(msg, " (2/5) Ref " in msg)
+    }
+
+    @Test fun everyTextEndsWithTheCodeAnAdminCanPaste() {
+        val h = Harness()
+        run(h, request())
+        val decoded = SosCode.decode(h.texts.single().second)
+        assertEquals("Juan", decoded?.name)
+        assertEquals(14.5995, decoded!!.latitude, 0.00001)
     }
 
     @Test fun aManualSosHasNoCountSuffix() {

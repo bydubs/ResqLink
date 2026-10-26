@@ -234,6 +234,16 @@
                     </com.google.android.material.card.MaterialCardView>
                 </LinearLayout>
 
+                <TextView
+                    android:id="@+id/btnShareSos"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:text="Share my SOS code ›"
+                    android:textColor="@color/red_accent"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
                 <!-- Quick Access -->
                 <TextView
                     android:layout_width="wrap_content"
