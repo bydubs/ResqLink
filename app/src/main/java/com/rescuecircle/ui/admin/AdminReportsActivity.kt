@@ -71,6 +71,7 @@ class AdminReportsActivity : AppCompatActivity() {
         b.rvReports.layoutManager = LinearLayoutManager(this)
         b.rvReports.adapter = adapter
 
+        b.btnStatistics.setOnClickListener { startActivity(Intent(this, AdminStatisticsActivity::class.java)) }
         b.btnCancelSelection.setOnClickListener { exitSelectionMode() }
         b.btnDeleteSelected.setOnClickListener  { confirmDeleteSelected() }
 
