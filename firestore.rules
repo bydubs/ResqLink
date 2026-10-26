@@ -152,6 +152,25 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
+    // 8. COMMAND CENTERS
+    // Each approved admin registers their own station (doc id = their uid); admins read all of
+    // them to find the nearest one to an incident.
+    function validCenter(d) {
+      return d.keys().hasOnly(['name', 'department', 'latitude', 'longitude', 'adminName', 'updatedAt'])
+        && d.keys().hasAll(['name', 'department', 'latitude', 'longitude'])
+        && d.name is string && d.name.size() > 0 && d.name.size() <= 100
+        && d.department is string && d.department.size() <= 50
+        && d.get('adminName', '') is string && d.get('adminName', '').size() <= 100
+        && d.latitude is number && d.latitude >= -90 && d.latitude <= 90
+        && d.longitude is number && d.longitude >= -180 && d.longitude <= 180;
+    }
+
+    match /command_centers/{adminId} {
+      allow read: if isAdmin();
+      allow create, update: if isAdmin() && request.auth.uid == adminId && validCenter(request.resource.data);
+      allow delete: if isAdmin() && request.auth.uid == adminId;
+    }
+
     // CATCH-ALL — block everything not matched above
     match /{document=**} {
       allow read, write: if false;

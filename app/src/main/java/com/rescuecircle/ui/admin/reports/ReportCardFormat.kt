@@ -1,6 +1,7 @@
 package com.rescuecircle.ui.admin.reports
 
 import com.rescuecircle.routing.graph.PlaceLabel
+import com.rescuecircle.model.NearestCenter
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
 
@@ -69,20 +70,25 @@ object ReportCardFormat {
         )
     }
 
-    /** The details dialog for [r]; [dateText] is its full date and time. */
-    fun detail(r: Report, dateText: String): DetailText {
+    /** "Nearest station: Fire Station 1 · 1.2 km (Ana, Ben)" for the details dialog, or nothing. */
+    private fun centerLine(c: NearestCenter?): String =
+        if (c == null) "" else "Nearest station: ${c.label}" +
+            (if (c.responders.isEmpty()) "" else " (${c.responders.joinToString()})") + "\n"
+
+    /** The details dialog for [r]; [dateText] is its full date and time, [nearest] the closest command center if known. */
+    fun detail(r: Report, dateText: String, nearest: NearestCenter? = null): DetailText {
         val locLine = if (r.hasLocation) "Loc: ${PlaceLabel.forAddress(r.address, r.latitude, r.longitude, decimals = 5)}" else "Location unavailable"
         if (r.isSos) {
             return DetailText(
                 title = "SOS — ${r.userName ?: "Unknown"}",
-                message = "$locLine\nTime: $dateText\nStatus: ${r.statusOrPending.raw}\n${verifiedLine(r)}\n${r.description ?: "SOS Emergency"}"
+                message = "$locLine\n${centerLine(nearest)}Time: $dateText\nStatus: ${r.statusOrPending.raw}\n${verifiedLine(r)}\n${r.description ?: "SOS Emergency"}"
             )
         }
         // ACKNOWLEDGED is SOS-only; a report that somehow has it reads as Pending, as before.
         val statusLabel = r.statusOrPending.takeIf { it != ReportStatus.ACKNOWLEDGED }?.displayName ?: ReportStatus.PENDING.displayName
         return DetailText(
             title = "${reporterName(r)} — ${r.typeLabel}",
-            message = "$locLine\nType: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\n${verifiedLine(r)}Time: $dateText\n" +
+            message = "$locLine\n${centerLine(nearest)}Type: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\n${verifiedLine(r)}Time: $dateText\n" +
                 "Victim: ${r.victimName ?: "—"}\nContact: ${r.victimContact ?: "—"}\n\n${r.description ?: "Emergency report filed."}"
         )
     }

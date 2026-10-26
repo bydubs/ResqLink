@@ -17,11 +17,15 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import com.google.firebase.auth.FirebaseAuth
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminReportsBinding
+import com.rescuecircle.model.CommandCenter
+import com.rescuecircle.model.CommandCenters
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.model.ResponderOrder
 import com.rescuecircle.model.Verification
+import com.rescuecircle.repository.CommandCenterRepository
+import com.rescuecircle.repository.FirestoreCommandCenterRepository
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
@@ -31,6 +35,7 @@ import com.rescuecircle.ui.admin.reports.ReportCardFormat
 import com.rescuecircle.ui.admin.reports.ReportSelection
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -43,6 +48,8 @@ class AdminReportsActivity : AppCompatActivity() {
     private val reports       = mutableListOf<Report>()
     private val selection    = ReportSelection()
     private lateinit var adapter: ReportCardAdapter
+    private val commandCenters: CommandCenterRepository by lazy { FirestoreCommandCenterRepository() }
+    private var centers: List<CommandCenter>? = null
     private var loadJob: Job? = null
     private var reportsSubscription: Subscription? = null
     // The responder's position, to list open reports nearest first; stays null without permission
@@ -243,10 +250,19 @@ class AdminReportsActivity : AppCompatActivity() {
     private fun showReportDetail(r: Report) {
         val dateStr = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(r.timestamp))
         val (title, message) = ReportCardFormat.detail(r, dateStr)
-        AlertDialog.Builder(this).setTitle(title).setMessage(message)
+        val dialog = AlertDialog.Builder(this).setTitle(title).setMessage(message)
             .setPositiveButton("Track") { _, _ -> startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", r.id)) }
             .setNeutralButton("Verify / Actions") { _, _ -> showActions(r) }
             .setNegativeButton("Close", null).show()
+        // The nearest station arrives after the dialog is up; it is left out when offline or on error.
+        if (!r.hasLocation) return
+        lifecycleScope.launch {
+            val centers = centers ?: try {
+                withTimeoutOrNull(4000) { commandCenters.all() }?.also { centers = it }
+            } catch (e: Exception) { null } ?: return@launch
+            val nearest = CommandCenters.nearest(centers, r) ?: return@launch
+            if (dialog.isShowing) dialog.setMessage(ReportCardFormat.detail(r, dateStr, nearest).message)
+        }
     }
 
     /** Call the reporter, record what the call found, or close the report. Verifying never changes its status. */
