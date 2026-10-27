@@ -12,8 +12,8 @@ import com.rescuecircle.databinding.ItemDashboardIncidentBinding
 import com.rescuecircle.model.Report
 
 /**
- * Draws the two lists on the admin Home screen: the red SOS list at the top and the "requesting
- * help" incident rows. Each shows about [VISIBLE_ROWS] rows and scrolls for the rest. What the rows
+ * Draws the two lists on the admin Home screen, the red SOS list and the incident rows; the screen
+ * shows one at a time. Each shows about [VISIBLE_ROWS] rows and scrolls for the rest. What the rows
  * say comes from [SosRow] and [IncidentRow]; taps are handed back through the callbacks.
  */
 class DashboardLists(
@@ -28,9 +28,7 @@ class DashboardLists(
      * pending in all, which can be more than the rows listed.
      */
     fun showSos(rows: List<SosRow>, totalCount: Int = rows.size) {
-        // Keep the Immediate counter card in sync with the SOS count in real time
-        b.tvSosCount.text = totalCount.toString()
-        b.tvImmediateCount.text = totalCount.toString()
+        b.tvSosCount.text = if (totalCount == 1) "1 SOS request" else "$totalCount SOS requests"
 
         if (rows.isEmpty()) {
             b.sosListContainer.visibility = View.GONE
@@ -53,25 +51,25 @@ class DashboardLists(
             info.addView(TextView(activity).apply {
                 text = " ${row.userName}"
                 textSize = 14f
-                setTextColor(Color.parseColor("#FF3B30"))
+                setTextColor(Color.parseColor("#D70404"))
                 setTypeface(null, android.graphics.Typeface.BOLD)
             })
             info.addView(TextView(activity).apply {
                 text = row.reason
-                textSize = 12f
-                setTextColor(Color.WHITE)
+                textSize = 14f
+                setTextColor(Color.parseColor("#17202B"))
             })
             info.addView(TextView(activity).apply {
                 text = row.coordsText
-                textSize = 11f
-                setTextColor(Color.LTGRAY)
+                textSize = 13f
+                setTextColor(Color.parseColor("#90A1B9"))
             })
 
             line.addView(info)
             line.addView(TextView(activity).apply {
                 text = row.timeText
-                textSize = 11f
-                setTextColor(Color.LTGRAY)
+                textSize = 10f
+                setTextColor(Color.parseColor("#949494"))
                 gravity = Gravity.END
             })
 
@@ -91,21 +89,23 @@ class DashboardLists(
                 layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 1).also {
                     it.topMargin = 4
                 }
-                setBackgroundColor(Color.parseColor("#33FF3B30"))
+                setBackgroundColor(Color.parseColor("#B8BBC0"))
             })
         }
         capSosListHeight()
     }
 
-    /** The "requesting help" rows (the card is hidden when there are none). */
+    /** The incident rows (the card is hidden, and the "no incidents" line shown, when there are none). */
     fun showIncidents(rows: List<IncidentRow>) {
         b.incidentListContainer.removeAllViews()
         b.incidentCard.visibility = if (rows.isEmpty()) View.GONE else View.VISIBLE
+        b.tvNoIncidents.visibility = if (rows.isEmpty()) View.VISIBLE else View.GONE
+        b.tvIncidentCount.text = if (rows.size == 1) "1 incident report" else "${rows.size} incident reports"
         rows.forEach { r ->
             val item = ItemDashboardIncidentBinding.inflate(activity.layoutInflater, b.incidentListContainer, false)
-            item.tvUserId.text = r.title
-            item.tvAddress.text = r.address
-            item.tvDept.text = r.department
+            item.tvUserId.text = r.heading
+            item.tvAddress.text = r.where
+            item.tvDept.text = r.agency
             item.tvTime.text = r.timeText
             item.root.setOnClickListener { onIncidentTapped(r) }
             b.incidentListContainer.addView(item.root)

@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin.dashboard
 
+import com.rescuecircle.model.Agency
 import com.rescuecircle.model.Report
 import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.utils.AgeText
@@ -25,9 +26,13 @@ class IncidentRow(val doc: Report, suffix: String, nowMs: Long) {
     val userName: String = doc.userName?.takeIf { it.isNotBlank() }
         ?: doc.userId?.takeLast(9)
         ?: doc.id.take(9)
-    val title: String = " $userName"
     val address: String = PlaceLabel.forAddress(doc.address, doc.latitude.takeIf { doc.hasLocation }, doc.longitude.takeIf { doc.hasLocation })
-    val department: String = (if (doc.isSos) "SOS" else doc.department ?: "—") + suffix
+    /** The owning agency's tag ("BFP", "SOS", "—"). */
+    val agency: String = if (doc.isSos) "SOS" else Agency.codeOf(doc.department)
+    /** What it is: "Fire · Ana", or "SOS · Ana". */
+    val heading: String = (if (doc.isSos) "SOS" else doc.typeLabel) + " · " + userName
+    /** The address, then " · 1.2 km · 4 min" when the responder's position is known. */
+    val where: String = address + suffix
     val timeText: String = AgeText.short(nowMs - doc.timestamp)
     /** Map pin caption. */
     val pinTitle: String = if (doc.isSos) "SOS: $userName" else doc.typeLabel

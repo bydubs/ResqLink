@@ -74,17 +74,19 @@ class DashboardTest {
         assertEquals("fallbk", IncidentRow(report("r1", extra = mapOf("userName" to "  ", "userId" to "fallbk")), "", now).userName)
     }
 
-    @Test fun incidentRowShowsDepartmentOrSosWithTheSuffix() {
-        assertEquals("BFP · 2.0 km", IncidentRow(report("r1", extra = mapOf("department" to "BFP")), " · 2.0 km", now).department)
-        assertEquals("— · 2.0 km", IncidentRow(report("r1"), " · 2.0 km", now).department)
-        assertEquals("SOS", IncidentRow(report("s1", isSos = true), "", now).department)
+    @Test fun incidentRowShowsAgencyTagHeadingAndWhere() {
+        assertEquals("BFP", IncidentRow(report("r1", extra = mapOf("department" to "Fire")), "", now).agency)
+        assertEquals("—", IncidentRow(report("r1"), "", now).agency)
+        val sos = IncidentRow(report("s1", isSos = true, extra = mapOf("userName" to "Juan")), "", now)
+        assertEquals("SOS", sos.agency)
+        assertEquals("SOS · Juan", sos.heading)
+        assertEquals("Rizal Ave · 2.0 km", IncidentRow(report("r1", extra = mapOf("address" to "Rizal Ave")), " · 2.0 km", now).where)
     }
 
     @Test fun incidentRowAddressTimeAndPin() {
         val r = IncidentRow(report("r1", ageMin = 90, extra = mapOf("type" to "fire", "userName" to "Ana", "address" to "Rizal Ave")), "", now)
         assertEquals("Rizal Ave", r.address)
         assertEquals("1h", r.timeText)
-        assertEquals(" Ana", r.title)
         assertEquals(r.doc.typeLabel, r.pinTitle)                  // a report's pin is captioned with its type
         assertEquals("14.5995, 120.9842", IncidentRow(report("r2"), "", now).address)   // no address stored, map not loaded: the coordinates
         assertEquals("SOS: Juan", IncidentRow(report("s", isSos = true, extra = mapOf("userName" to "Juan")), "", now).pinTitle)

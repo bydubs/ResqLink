@@ -7,10 +7,13 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.graphics.Color
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
@@ -18,6 +21,7 @@ import com.google.firebase.auth.FirebaseAuth
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminReportsBinding
 import com.rescuecircle.map.CoverageArea
+import com.rescuecircle.model.Agency
 import com.rescuecircle.model.Areas
 import com.rescuecircle.model.CommandCenter
 import com.rescuecircle.model.CommandCenters
@@ -27,6 +31,7 @@ import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.model.ResponderOrder
 import com.rescuecircle.model.SosSource
+import com.rescuecircle.model.SosTrigger
 import com.rescuecircle.model.Verification
 import com.rescuecircle.repository.CommandCenterRepository
 import com.rescuecircle.repository.FirestoreCommandCenterRepository
@@ -49,9 +54,19 @@ import java.util.Date
 import java.util.Locale
 
 class AdminReportsActivity : AppCompatActivity() {
+    companion object {
+        /** Pass "completed" to open on the completed reports. */
+        const val EXTRA_FILTER = "filter"
+    }
     private lateinit var b: ActivityAdminReportsBinding
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var currentFilter = ReportFilter.ALL
+    /** The agency being looked at; null is all of them. */
+    private var agency: Agency? = null
+    /** On the SOS chip the dropdown picks how the SOS was sent instead; null is all of them. */
+    private var trigger: SosTrigger? = null
+    /** Everything the current filter fetched; [reports] is what is left after the agency is applied. */
+    private var loaded: List<Report> = emptyList()
 
     private val reports       = mutableListOf<Report>()
     private val selection    = ReportSelection()
@@ -92,8 +107,10 @@ class AdminReportsActivity : AppCompatActivity() {
         b.btnDeleteSelected.setOnClickListener  { confirmDeleteSelected() }
 
         setupFilters()
-        loadReports()
-        setupBottomNav()
+        setupDropdown()
+        // The dashboard's Closed tile opens straight onto the completed reports
+        if (intent.getStringExtra(EXTRA_FILTER) == "completed") selectFilter(ReportFilter.COMPLETED)
+        else loadReports()
     }
 
     override fun onStart() {
@@ -210,25 +227,109 @@ class AdminReportsActivity : AppCompatActivity() {
     }
 
     // ── Filters ───────────────────────────────────────────────────────────────
+    private fun filterChips() = mapOf(
+        b.filterCompleted to ReportFilter.COMPLETED,
+        b.filterActive    to ReportFilter.ACTIVE,
+        b.filterSos       to ReportFilter.SOS
+    )
+
     private fun setupFilters() {
-        val filters = mapOf(
-            b.filterAll       to ReportFilter.ALL,
-            b.filterCompleted to ReportFilter.COMPLETED,
-            b.filterActive    to ReportFilter.ACTIVE,
-            b.filterFire      to ReportFilter.FIRE,
-            b.filterCrime     to ReportFilter.CRIME,
-            b.filterSos       to ReportFilter.SOS
-        )
-        val allViews = filters.keys.toList()
-        filters.forEach { (view, type) ->
-            view.setOnClickListener {
-                allViews.forEach { it.setBackgroundResource(R.drawable.bg_filter_inactive); (it as TextView).setTextColor(0xFF888888.toInt()) }
-                view.setBackgroundResource(R.drawable.bg_filter_active); (view as TextView).setTextColor(0xFFFFFFFF.toInt())
-                currentFilter = type; loadReports()
-            }
+        filterChips().forEach { (view, type) -> view.setOnClickListener { selectFilter(type) } }
+        styleChips()
+    }
+
+    /** Picks a chip; tapping the one already picked lets go of it, which shows every report again. */
+    private fun selectFilter(type: ReportFilter) {
+        currentFilter = if (type == currentFilter) ReportFilter.ALL else type
+        styleChips()
+        loadReports()
+    }
+
+    /** Highlights the chip of the current filter and puts its name in the title. */
+    private fun styleChips() {
+        filterChips().forEach { (view, type) ->
+            val on = type == currentFilter
+            view.setBackgroundResource(if (on) R.drawable.bg_filter_active else R.drawable.bg_archive_chip)
+            view.setTextColor(if (on) Color.WHITE else 0xFF90A1B9.toInt())
         }
-        b.filterAll.setBackgroundResource(R.drawable.bg_filter_active)
-        b.filterAll.setTextColor(0xFFFFFFFF.toInt())
+        b.tvReportsTitle.text = when (currentFilter) {
+            ReportFilter.COMPLETED -> "Completed"
+            ReportFilter.ACTIVE -> "Active"
+            ReportFilter.SOS -> "SOS"
+            else -> "Reports"
+        }
+        if (::adapter.isInitialized && b.agencyMenu.childCount > 0) buildDropdown()
+    }
+
+    /** The dropdown beside the title, and what closes it. Its entries come from [buildDropdown]. */
+    private fun setupDropdown() {
+        buildDropdown()
+        b.agencyPill.setOnClickListener {
+            b.agencyMenu.visibility = if (b.agencyMenu.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }
+        // Touching the list closes the dropdown, and Back closes it before leaving the screen.
+        b.rvReports.setOnTouchListener { _, _ -> b.agencyMenu.visibility = View.GONE; false }
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (b.agencyMenu.visibility == View.VISIBLE) b.agencyMenu.visibility = View.GONE
+                else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
+            }
+        })
+    }
+
+    /**
+     * The dropdown's entries: the agencies, or on the SOS chip how the SOS was sent
+     * (pressed, shake, SMS fallback). Each is a title with a line saying what it covers.
+     */
+    private fun buildDropdown() {
+        val sos = currentFilter == ReportFilter.SOS
+        fun item(title: String, blurb: String?, pick: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            val pad = (resources.displayMetrics.density * 14).toInt(); val padV = (resources.displayMetrics.density * 8).toInt()
+            setPadding(pad, padV, pad, padV)
+            addView(TextView(context).apply { text = title; textSize = 16f; setTextColor(Color.WHITE) })
+            if (blurb != null) addView(TextView(context).apply { text = blurb; textSize = 12f; setTextColor(0xFF7C8696.toInt()) })
+            setOnClickListener { pick(); b.agencyMenu.visibility = View.GONE; updatePill()
+            // While a load runs, [loaded] is the previous filter's; the load ends in showReports() anyway
+            if (b.reportsLoading.visibility != View.VISIBLE) showReports()
+        }
+        }
+        b.agencyMenu.removeAllViews()
+        if (sos) {
+            b.agencyMenu.addView(item("All SOS", null) { trigger = null })
+            SosTrigger.entries.forEach { t -> b.agencyMenu.addView(item(t.label, t.blurb) { trigger = t }) }
+        } else {
+            b.agencyMenu.addView(item("All agencies", null) { agency = null })
+            Agency.entries.forEach { a -> b.agencyMenu.addView(item(a.department, a.blurb) { agency = a }) }
+        }
+        updatePill()
+    }
+
+    /** The pill says what is picked: "All" until an agency (or, on SOS, a type) is chosen. */
+    private fun updatePill() {
+        b.tvAgencyPill.text =
+            if (currentFilter == ReportFilter.SOS) trigger?.label ?: "All SOS"
+            else agency?.department ?: "All"
+    }
+
+    /** Shows [loaded] narrowed to the chosen agency, ordered for the responder. */
+    private fun showReports() {
+        val sos = currentFilter == ReportFilter.SOS
+        val shown = loaded.filter { r -> if (sos) trigger?.matches(r) ?: true else agency?.handles(r) ?: true }
+        reports.clear(); reports.addAll(ranked(shown))
+        if (reports.isEmpty()) {
+            b.rvReports.visibility = View.GONE
+            b.tvNoReports.text = when {
+                sos && trigger != null -> "No ${trigger!!.label} requests"
+                !sos && agency != null -> "No ${agency!!.department} reports"
+                else -> "No reports yet"
+            }
+            b.tvNoReports.visibility = View.VISIBLE
+        } else {
+            b.tvNoReports.visibility = View.GONE
+            b.rvReports.visibility = View.VISIBLE
+            adapter.notifyDataSetChanged()
+        }
     }
 
     // ── Load from Firestore ───────────────────────────────────────────────────
@@ -241,13 +342,9 @@ class AdminReportsActivity : AppCompatActivity() {
         loadJob = lifecycleScope.launch {
             try {
                 val now = System.currentTimeMillis()
-                val loaded = repository.getReports(currentFilter).filterNot { it.isExpired(now) }
-                reports.clear(); reports.addAll(ranked(loaded))
-
+                loaded = repository.getReports(currentFilter).filterNot { it.isExpired(now) }
                 b.reportsLoading.visibility = View.GONE
-                if (reports.isEmpty()) { b.tvNoReports.visibility = View.VISIBLE }
-                else { b.rvReports.visibility = View.VISIBLE; adapter.notifyDataSetChanged() }
-
+                showReports()
             } catch (e: Exception) {
                 b.reportsLoading.visibility = View.GONE
                 b.tvNoReports.text = "Failed to load reports"; b.tvNoReports.visibility = View.VISIBLE
@@ -427,11 +524,5 @@ class AdminReportsActivity : AppCompatActivity() {
                 Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
             }
         }
-    }
-
-    // ── Bottom nav ────────────────────────────────────────────────────────────
-    private fun setupBottomNav() {
-        b.adminBottomNav.selectedItemId = R.id.admin_nav_reports
-        b.adminBottomNav.setOnItemSelectedListener { AdminTabNavigator.switchTo(this, AdminTab.REPORTS, it.itemId) }
     }
 }

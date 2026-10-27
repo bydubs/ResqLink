@@ -21,3 +21,4 @@ local.properties
 
 # OS
 .DS_Store
+graphify-out/

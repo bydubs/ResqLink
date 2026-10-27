@@ -3,11 +3,13 @@ package com.rescuecircle.ui.admin
 import com.rescuecircle.routing.graph.PlaceLabel
 import android.annotation.SuppressLint
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.MotionEvent
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.R
@@ -113,14 +115,19 @@ class AdminDashboardActivity : AppCompatActivity() {
         startSosListener()
         startReportsListener()
 
-        b.tvSeeAll.setOnClickListener {
-            startActivity(Intent(this, AdminReportsActivity::class.java))
+        val seeAll = View.OnClickListener { startActivity(Intent(this, AdminReportsActivity::class.java)) }
+        b.tvSeeAll.setOnClickListener(seeAll)
+        b.tvSeeAllSos.setOnClickListener(seeAll)
+        b.btnMenu.setOnClickListener { showMenu() }
+        b.tileClosed.setOnClickListener {
+            startActivity(Intent(this, AdminReportsActivity::class.java).putExtra(AdminReportsActivity.EXTRA_FILTER, "completed"))
         }
+        b.tabSos.setOnClickListener { showList(sos = true) }
+        b.tabIncidents.setOnClickListener { showList(sos = false) }
         b.tvExpandMap.setOnClickListener {
-            startActivity(Intent(this, AdminTrackingActivity::class.java))
+            startActivity(Intent(this, AdminLiveMapActivity::class.java))
         }
 
-        setupBottomNav()
     }
 
     override fun onResume() {
@@ -269,12 +276,12 @@ class AdminDashboardActivity : AppCompatActivity() {
                 etaSecByKey = etas.etaByKey
             )
 
-            b.tvImmediateCount.text  = summary.immediate.toString()
-            b.tvRespondingCount.text = summary.responding.toString()
-            b.tvCompletedCount.text  = summary.completed.toString()
+            b.tvUrgentCount.text = "%02d".format(summary.immediate)
+            b.tvActiveCount.text = "%02d".format(summary.activeCount)
+            b.tvClosedCount.text = "%02d".format(summary.completed)
             b.tvAdminCurrentAddress.text = "${summary.activeCount} active incidents"
 
-            // "Requesting Help" rows: nearest to the responder first (see DashboardSummary)
+            // Incident rows: nearest to the responder first (see DashboardSummary)
             val now = System.currentTimeMillis()
             val rows = summary.incidents.map { IncidentRow(it, distanceSuffix(it), now) }
 
@@ -297,6 +304,44 @@ class AdminDashboardActivity : AppCompatActivity() {
         }
     }
 
+    /** The header menu: where the admin opens Live tracking, Reports, Statistics and Settings. */
+    private fun showMenu() {
+        val menu = androidx.appcompat.widget.PopupMenu(
+            androidx.appcompat.view.ContextThemeWrapper(this, R.style.ThemeOverlay_RescueCircle_DashMenu), b.btnMenu)
+        // The icons are the bottom tabs' own (Statistics has none there), tinted white for the navy menu.
+        listOf(
+            "Live tracking" to R.drawable.ic_map, "Reports" to R.drawable.ic_news,
+            "Statistics" to R.drawable.ic_stats, "Settings" to R.drawable.ic_settings
+        ).forEachIndexed { i, (title, icon) ->
+            val white = androidx.core.graphics.drawable.DrawableCompat.wrap(
+                androidx.core.content.ContextCompat.getDrawable(this, icon)!!.mutate())
+            androidx.core.graphics.drawable.DrawableCompat.setTint(white, Color.WHITE)
+            menu.menu.add(0, i, i, title).icon = white
+        }
+        menu.setForceShowIcon(true)
+        menu.setOnMenuItemClickListener {
+            val screen = when (it.itemId) {
+                0 -> AdminTrackingActivity::class.java
+                1 -> AdminReportsActivity::class.java
+                2 -> AdminStatisticsActivity::class.java
+                else -> AdminSettingsActivity::class.java
+            }
+            startActivity(Intent(this, screen))
+            true
+        }
+        menu.show()
+    }
+
+    /** The "SOS report | Incident report" toggle: shows one list and highlights its tab. */
+    private fun showList(sos: Boolean) {
+        b.sosGroup.visibility = if (sos) View.VISIBLE else View.GONE
+        b.incidentGroup.visibility = if (sos) View.GONE else View.VISIBLE
+        listOf(b.tabSos to sos, b.tabIncidents to !sos).forEach { (tab, selected) ->
+            tab.setBackgroundResource(if (selected) R.drawable.bg_segment_selected else android.R.color.transparent)
+            tab.setTextColor(if (selected) Color.WHITE else Color.BLACK)
+        }
+    }
+
     private fun setupGreeting() {
         val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
         val greeting = when {
@@ -304,8 +349,8 @@ class AdminDashboardActivity : AppCompatActivity() {
             hour < 18 -> "Good afternoon"
             else      -> "Good evening"
         }
-        val name = FirebaseRepository.currentUser?.displayName
-            ?: FirebaseRepository.currentUser?.email?.substringBefore("@")
+        val name = FirebaseRepository.currentUser?.displayName?.takeIf { it.isNotBlank() }
+            ?: FirebaseRepository.currentUser?.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
             ?: "Admin"
         b.tvAdminGreeting.text = "$greeting, $name"
 
@@ -333,10 +378,5 @@ class AdminDashboardActivity : AppCompatActivity() {
             }
             false
         }
-    }
-
-    private fun setupBottomNav() {
-        b.adminBottomNav.selectedItemId = R.id.admin_nav_home
-        b.adminBottomNav.setOnItemSelectedListener { AdminTabNavigator.switchTo(this, AdminTab.HOME, it.itemId) }
     }
 }

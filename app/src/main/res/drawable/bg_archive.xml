@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape>
+            <solid android:color="#191F27" />
+        </shape>
+    </item>
+    <!-- the red glow in the bottom-left corner -->
+    <item>
+        <shape>
+            <gradient
+                android:centerX="0.0"
+                android:centerY="1.0"
+                android:endColor="#00191F27"
+                android:gradientRadius="90%p"
+                android:startColor="#4A2830"
+                android:type="radial" />
+        </shape>
+    </item>
+</layer-list>

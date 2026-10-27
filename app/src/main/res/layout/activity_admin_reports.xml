@@ -4,63 +4,104 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#1a1a1a">
+    android:background="@drawable/bg_archive">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:orientation="vertical"
-        android:paddingBottom="72dp">
+        android:orientation="vertical">
 
-        <!-- Header -->
+        <!-- Header: archive title (follows the filter), agency dropdown, and the two links -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
-            android:paddingTop="48dp"
-            android:paddingBottom="12dp">
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingTop="20dp"
+            android:paddingBottom="6dp">
 
-            <TextView
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Incident archive"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp" />
+
+                    <TextView
+                        android:id="@+id/tvReportsTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:text="Reports"
+                        android:textColor="#FFFFFF"
+                        android:textSize="32sp" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/agencyPill"
+                    android:layout_width="wrap_content"
+                    android:layout_height="36dp"
+                    android:background="@drawable/bg_archive_pill"
+                    android:gravity="center_vertical"
+                    android:minWidth="140dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="6dp">
+
+                    <TextView
+                        android:id="@+id/tvAgencyPill"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="All"
+                        android:textColor="#FFFFFF"
+                        android:textSize="14sp" />
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chevron_down" />
+                </LinearLayout>
+            </LinearLayout>
+
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Operation Reports"
-                android:textColor="#FFFFFF"
-                android:textSize="20sp"
-                android:textStyle="bold" />
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="Fire &amp; Rescue · Taguig City"
-                android:textColor="#666666"
-                android:textSize="12sp"
-                android:layout_marginTop="2dp" />
+                <TextView
+                    android:id="@+id/btnStatistics"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:paddingVertical="6dp"
+                    android:text="View statistics ›"
+                    android:textColor="#F28C28"
+                    android:textSize="13sp" />
 
-            <TextView
-                android:id="@+id/btnStatistics"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="View statistics ›"
-                android:textColor="#EE5533"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/btnPasteSos"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Paste SOS code ›"
-                android:textColor="#EE5533"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-
+                <TextView
+                    android:id="@+id/btnPasteSos"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="18dp"
+                    android:paddingVertical="6dp"
+                    android:text="Paste SOS code ›"
+                    android:textColor="#F28C28"
+                    android:textSize="13sp" />
+            </LinearLayout>
         </LinearLayout>
-
-        <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#2a2a2a" />
 
         <!-- Selection toolbar (shown on long press) -->
         <LinearLayout
@@ -113,9 +154,9 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:scrollbars="none"
-            android:paddingStart="16dp"
-            android:paddingTop="10dp"
-            android:paddingBottom="10dp"
+            android:paddingStart="20dp"
+            android:paddingTop="6dp"
+            android:paddingBottom="12dp"
             android:clipToPadding="false">
 
             <LinearLayout
@@ -124,32 +165,17 @@
                 android:orientation="horizontal">
 
                 <TextView
-                    android:id="@+id/filterAll"
-                    android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:gravity="center"
-                    android:text="All"
-                    android:textColor="#FFFFFF"
-                    android:textSize="11sp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_filter_active"
-                    android:clickable="true"
-                    android:focusable="true" />
-
-                <TextView
                     android:id="@+id/filterCompleted"
                     android:layout_width="wrap_content"
                     android:layout_height="32dp"
                     android:gravity="center"
                     android:text="Completed"
-                    android:textColor="#888888"
-                    android:textSize="11sp"
+                    android:textColor="#90A1B9"
+                    android:textSize="12sp"
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
                     android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_filter_inactive"
+                    android:background="@drawable/bg_archive_chip"
                     android:clickable="true"
                     android:focusable="true" />
 
@@ -159,42 +185,12 @@
                     android:layout_height="32dp"
                     android:gravity="center"
                     android:text="Active"
-                    android:textColor="#888888"
-                    android:textSize="11sp"
+                    android:textColor="#90A1B9"
+                    android:textSize="12sp"
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
                     android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_filter_inactive"
-                    android:clickable="true"
-                    android:focusable="true" />
-
-                <TextView
-                    android:id="@+id/filterFire"
-                    android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:gravity="center"
-                    android:text="Fire"
-                    android:textColor="#888888"
-                    android:textSize="11sp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_filter_inactive"
-                    android:clickable="true"
-                    android:focusable="true" />
-
-                <TextView
-                    android:id="@+id/filterCrime"
-                    android:layout_width="wrap_content"
-                    android:layout_height="32dp"
-                    android:gravity="center"
-                    android:text="Crime"
-                    android:textColor="#888888"
-                    android:textSize="11sp"
-                    android:paddingStart="14dp"
-                    android:paddingEnd="14dp"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_filter_inactive"
+                    android:background="@drawable/bg_archive_chip"
                     android:clickable="true"
                     android:focusable="true" />
 
@@ -204,12 +200,12 @@
                     android:layout_height="32dp"
                     android:gravity="center"
                     android:text="🚨 SOS"
-                    android:textColor="#888888"
-                    android:textSize="11sp"
+                    android:textColor="#90A1B9"
+                    android:textSize="12sp"
                     android:paddingStart="14dp"
                     android:paddingEnd="14dp"
                     android:layout_marginEnd="16dp"
-                    android:background="@drawable/bg_filter_inactive"
+                    android:background="@drawable/bg_archive_chip"
                     android:clickable="true"
                     android:focusable="true" />
 
@@ -233,7 +229,7 @@
             android:gravity="center"
             android:padding="40dp"
             android:text="No reports yet"
-            android:textColor="#555555"
+            android:textColor="#90A1B9"
             android:textSize="14sp"
             android:visibility="gone"/>
 
@@ -243,8 +239,8 @@
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:paddingStart="16dp"
-            android:paddingEnd="16dp"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
             android:paddingBottom="8dp"
             android:clipToPadding="false"
             android:scrollbars="vertical"
@@ -254,16 +250,19 @@
 
     </LinearLayout>
 
-    <com.google.android.material.bottomnavigation.BottomNavigationView
-        android:id="@+id/adminBottomNav"
-        android:layout_width="match_parent"
+    <!-- The agency dropdown, drawn over the list -->
+    <LinearLayout
+        android:id="@+id/agencyMenu"
+        android:layout_width="210dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom"
-        android:background="#1e1e1e"
-        app:itemIconTint="@color/admin_nav_item_color"
-        app:itemTextColor="@color/admin_nav_item_color"
-        app:labelVisibilityMode="labeled"
-        app:menu="@menu/admin_bottom_nav_menu"
-        app:itemIconSize="22dp" />
+        android:layout_gravity="top|end"
+        android:layout_marginTop="76dp"
+        android:layout_marginEnd="20dp"
+        android:background="@drawable/bg_archive_menu"
+        android:elevation="8dp"
+        android:orientation="vertical"
+        android:paddingVertical="8dp"
+        android:visibility="gone" />
+
 
 </androidx.coordinatorlayout.widget.CoordinatorLayout>

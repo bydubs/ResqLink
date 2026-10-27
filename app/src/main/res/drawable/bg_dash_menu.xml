@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- dash_navy at 75% opacity -->
+    <solid android:color="#BF191F27" />
+    <corners android:radius="12dp" />
+    <stroke android:width="1dp" android:color="#2A323D" />
+</shape>

@@ -32,7 +32,11 @@ object AdminTabNavigator {
         // Exactly what the user screens do (SettingsActivity, ProfileActivity, ...): start the
         // next screen plainly and finish this one, so the system's default screen transition
         // plays and screens don't pile up behind each other.
-        from.startActivity(Intent(from, target.screen))
+        val intent = Intent(from, target.screen)
+        // Home is also where the header menu, the lists and "View all" start other screens from, so a
+        // dashboard is often still open underneath: go back to that one instead of stacking a second.
+        if (target == AdminTab.HOME) intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+        from.startActivity(intent)
         from.finish()
         return true
     }
