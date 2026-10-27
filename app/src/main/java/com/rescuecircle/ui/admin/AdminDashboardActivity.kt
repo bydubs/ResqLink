@@ -85,6 +85,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         b = ActivityAdminDashboardBinding.inflate(layoutInflater)
         setContentView(b.root)
 
+        refreshRole()
         dashMap = DashboardMap(b.adminMapView, this, repository, lifecycleScope)
         lists = DashboardLists(
             b, this,
@@ -202,6 +203,17 @@ class AdminDashboardActivity : AppCompatActivity() {
             loadDashboardData()
             renderSosList()
             refreshEtas()
+        }
+    }
+
+    /** Reads the role and barangay the Command Center set on this admin; the lists reload if that changed what they show. */
+    private fun refreshRole() {
+        val uid = com.rescuecircle.utils.FirebaseRepository.currentUser?.uid ?: return
+        lifecycleScope.launch {
+            val info = try { com.rescuecircle.repository.FirestoreAccountRepository().getAccountInfo(uid) } catch (e: Exception) { return@launch }
+            val before = AdminScope.isCommandCenter(this@AdminDashboardActivity) to AdminScope.barangay(this@AdminDashboardActivity)
+            AdminScope.remember(this@AdminDashboardActivity, info)
+            if (before != (AdminScope.isCommandCenter(this@AdminDashboardActivity) to AdminScope.barangay(this@AdminDashboardActivity))) loadDashboardData()
         }
     }
 

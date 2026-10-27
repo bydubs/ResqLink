@@ -32,6 +32,15 @@ class AgencyTest {
         assertFalse(Agency.LGU.handles(typed("fire", "BFP")))
     }
 
+    @Test fun `an agency covers what it handles and what was sent to it by name`() {
+        val fireWithPolice = typed("fire", "BFP", listOf("BFP", "PNP"))
+        assertTrue(Agency.FIRE.covers(fireWithPolice))
+        assertTrue(Agency.CRIME.covers(fireWithPolice))               // the police were called to it too
+        assertFalse(Agency.MEDICAL.covers(fireWithPolice))
+        assertFalse(Agency.DISASTER.covers(typed("fire", "BFP", listOf("BFP"))))
+        assertTrue(Agency.DISASTER.covers(typed("flood")))
+    }
+
     @Test fun `known departments show their short tag and unknown ones show as they are`() {
         assertEquals("BFP", Agency.codeOf("Fire"))
         assertEquals("PNP", Agency.codeOf("crime"))

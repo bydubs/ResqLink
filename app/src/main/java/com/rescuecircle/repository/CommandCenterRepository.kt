@@ -10,6 +10,9 @@ interface CommandCenterRepository {
 
     /** Registers or updates the center for admin [id] (one per admin). */
     suspend fun save(center: CommandCenter)
+
+    /** Removes the center of admin [id] (when the Command Center clears that admin's barangay). */
+    suspend fun remove(id: String)
 }
 
 class FirestoreCommandCenterRepository(
@@ -20,6 +23,10 @@ class FirestoreCommandCenterRepository(
 
     override suspend fun save(center: CommandCenter) {
         db.collection(COLLECTION).document(center.id).set(center.toMap(System.currentTimeMillis())).await()
+    }
+
+    override suspend fun remove(id: String) {
+        db.collection(COLLECTION).document(id).delete().await()
     }
 
     private companion object { const val COLLECTION = "command_centers" }

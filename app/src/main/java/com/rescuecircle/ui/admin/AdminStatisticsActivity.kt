@@ -101,7 +101,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
         body.removeAllViews(); body.addView(text("Loading…", 14f, 0xFF888888.toInt()))
         lifecycleScope.launch {
             try {
-                sos = repository.getAllSos(); reports = repository.getAllReports()
+                sos = AdminScope.filter(this@AdminStatisticsActivity, repository.getAllSos()); reports = AdminScope.filter(this@AdminStatisticsActivity, repository.getAllReports())
                 render()
             } catch (e: Exception) {
                 body.removeAllViews(); body.addView(text("Failed to load statistics", 14f, 0xFFFF3B30.toInt()))

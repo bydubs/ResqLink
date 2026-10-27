@@ -18,20 +18,27 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.approved == true;
     }
 
+    // The Command Center is an approved admin whose `role` is "command_center" (set in the console).
+    // It approves admins and assigns each admin's barangay; no other admin can.
+    function isCommandCenter() {
+      return isAdmin()
+        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') == 'command_center';
+    }
+
     // 1. ADMIN PROFILES
     match /admins/{adminId} {
       // Anyone may sign up as admin, but never pre-approved
       allow create: if isSignedIn() && request.auth.uid == adminId
                     && request.resource.data.approved == false;
       allow read:   if isSignedIn() && (request.auth.uid == adminId || isAdmin());
-      // Owners may edit their profile but not approve themselves / change role;
-      // approved admins may approve others
+      // Owners may edit their profile but not approve themselves, change role or pick their barangay;
+      // only the Command Center changes those, for any admin
       allow update: if isSignedIn() && (
                       (request.auth.uid == adminId
-                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['approved', 'role']))
-                      || isAdmin());
-      // Only the owner deletes their own admin profile; an admin can't remove other admins
-      allow delete: if isSignedIn() && request.auth.uid == adminId;
+                        && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['approved', 'role', 'barangay']))
+                      || isCommandCenter());
+      // The owner deletes their own admin profile; the Command Center can remove any
+      allow delete: if isSignedIn() && (request.auth.uid == adminId || isCommandCenter());
     }
 
     // 2. USER PROFILES & CIRCLES
@@ -168,8 +175,9 @@ service cloud.firestore {
 
     match /command_centers/{adminId} {
       allow read: if isAdmin();
-      allow create, update: if isAdmin() && request.auth.uid == adminId && validCenter(request.resource.data);
-      allow delete: if isAdmin() && request.auth.uid == adminId;
+      // Stations follow the barangay the Command Center assigned, so only it writes them
+      allow create, update: if isCommandCenter() && validCenter(request.resource.data);
+      allow delete: if isCommandCenter();
     }
 
     // CATCH-ALL — block everything not matched above

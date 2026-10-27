@@ -1,6 +1,7 @@
 package com.rescuecircle.repository
 
 import com.rescuecircle.model.AccountInfo
+import com.rescuecircle.model.AdminSummary
 
 /** Account role lookups and profile writes, so sign-in and profile screens don't touch Firestore. */
 interface AccountRepository {
@@ -12,4 +13,13 @@ interface AccountRepository {
 
     /** Updates fields of an existing profile; fails if the profile does not exist. */
     suspend fun updateProfile(uid: String, data: Map<String, Any>)
+
+    /** Every admin account, those waiting for approval first (the Command Center's list). */
+    suspend fun admins(): List<AdminSummary>
+
+    /** Approves admin [uid]; only the Command Center may (firestore.rules). */
+    suspend fun approveAdmin(uid: String)
+
+    /** Assigns [barangay] to admin [uid], or clears it with null; only the Command Center may. */
+    suspend fun assignBarangay(uid: String, barangay: String?)
 }
