@@ -48,6 +48,14 @@ class FirestoreReportRepository(
             it.orderBy("timestamp", Query.Direction.DESCENDING)
         }
 
+    override suspend fun getActiveReports(): List<Report> = fetchActive(Report.COLLECTION, isSos = false)
+
+    override suspend fun getActiveSos(): List<Report> = fetchActive(Report.SOS_COLLECTION, isSos = true)
+
+    // No orderBy: whereIn on status plus an order on timestamp would need a composite index
+    private suspend fun fetchActive(collection: String, isSos: Boolean) =
+        fetch(collection, isSos) { it.whereIn("status", ReportStatus.activeStatuses.map { s -> s.raw }) }
+
     override fun observePendingSos(
         onError: (Exception) -> Unit,
         onChange: (List<Report>) -> Unit

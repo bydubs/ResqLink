@@ -25,6 +25,7 @@ import com.rescuecircle.model.LocationUpdate
 import com.rescuecircle.repository.FirestoreLocationRepository
 import com.rescuecircle.repository.LocationRepository
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.SosTrigger
 import com.rescuecircle.utils.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.tasks.await
@@ -185,7 +186,7 @@ class LocationService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when {
-            intent?.getBooleanExtra("trigger_sos_button", false) == true  -> triggerSingleSos("SOS has been pressed", manual = true)
+            intent?.getBooleanExtra("trigger_sos_button", false) == true  -> triggerSingleSos(SosTrigger.PRESSED_REASON, manual = true)
             intent?.getBooleanExtra("trigger_sos_gesture", false) == true -> onGestureSosDetected()
         }
         return START_STICKY
@@ -392,7 +393,7 @@ class LocationService : Service() {
     }
 
     private fun onShakeDetected() {
-        triggerSingleSos("SHAKE SOS!")
+        triggerSingleSos(SosTrigger.SHAKE_REASON)
     }
 
     private fun onGestureSosDetected() {

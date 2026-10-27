@@ -18,9 +18,15 @@ enum class SosTrigger(val label: String, val blurb: String) {
         if (viaSms) return false
         val reason = report.description.orEmpty()
         return when (this) {
-            PRESSED -> reason.contains("pressed", ignoreCase = true)
-            SHAKE -> reason.contains("shake", ignoreCase = true)
+            PRESSED -> reason.contains(PRESSED_REASON, ignoreCase = true)
+            SHAKE -> reason.contains(SHAKE_REASON, ignoreCase = true)
             SMS_FALLBACK -> false
         }
+    }
+
+    companion object {
+        /** The reasons LocationService stores; matching on these keeps the filter in step with it. */
+        const val PRESSED_REASON = "SOS has been pressed"
+        const val SHAKE_REASON = "SHAKE SOS!"
     }
 }

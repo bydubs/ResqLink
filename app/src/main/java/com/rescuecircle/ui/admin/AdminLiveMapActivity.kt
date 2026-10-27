@@ -78,7 +78,7 @@ class AdminLiveMapActivity : AppCompatActivity() {
         loadJob?.cancel()
         loadJob = lifecycleScope.launch {
             try {
-                render(repository.getAllSos(), repository.getAllReports())
+                render(repository.getActiveSos(), repository.getActiveReports())
             } catch (e: Exception) {
                 Log.e("AdminLiveMap", "Error loading incidents: ${e.message}")
                 b.tvLiveMapCount.text = "Couldn't load incidents"

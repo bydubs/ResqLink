@@ -21,6 +21,12 @@ interface ReportRepository {
     /** Every SOS request, newest first. */
     suspend fun getAllSos(): List<Report>
 
+    /** Incident reports still active (see [ReportStatus.activeStatuses]), newest first. */
+    suspend fun getActiveReports(): List<Report>
+
+    /** SOS requests still active (pending or responding), newest first. */
+    suspend fun getActiveSos(): List<Report>
+
     /**
      * Live list of SOS requests still `pending`, newest first: [onChange] runs now and after
      * every change until the returned [Subscription] is cancelled.

@@ -29,6 +29,10 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
         return stored.filter { !it.isSos }.newestFirst()
     }
 
+    override suspend fun getActiveReports(): List<Report> = getAllReports().filter { it.status?.isActive == true }
+
+    override suspend fun getActiveSos(): List<Report> = getAllSos().filter { it.status?.isActive == true }
+
     override suspend fun getAllSos(): List<Report> {
         failWith?.let { throw it }
         return stored.filter { it.isSos }.newestFirst()
