@@ -9,6 +9,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.map.CoverageArea
@@ -87,6 +88,12 @@ class AdminStatisticsActivity : AppCompatActivity() {
             gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0); setOnClickListener { finish() }
         })
         setContentView(root)
+        // Back from a single barangay returns to the comparison of all of them; only then does it leave.
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (area != null) { area = null; render() } else finish()
+            }
+        })
         load()
     }
 
