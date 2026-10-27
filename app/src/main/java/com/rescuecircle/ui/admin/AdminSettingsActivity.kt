@@ -9,7 +9,6 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.google.firebase.auth.FirebaseAuth
-import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminSettingsBinding
 import com.rescuecircle.utils.FirebaseRepository
 
@@ -116,7 +115,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 .show()
         }
 
-        setupBottomNav()
+        b.btnBack.setOnClickListener { finish() }
     }
 
     /** Registers this admin as a responder of one of the 10 Pateros barangays; the barangay's middle is its location. */
@@ -149,10 +148,5 @@ class AdminSettingsActivity : AppCompatActivity() {
             }
             .setNegativeButton("Cancel", null)
             .show()
-    }
-
-    private fun setupBottomNav() {
-        b.adminBottomNav.selectedItemId = R.id.admin_nav_settings
-        b.adminBottomNav.setOnItemSelectedListener { AdminTabNavigator.switchTo(this, AdminTab.SETTINGS, it.itemId) }
     }
 }

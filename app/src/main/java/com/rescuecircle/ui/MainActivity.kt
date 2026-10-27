@@ -119,6 +119,11 @@ class MainActivity : AppCompatActivity() {
         b.tvHi.text = "Hi, ${prefs.getDisplayName().substringBefore(' ')}"
         b.btnGear.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         b.imgAvatar.setOnClickListener { startActivity(Intent(this, ProfileActivity::class.java)) }
+        b.btnMyLocation.setOnClickListener {
+            val here = prefs.getLastLocation()
+            if (here == null) showTopMessage("Your position isn't known yet")
+            else homeMap.recenter(here.latitude, here.longitude)
+        }
     }
 
     private fun setupMap() {
@@ -158,7 +163,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Draws the status card from the current responder, upload state and emergency mode. */
+    /** Draws the status indicator from the current responder, upload state and emergency mode. */
     private fun renderStatusCard() {
         val card = StatusCard.from(SyncMonitor.status(this), prefs.isEmergencyMode(), responder)
         b.statusCard.setCardBackgroundColor(card.colorArgb)

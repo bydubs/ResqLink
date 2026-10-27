@@ -81,7 +81,7 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
             } catch (e: Exception) {
                 // Network present but Firestore failed — show error, do NOT queue offline
                 submitButton.isEnabled = true
-                submitButton.text = "Submit Report"
+                submitButton.text = "Send report"
                 activity.showTopMessage("⚠️ Server error — please try again.\n${e.message}", long = true)
             }
         }

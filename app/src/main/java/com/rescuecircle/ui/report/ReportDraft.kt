@@ -1,14 +1,15 @@
 package com.rescuecircle.ui.report
 
 import com.rescuecircle.routing.graph.PlaceLabel
+import com.rescuecircle.model.Agency
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.utils.OfflineQueueManager
 import com.rescuecircle.utils.SmsHelper
 
 /**
- * What the user has entered so far in the four-step incident report, and the rules that go with
- * it (what each step needs, what the review shows, what gets submitted). Plain Kotlin so it can be
+ * What the user has entered so far in the incident report, and the rules that go with
+ * it (what is needed, what gets submitted). Plain Kotlin so it can be
  * tested without the screen.
  */
 class ReportDraft {
@@ -24,38 +25,23 @@ class ReportDraft {
     var locationAcquired = false
     var accuracyM: Float? = null
 
-    /** Ticks or unticks a department; [department] follows the first one still ticked. */
-    fun setResponder(value: String, checked: Boolean) {
-        if (checked) responders.add(value) else responders.remove(value)
-        if (responders.isNotEmpty()) department = responders.first()
+    /** The agency the user asked for: it sets the incident type, and is the one department sent to. */
+    fun pick(agency: Agency) {
+        type = (agency.types.firstOrNull() ?: IncidentType.OTHER).raw
+        department = agency.code
+        responders.clear(); responders.add(agency.code)
     }
 
     fun setLocation(latitude: Double, longitude: Double, accuracy: Float? = null) {
         lat = latitude; lon = longitude; accuracyM = accuracy; locationAcquired = true
     }
 
-    /** What step [step] still needs before the user can go on, or null if it is complete. */
-    fun problemWithStep(step: Int): String? = when {
-        step == 1 && type.isEmpty() -> "Please select an incident type"
-        step == 2 && responders.isEmpty() -> "Please select at least one department"
-        step == 3 && description.isEmpty() -> "Please provide a description"
-        else -> null
-    }
+    /** What is still missing before the report can be sent, or null if it can go. */
+    fun problem(): String? = if (type.isEmpty()) "Please choose what you need" else null
 
-    /** The location line on the details step. */
+    /** The location line on the form. */
     fun locationLabel(): String =
         if (locationAcquired) PlaceLabel.ofBundled(lat, lon) ?: "Lat: ${"%.5f".format(lat)}, Lon: ${"%.5f".format(lon)}" else "Acquiring GPS…"
-
-    /** Label/value pairs for the review step; [dateText] is the time shown. */
-    fun summaryRows(dateText: String): List<Pair<String, String>> = listOf(
-        "Type"        to IncidentType.displayNameOf(type),
-        "Responders"  to responders.joinToString(", ").ifEmpty { "—" },
-        "Victim"      to victimName.ifEmpty { "—" },
-        "Contact"     to victimContact.ifEmpty { "—" },
-        "Description" to description.ifEmpty { "—" },
-        "Location"    to if (locationAcquired) PlaceLabel.ofBundled(lat, lon) ?: "${"%.5f".format(lat)}, ${"%.5f".format(lon)}" else "Unknown",
-        "Time"        to dateText
-    )
 
     /**
      * The report to submit. With no fresh GPS fix, [lastKnown] (latitude, longitude) stands in so the

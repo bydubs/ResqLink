@@ -4,7 +4,7 @@ import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rescuecircle.R
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
@@ -29,8 +29,14 @@ class HotlinesActivityTest {
 
     @Test fun theFireRowDials160() = assertEquals("tel:160", dialled(R.id.rowFire))
 
-    @Test fun theScreenOpensWithItsBottomNavigation() {
+    @Test fun theRedCrossAndMentalHealthRowsDialToo() {
+        assertEquals("tel:143", dialled(R.id.rowRedCross))
+        assertEquals("tel:1800-1888-1553", dialled(R.id.rowMentalHealth))
+    }
+
+    @Test fun theBackButtonClosesTheScreen() {
         val activity = Robolectric.buildActivity(HotlinesActivity::class.java).setup().get()
-        assertNotNull(activity.findViewById<android.view.View>(R.id.bottomNavigation))
+        activity.findViewById<android.view.View>(R.id.btnBack).performClick()
+        assertTrue(activity.isFinishing)
     }
 }

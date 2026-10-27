@@ -24,7 +24,6 @@ class UserInfoActivity : AppCompatActivity() {
     private lateinit var etContact: EditText
     private lateinit var etOccupation: EditText
     private lateinit var etAddress: EditText
-    private lateinit var etAllergies: EditText
     private lateinit var etEmergencyName: EditText
     private lateinit var etEmergencyNumber: EditText
     private lateinit var etEmergencyName2: EditText
@@ -35,13 +34,6 @@ class UserInfoActivity : AppCompatActivity() {
     private lateinit var prefs: PrefsManager
 
     private var isEditMode = false
-
-    private val bloodTypeIds = listOf(
-        R.id.btApos, R.id.btAneg, R.id.btBpos, R.id.btBneg,
-        R.id.btOpos, R.id.btOneg, R.id.btABpos, R.id.btABneg
-    )
-    private val bloodTypeLabels = listOf("A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-")
-    private var selectedBloodType = ""
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -54,7 +46,6 @@ class UserInfoActivity : AppCompatActivity() {
         etContact          = findViewById(R.id.etContact)
         etOccupation       = findViewById(R.id.etOccupation)
         etAddress          = findViewById(R.id.etAddress)
-        etAllergies        = findViewById(R.id.etAllergies)
         etEmergencyName    = findViewById(R.id.etEmergencyName)
         etEmergencyNumber  = findViewById(R.id.etEmergencyNumber)
         etEmergencyName2   = findViewById(R.id.etEmergencyName2)
@@ -70,7 +61,6 @@ class UserInfoActivity : AppCompatActivity() {
         // Always load data from prefs if available to ensure sync
         loadExistingData()
 
-        setupBloodTypeSelector()
         btnContinue.setOnClickListener { saveAndContinue() }
         findViewById<CardView>(R.id.btnBack).setOnClickListener { finish() }
     }
@@ -102,7 +92,6 @@ class UserInfoActivity : AppCompatActivity() {
         etContact.setText(prefs.getPhone())
         etOccupation.setText(prefs.getOccupation())
         etAddress.setText(prefs.getHomeAddress())
-        etAllergies.setText(prefs.getAllergies())
 
         // Emergency contact 1
         etEmergencyName.setText(prefs.getEmergencyName())
@@ -114,12 +103,6 @@ class UserInfoActivity : AppCompatActivity() {
         etEmergencyName3.setText(prefs.getEmergencyName3())
         etEmergencyNumber3.setText(prefs.getEmergencyNumber3())
 
-        selectedBloodType = prefs.getBloodType()
-        if (selectedBloodType.isNotEmpty()) {
-            val index = bloodTypeLabels.indexOf(selectedBloodType)
-            if (index != -1) updateBloodTypeUI(index)
-        }
-        
         // Update location display
         updateHeaderLocation()
     }
@@ -137,35 +120,11 @@ class UserInfoActivity : AppCompatActivity() {
         }
     }
 
-    private fun setupBloodTypeSelector() {
-        bloodTypeIds.forEachIndexed { i, id ->
-            val tv = findViewById<TextView>(id)
-            tv.setOnClickListener {
-                selectedBloodType = bloodTypeLabels[i]
-                updateBloodTypeUI(i)
-            }
-        }
-    }
-
-    private fun updateBloodTypeUI(selectedIndex: Int) {
-        bloodTypeIds.forEachIndexed { j, jId ->
-            val other = findViewById<TextView>(jId)
-            if (j == selectedIndex) {
-                other.setBackgroundColor(0xFFD32F2F.toInt())
-                other.setTextColor(0xFFFFFFFF.toInt())
-            } else {
-                other.setBackgroundColor(0xFFEEEEEE.toInt())
-                other.setTextColor(0xFF555555.toInt())
-            }
-        }
-    }
-
     private fun saveAndContinue() {
         val fullName      = etFullName.text.toString().trim()
         val contact       = etContact.text.toString().trim()
         val address       = etAddress.text.toString().trim()
         val occupation    = etOccupation.text.toString().trim()
-        val allergies     = etAllergies.text.toString().trim()
         val emergencyNum  = etEmergencyNumber.text.toString().trim()
         val emergencyName = etEmergencyName.text.toString().trim()
         val emergencyNum2  = etEmergencyNumber2.text.toString().trim()
@@ -187,8 +146,6 @@ class UserInfoActivity : AppCompatActivity() {
         prefs.savePhone(contact)
         prefs.saveHomeAddress(address)
         prefs.saveOccupation(occupation)
-        prefs.saveBloodType(selectedBloodType)
-        prefs.saveAllergies(allergies)
         prefs.saveEmergencyNumber(emergencyNum)
         prefs.saveEmergencyName(emergencyName)
         prefs.saveEmergencyNumber2(emergencyNum2)
@@ -203,8 +160,6 @@ class UserInfoActivity : AppCompatActivity() {
             "phone"            to contact,
             "occupation"       to occupation,
             "address"          to address,
-            "bloodType"        to selectedBloodType,
-            "allergies"        to allergies,
             "emergencyName"    to emergencyName,
             "emergencyNumber"  to emergencyNum,
             "emergencyName2"   to emergencyName2,

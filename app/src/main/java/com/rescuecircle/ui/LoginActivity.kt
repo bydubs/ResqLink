@@ -2,7 +2,6 @@ package com.rescuecircle.ui
 
 import android.content.Intent
 import android.os.Bundle
-import android.widget.ImageButton
 import android.widget.TextView
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
@@ -48,16 +47,6 @@ class LoginActivity : AppCompatActivity() {
 
         findViewById<TextView>(R.id.tvSignUp).setOnClickListener {
             startActivity(Intent(this, CreateAccountActivity::class.java))
-        }
-
-        findViewById<ImageButton>(R.id.btnGoogle).setOnClickListener {
-            showTopMessage("Google Sign-In coming soon")
-        }
-        findViewById<ImageButton>(R.id.btnApple).setOnClickListener {
-            showTopMessage("Apple Sign-In coming soon")
-        }
-        findViewById<ImageButton>(R.id.btnFacebook).setOnClickListener {
-            showTopMessage("Facebook Sign-In coming soon")
         }
     }
 

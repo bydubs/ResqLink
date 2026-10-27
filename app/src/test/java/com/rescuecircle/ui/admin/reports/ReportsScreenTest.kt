@@ -90,30 +90,36 @@ class ReportsScreenTest {
         assertEquals("Emergency report filed.", c.description)
     }
 
-    // ── Detail dialog ───────────────────────────────────────────────────────
+    // ── Details card ────────────────────────────────────────────────────────
 
-    @Test fun anSosDetailShowsLocationTimeAndStatus() {
-        val d = ReportCardFormat.detail(report("s", isSos = true, extra = mapOf("userName" to "Ana", "reason" to "Help")), "Oct 1 10:00")
+    @Test fun anSosCardShowsTheSenderLocationAndStatus() {
+        val d = ReportCardFormat.detailCard(report("s", isSos = true, extra = mapOf("userName" to "Ana", "reason" to "Help")), "Oct 1, 10:00 am", "2 min ago")
+        assertEquals("sos request", d.heading)
         assertEquals("SOS — Ana", d.title)
-        assertEquals("Loc: 14.59950, 120.98420\nTime: Oct 1 10:00\nStatus: pending\n\nHelp", d.message)
+        assertEquals("Ana", d.victim); assertEquals("SOS", d.agency)
+        assertEquals("GPS. 14.5995, 120.9842", d.gps)
+        assertEquals("Help", d.description)
+        assertEquals("Oct 1, 10:00 am", d.reported); assertEquals("2 min ago", d.elapsed)
     }
 
-    @Test fun aReportDetailListsVictimAndContact() {
-        val d = ReportCardFormat.detail(
-            report("r", extra = mapOf("userName" to "Ana", "type" to "fire", "victimName" to "Ben", "victimContact" to "0917")), "t")
-        assertTrue(d.message.contains("Victim: Ben\nContact: 0917"))
-        assertTrue(d.message.contains("Status: Pending"))
-        assertTrue(d.title.startsWith("Ana — "))
+    @Test fun aReportCardNamesTheServiceVictimAndAgencies() {
+        val d = ReportCardFormat.detailCard(
+            report("r", extra = mapOf("userName" to "Ana", "type" to "medical", "victimName" to "Ben", "responders" to listOf("DOH"))), "t", "e")
+        assertEquals("incident report", d.heading)
+        assertEquals("Medical Services", d.title)
+        assertEquals("Ben", d.victim)
+        assertEquals("DOH / Medical", d.agency)
+        assertEquals("Pending", d.status)
     }
 
     @Test fun missingLocationAndDetailsAreSaidSo() {
-        val d = ReportCardFormat.detail(report("r", located = false), "t")
-        assertTrue(d.message.startsWith("Location unavailable"))
-        assertTrue(d.message.contains("Victim: —\nContact: —"))
+        val d = ReportCardFormat.detailCard(report("r", located = false), "t", "e")
+        assertEquals("Location unavailable", d.place); assertEquals("", d.gps)
+        assertEquals("—", d.victim); assertEquals("—", d.verified)
+        assertEquals("Emergency report filed.", d.description)
     }
 
-    @Test fun anAcknowledgedReportReadsAsPending() {
-        val d = ReportCardFormat.detail(report("r", "acknowledged"), "t")
-        assertTrue(d.message.contains("Status: Pending"))
+    @Test fun anAcknowledgedReportShowsItsRealStatus() {
+        assertEquals("Acknowledged", ReportCardFormat.detailCard(report("r", "acknowledged"), "t", "e").status)
     }
 }

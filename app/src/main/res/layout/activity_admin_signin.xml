@@ -3,252 +3,160 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#FFFFFF"
-    android:fillViewport="true">
+    android:background="@drawable/bg_auth"
+    android:fillViewport="true"
+    android:overScrollMode="never"
+    android:scrollbars="none">
 
-    <androidx.constraintlayout.widget.ConstraintLayout
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:padding="24dp">
+        android:gravity="center_horizontal"
+        android:minHeight="640dp"
+        android:orientation="vertical"
+        android:paddingHorizontal="32dp"
+        android:paddingVertical="48dp">
 
         <ImageView
             android:id="@+id/ivAdminLogo"
-            android:layout_width="120dp"
-            android:layout_height="120dp"
-            android:layout_marginTop="12dp"
+            android:layout_width="88dp"
+            android:layout_height="88dp"
             android:contentDescription="@string/resqlink_logo_description"
             android:scaleType="fitCenter"
-            android:src="@drawable/resqlink_logo"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent" />
+            android:src="@drawable/logo_resqlink" />
 
         <TextView
-            android:id="@+id/tvAdminTagline"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:text="Rescue Within Reach — Even Offline"
-            android:textColor="#333333"
-            android:textSize="16sp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/ivAdminLogo" />
+            android:layout_marginBottom="36dp"
+            android:text="ResQLink"
+            android:textColor="@android:color/white"
+            android:textSize="34sp"
+            android:textStyle="bold" />
 
         <TextView
-            android:id="@+id/tvAdminBadge"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:background="@drawable/bg_badge_red"
-            android:letterSpacing="0.08"
-            android:paddingStart="12dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="12dp"
-            android:paddingBottom="3dp"
-            android:text="ADMIN PORTAL"
-            android:textColor="#FFFFFF"
-            android:textSize="10sp"
-            android:textStyle="bold"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvAdminTagline" />
-
-        <androidx.constraintlayout.widget.Guideline
-            android:id="@+id/guidelineContent"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            app:layout_constraintGuide_begin="212dp" />
-
-        <TextView
-            android:id="@+id/tvAdminEmailLabel"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="@string/label_email_or_phone"
-            android:textColor="#333333"
-            android:textSize="14sp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/guidelineContent" />
+            android:layout_marginTop="0dp"
+            android:text="Email or Phone Number"
+            android:textColor="@android:color/white"
+            android:textSize="12sp" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilAdminEmail"
             style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="4dp"
-            app:boxBackgroundColor="#F5F5F5"
-            app:boxStrokeColor="#D32F2F"
-            app:boxStrokeWidth="0.5dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:boxBackgroundColor="@color/auth_field"
+            app:boxCornerRadiusBottomEnd="8dp"
+            app:boxCornerRadiusBottomStart="8dp"
+            app:boxCornerRadiusTopEnd="8dp"
+            app:boxCornerRadiusTopStart="8dp"
+            app:boxStrokeWidth="0dp"
+            app:boxStrokeWidthFocused="0dp"
             app:hintEnabled="false"
-            app:layout_constraintTop_toBottomOf="@id/tvAdminEmailLabel"
             app:startIconDrawable="@drawable/email_icon"
-            app:startIconTint="#D32F2F">
+            app:startIconTint="@color/auth_red">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etAdminEmail"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center_vertical"
-                android:hint="@string/hint_enter_email"
+                android:layout_height="52dp"
+                android:hint="Enter your email"
                 android:inputType="textEmailAddress"
-                android:paddingStart="8dp"
-                android:textSize="15sp" />
+                android:textColor="#222222"
+                android:textColorHint="@color/auth_muted"
+                android:textSize="13sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
         <TextView
-            android:id="@+id/tvAdminPasswordLabel"
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="@string/label_password"
-            android:textColor="#333333"
-            android:textSize="14sp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tilAdminEmail" />
+            android:text="Password"
+            android:textColor="@android:color/white"
+            android:textSize="12sp" />
 
         <com.google.android.material.textfield.TextInputLayout
             android:id="@+id/tilAdminPassword"
             style="@style/Widget.MaterialComponents.TextInputLayout.OutlinedBox"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="4dp"
-            app:boxBackgroundColor="#F5F5F5"
-            app:boxStrokeColor="#D32F2F"
-            app:boxStrokeWidth="0.5dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            app:boxBackgroundColor="@color/auth_field"
+            app:boxCornerRadiusBottomEnd="8dp"
+            app:boxCornerRadiusBottomStart="8dp"
+            app:boxCornerRadiusTopEnd="8dp"
+            app:boxCornerRadiusTopStart="8dp"
+            app:boxStrokeWidth="0dp"
+            app:boxStrokeWidthFocused="0dp"
             app:hintEnabled="false"
-            app:layout_constraintTop_toBottomOf="@id/tvAdminPasswordLabel"
-            app:passwordToggleEnabled="true"
             app:startIconDrawable="@drawable/password_icon"
-            app:startIconTint="#D32F2F">
+            app:startIconTint="@color/auth_red"
+            app:endIconMode="password_toggle"
+            app:endIconTint="@color/auth_muted">
 
             <com.google.android.material.textfield.TextInputEditText
                 android:id="@+id/etAdminPassword"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:gravity="center_vertical"
-                android:hint="@string/hint_enter_password"
+                android:layout_height="52dp"
+                android:hint="Enter your password"
                 android:inputType="textPassword"
-                android:paddingStart="8dp"
-                android:textSize="15sp" />
+                android:textColor="#222222"
+                android:textColorHint="@color/auth_muted"
+                android:textSize="13sp" />
         </com.google.android.material.textfield.TextInputLayout>
 
-        <CheckBox
-            android:id="@+id/cbAdminKeepSignedIn"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:text="@string/check_keep_signed_in"
-            android:textColor="#888888"
-            android:textSize="13sp"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tilAdminPassword" />
+            android:layout_marginTop="10dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <TextView
-            android:id="@+id/tvAdminForgotPassword"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/btn_forgot_password"
-            android:textColor="#D32F2F"
-            android:textSize="13sp"
-            app:layout_constraintBottom_toBottomOf="@id/cbAdminKeepSignedIn"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintTop_toTopOf="@id/cbAdminKeepSignedIn" />
+            <CheckBox
+                android:id="@+id/cbAdminKeepSignedIn"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:buttonTint="@color/auth_red"
+                android:text="Keep me signed in"
+                android:textColor="@color/auth_muted"
+                android:textSize="11sp" />
+
+            <TextView
+                android:id="@+id/tvAdminForgotPassword"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:padding="6dp"
+                android:text="Forgot password"
+                android:textColor="#E04545"
+                android:textSize="11sp" />
+        </LinearLayout>
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/btnAdminSignIn"
             android:layout_width="match_parent"
-            android:layout_height="56dp"
-            android:layout_marginTop="32dp"
-            android:backgroundTint="#D32F2F"
-            android:text="@string/btn_sign_in"
-            android:textColor="#FFFFFF"
-            android:textSize="16sp"
+            android:layout_height="52dp"
+            android:layout_marginTop="16dp"
+            android:backgroundTint="@color/auth_red"
+            android:text="Sign in"
+            android:textAllCaps="false"
+            android:textColor="@android:color/white"
+            android:textSize="14sp"
             android:textStyle="bold"
-            app:cornerRadius="8dp"
-            app:layout_constraintTop_toBottomOf="@id/cbAdminKeepSignedIn" />
+            app:cornerRadius="8dp" />
 
         <TextView
-            android:id="@+id/tvAdminConnectWith"
+            android:id="@+id/tvAdminSignUp"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="32dp"
-            android:text="@string/label_connect_with"
-            android:textColor="#888888"
-            android:textSize="14sp"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/btnAdminSignIn" />
+            android:layout_marginTop="28dp"
+            android:padding="8dp"
+            android:text="Don't have an account? Sign up"
+            android:textColor="@android:color/white"
+            android:textSize="12sp" />
 
-        <LinearLayout
-            android:id="@+id/llAdminSocial"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:orientation="horizontal"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/tvAdminConnectWith">
-
-            <ImageButton
-                android:id="@+id/btnAdminFacebook"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/desc_facebook"
-                android:scaleType="fitCenter"
-                android:src="@drawable/facebook_icon" />
-
-            <ImageButton
-                android:id="@+id/btnAdminGoogle"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="16dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/desc_google"
-                android:scaleType="fitCenter"
-                android:src="@drawable/google_icon" />
-
-            <ImageButton
-                android:id="@+id/btnAdminApple"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="16dp"
-                android:background="@android:color/transparent"
-                android:contentDescription="@string/desc_apple"
-                android:scaleType="fitCenter"
-                android:src="@drawable/apple_icon" />
-        </LinearLayout>
-
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
-            android:layout_marginBottom="16dp"
-            android:orientation="horizontal"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toEndOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toBottomOf="@id/llAdminSocial"
-            app:layout_constraintVertical_bias="1.0">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/label_no_account"
-                android:textColor="#888888"
-                android:textSize="14sp" />
-
-            <TextView
-                android:id="@+id/tvAdminSignUp"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/btn_sign_up_here"
-                android:textColor="#D32F2F"
-                android:textSize="14sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-    </androidx.constraintlayout.widget.ConstraintLayout>
+    </LinearLayout>
 </ScrollView>

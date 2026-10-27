@@ -2,6 +2,17 @@ package com.rescuecircle.ui.admin
 
 import com.rescuecircle.routing.graph.PlaceLabel
 import android.app.AlertDialog
+import android.app.Dialog
+import android.graphics.drawable.ColorDrawable
+import android.text.format.DateUtils
+import android.view.ViewGroup
+import android.view.Window
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.DrawableCompat
+import com.rescuecircle.databinding.DialogReportDetailBinding
+import com.rescuecircle.map.MapConfig
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.overlay.Marker
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -342,7 +353,7 @@ class AdminReportsActivity : AppCompatActivity() {
         loadJob = lifecycleScope.launch {
             try {
                 val now = System.currentTimeMillis()
-                loaded = repository.getReports(currentFilter).filterNot { it.isExpired(now) }
+                loaded = AdminScope.filter(this@AdminReportsActivity, repository.getReports(currentFilter)).filterNot { it.isExpired(now) }
                 b.reportsLoading.visibility = View.GONE
                 showReports()
             } catch (e: Exception) {
@@ -352,23 +363,64 @@ class AdminReportsActivity : AppCompatActivity() {
         }
     }
 
-    // ── Detail dialog ─────────────────────────────────────────────────────────
+    // ── Details card ──────────────────────────────────────────────────────────
+    /** The report's details in a floating, see-through card over the list; Track and the actions hand off from it. */
     private fun showReportDetail(r: Report) {
-        val dateStr = SimpleDateFormat("MMM d, yyyy HH:mm", Locale.getDefault()).format(Date(r.timestamp))
+        val v = DialogReportDetailBinding.inflate(layoutInflater)
+        val dateStr = SimpleDateFormat("MMM d, yyyy, h:mm a", Locale.getDefault()).format(Date(r.timestamp))
+        val ago = DateUtils.getRelativeTimeSpanString(r.timestamp, System.currentTimeMillis(), DateUtils.MINUTE_IN_MILLIS).toString()
+        val card = ReportCardFormat.detailCard(r, dateStr, ago)
+        v.tvHeading.text = card.heading; v.tvTitle.text = card.title
+        v.tvVictim.text = card.victim; v.tvAgency.text = card.agency
+        v.tvReported.text = card.reported; v.tvElapsed.text = card.elapsed
+        v.tvStatus.text = card.status; v.tvVerified.text = card.verified
+        v.tvPlace.text = card.place; v.tvGps.text = card.gps
+        v.tvDescription.text = card.description
         val barangays = CoverageArea.barangays(this)
-        val (title, message) = ReportCardFormat.detail(r, dateStr, barangays = barangays)
-        val dialog = AlertDialog.Builder(this).setTitle(title).setMessage(message)
-            .setPositiveButton("Track") { _, _ -> startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", r.id)) }
-            .setNeutralButton("Verify / Actions") { _, _ -> showActions(r) }
-            .setNegativeButton("Close", null).show()
-        // The nearest station arrives after the dialog is up; it is left out when offline or on error.
+        v.tvBarangay.text = ReportCardFormat.barangayLine(r, barangays).trim()
+        v.tvBarangay.visibility = if (v.tvBarangay.text.isEmpty()) View.GONE else View.VISIBLE
+
+        val dialog = Dialog(this).apply {
+            requestWindowFeature(Window.FEATURE_NO_TITLE)
+            setContentView(v.root)
+            window?.setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            window?.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            window?.setDimAmount(0.45f)
+        }
+        val track = { dialog.dismiss(); startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", r.id)) }
+        v.btnClose.setOnClickListener { dialog.dismiss() }
+        v.btnTrack.setOnClickListener { track() }
+        v.btnExpand.setOnClickListener { track() }
+        v.btnActions.setOnClickListener { dialog.dismiss(); showActions(r) }
+
+        val lat = r.latitude; val lon = r.longitude
+        if (!r.hasLocation || lat == null || lon == null) {
+            v.mapBox.visibility = View.GONE
+        } else {
+            val at = GeoPoint(lat, lon)
+            v.detailMap.apply {
+                setTileSource(MapConfig.tileSource)
+                MapConfig.addAttribution(this)
+                controller.setZoom(17.0); controller.setCenter(at)
+                overlays.add(Marker(this).apply {
+                    position = at; setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+                    icon = ContextCompat.getDrawable(context, R.drawable.ic_location)?.mutate()?.also { DrawableCompat.setTint(it, 0xFFC21111.toInt()) }
+                })
+                setOnTouchListener { _, _ -> true }   // a preview: the expand button opens the live map
+                onResume()
+            }
+            dialog.setOnDismissListener { v.detailMap.onDetach() }
+        }
+        dialog.show()
+
+        // The nearest station arrives after the card is up; it is left out when offline or on error.
         if (!r.hasLocation) return
         lifecycleScope.launch {
             val centers = centers ?: try {
                 withTimeoutOrNull(4000) { commandCenters.all() }?.also { centers = it }
             } catch (e: Exception) { null } ?: return@launch
             val nearest = CommandCenters.nearest(centers, r, barangays) ?: return@launch
-            if (dialog.isShowing) dialog.setMessage(ReportCardFormat.detail(r, dateStr, nearest, barangays).message)
+            if (dialog.isShowing) { v.tvNearest.text = "Nearest station: ${nearest.label}"; v.tvNearest.visibility = View.VISIBLE }
         }
     }
 

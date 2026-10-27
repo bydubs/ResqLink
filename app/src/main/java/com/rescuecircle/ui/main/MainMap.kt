@@ -6,6 +6,7 @@ import android.graphics.DashPathEffect
 import android.view.MotionEvent
 import android.view.ViewGroup
 import androidx.core.content.ContextCompat
+import com.rescuecircle.R
 import com.rescuecircle.map.MapConfig
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
@@ -61,7 +62,8 @@ class MainMap(
     fun showMe(lat: Double, lon: Double) {
         val marker = myMarker ?: Marker(map).apply {
             title = "You — ${displayName()}"
-            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            icon = ContextCompat.getDrawable(context, R.drawable.dot_map_me)
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             map.overlays.add(this)
         }.also { myMarker = it }
         marker.position = GeoPoint(lat, lon)
@@ -131,4 +133,7 @@ class MainMap(
     }
 
     fun focusOn(lat: Double, lon: Double) = map.controller.animateTo(GeoPoint(lat, lon))
+
+    /** Brings the map back to ([lat], [lon]) at street zoom, wherever it was panned or zoomed to. */
+    fun recenter(lat: Double, lon: Double) { map.controller.animateTo(GeoPoint(lat, lon), 17.0, 600L) }
 }

@@ -20,6 +20,7 @@ class RegisterActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_register)
 
+        findViewById<View>(R.id.tvTerms).setOnClickListener { startActivity(Intent(this, TermsActivity::class.java)) }
         findViewById<MaterialButton>(R.id.btnNewUser).setOnClickListener {
             startActivity(Intent(this, LoginActivity::class.java))
         }

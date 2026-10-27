@@ -2,12 +2,16 @@ package com.rescuecircle.ui.admin
 
 import com.rescuecircle.routing.graph.PlaceLabel
 import android.content.Intent
+import android.net.Uri
 import android.graphics.Color
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.view.View
+import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.view.ContextThemeWrapper
+import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.location.LocationServices
 import com.rescuecircle.R
@@ -54,11 +58,13 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         const val WALK_MODE_REARM_M = 30.0
         /** Cards visible at once in the incident list; more scroll. */
         const val VISIBLE_PICKER_CARDS = 3
+        /** Menu entry for Statistics, which is not one of the bottom tabs. */
+        const val MENU_STATISTICS = 1000
     }
     private lateinit var b: ActivityAdminTrackingBinding
 
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
-    private val incidentLoader by lazy { IncidentLoader(repository) }
+    private val incidentLoader by lazy { IncidentLoader(repository, visibleNow = { AdminScope.visible(this) }) }
     private val routeFetcher by lazy { RouteFetcher(RoutingService.create(applicationContext)) }
     private val live by lazy { LiveIncidentLocation(repository, lifecycleScope) }
     private lateinit var gps: AdminGps
@@ -91,6 +97,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // empty result isn't retried on every location update. Selecting the incident again retries.
     private var autoRouteKey: String? = null
 
+    /** True while the map fills the screen (the Figma "map expanded" frame). */
+    private var mapExpanded = false
+
     private var adminUpdatesStarted = false
     // Where the responder was when the list was last ordered nearest-first, so small GPS jitter
     // doesn't keep reshuffling the cards
@@ -120,7 +129,6 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         setupMap()
         b.pickerScroll.claimListDrags()
         setupButtons()
-        setupBottomNav()
         ensureLocationReady()
         // Clear placeholders immediately so "Jessica Smith" never shows
         clearDetailCard()
@@ -224,8 +232,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.tvTrackMeta.text     = "Select an active incident above"
         b.tvTrackUnit.text     = "—"
         b.tvTrackEta.text      = "—"
+        b.etaChip.visibility   = View.GONE
         b.tvTrackDist.text     = "—"
         b.tvIncidentAddress.text = ""
+        updateCallRow()
     }
 
     /** Nothing selected: no card highlighted, empty detail card, no route or pin on the map. */
@@ -303,10 +313,12 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.tvSelectedLabel.text = item.selectedLabel()
         b.tvTrackName.text = item.title
         b.tvTrackMeta.text = item.metaText(System.currentTimeMillis())
-        b.tvTrackUnit.text = item.unit.take(8).ifBlank { "—" }
+        b.tvTrackUnit.text = item.unit.ifBlank { "—" }
         b.tvTrackEta.text  = "—"
+        b.etaChip.visibility = View.GONE
         b.tvTrackDist.text = "—"
         b.tvIncidentAddress.text = item.address
+        updateCallRow()
 
         // Update destination on map only when we have valid coordinates
         if (item.lat != 0.0 && item.lon != 0.0) {
@@ -392,6 +404,69 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         }
 
         b.btnRespondNow.setOnClickListener { respondNow() }
+
+        b.btnTrkBack.setOnClickListener { finish() }
+        b.btnTrkMenu.setOnClickListener { showMenu() }
+        b.btnExpandMap.setOnClickListener { setMapExpanded(!mapExpanded) }
+        b.btnZoomIn.setOnClickListener { b.trackingMapView.controller.zoomIn() }
+        b.btnZoomOut.setOnClickListener { b.trackingMapView.controller.zoomOut() }
+        b.btnLocateMe.setOnClickListener {
+            if (gps.hasFix) b.trackingMapView.controller.animateTo(GeoPoint(gps.lat, gps.lon))
+            else showMessage("Your position isn't known yet")
+        }
+        b.btnCallReporter.setOnClickListener {
+            val number = incidents.getOrNull(selectedIdx)?.victimContact?.takeIf { it.isNotBlank() } ?: return@setOnClickListener
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
+        }
+        // Back first closes the expanded map, then leaves the screen
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                if (mapExpanded) setMapExpanded(false) else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
+            }
+        })
+    }
+
+    /** The map fills the screen above the figures (header, list and request card hide), or goes back. */
+    private fun setMapExpanded(on: Boolean) {
+        mapExpanded = on
+        val gone = if (on) View.GONE else View.VISIBLE
+        b.trkHeader.visibility = gone
+        b.trkListBox.visibility = gone
+        b.trkRequestCard.visibility = gone
+        b.mapContainer.layoutParams = b.mapContainer.layoutParams.apply {
+            height = if (on) (resources.displayMetrics.heightPixels * 0.62).toInt() else (260 * resources.displayMetrics.density).toInt()
+        }
+        b.btnExpandMap.setImageResource(if (on) R.drawable.ic_trk_collapse else R.drawable.ic_trk_expand)
+        val tools = if (on) View.VISIBLE else View.GONE
+        listOf(b.btnZoomIn, b.btnZoomOut, b.btnLocateMe).forEach { it.visibility = tools }
+        b.trkBottom.setBackgroundResource(if (on) R.drawable.bg_trk_sheet else 0)
+        b.root.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, if (on) R.color.dash_navy else R.color.dash_bg))
+        updateCallRow()
+        b.trackingMapView.post { b.trackingMapView.invalidate() }
+    }
+
+    /** The request's name, number and call button, shown above the figures only while the map is expanded. */
+    private fun updateCallRow() {
+        val item = incidents.getOrNull(selectedIdx)
+        b.trkCallRow.visibility = if (mapExpanded && item != null) View.VISIBLE else View.GONE
+        b.tvSheetName.text = item?.userName.orEmpty()
+        b.tvSheetPhone.text = item?.victimContact.orEmpty()
+        b.btnCallReporter.visibility = if (item?.victimContact?.isNotBlank() == true) View.VISIBLE else View.GONE
+    }
+
+    /** The bottom tabs are gone from this screen, so the header menu leads to the other admin screens. */
+    private fun showMenu() {
+        val menu = PopupMenu(ContextThemeWrapper(this, R.style.ThemeOverlay_RescueCircle_DashMenu), b.btnTrkMenu)
+        menu.menu.add(0, AdminTab.HOME.menuId, 0, "Home")
+        menu.menu.add(0, AdminTab.REPORTS.menuId, 1, "Reports")
+        menu.menu.add(0, MENU_STATISTICS, 2, "Statistics")
+        menu.menu.add(0, AdminTab.SETTINGS.menuId, 3, "Settings")
+        menu.setOnMenuItemClickListener {
+            if (it.itemId == MENU_STATISTICS) startActivity(Intent(this, AdminStatisticsActivity::class.java))
+            else AdminTabNavigator.switchTo(this, AdminTab.TRACKING, it.itemId)
+            true
+        }
+        menu.show()
     }
 
     private fun respondNow() {
@@ -593,6 +668,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private fun showRouteFigures(route: com.rescuecircle.model.RouteResult?) {
         route ?: return
         b.tvTrackEta.text  = RouteFormat.formatDuration(route.durationSec)
+        b.etaChip.visibility = View.VISIBLE
         b.tvTrackDist.text = RouteFormat.formatDistance(route.distanceM)
         shownSteps = route.steps
         b.tvRouteSteps.visibility = if (shownSteps.isEmpty()) View.GONE else View.VISIBLE
@@ -675,10 +751,5 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         super.onDestroy()
         gps.stop()
         live.stop()
-    }
-
-    private fun setupBottomNav() {
-        b.adminBottomNav.selectedItemId = R.id.admin_nav_tracking
-        b.adminBottomNav.setOnItemSelectedListener { AdminTabNavigator.switchTo(this, AdminTab.TRACKING, it.itemId) }
     }
 }

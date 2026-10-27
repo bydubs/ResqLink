@@ -31,4 +31,12 @@
     <color name="home_gear">#62748E</color>
     <color name="user_header">#17202B</color>
     <color name="user_label">#686868</color>
+    <color name="auth_red">#B20F0F</color>
+    <color name="auth_field">#F5F1F3</color>
+    <color name="auth_muted">#8A8F9A</color>
+    <color name="about_panel">#21252E</color>
+    <!-- Admin Live Tracking -->
+    <color name="trk_tile">#1B212B</color>
+    <color name="trk_card">#EBEBEB</color>
+    <color name="trk_muted">#7C8696</color>
 </resources>

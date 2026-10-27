@@ -31,8 +31,9 @@ class AdminSelectDepartmentActivity : AppCompatActivity() {
 
         cards.forEach { (card, pair) ->
             card.setOnClickListener {
-                // Clear all checks
-                cards.values.forEach { it.first.visibility = View.GONE }
+                // Clear all checks and highlights
+                cards.forEach { (c, v) -> v.first.visibility = View.GONE; c.setBackgroundResource(R.drawable.bg_report_option) }
+                card.setBackgroundResource(R.drawable.bg_report_option_selected)
                 
                 // Select this one
                 pair.first.visibility = View.VISIBLE

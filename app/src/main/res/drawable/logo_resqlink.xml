@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The ResQLink mark for dark backgrounds: the PNG's plus is transparent, so it goes dark on navy. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path
+        android:fillColor="#C62828"
+        android:pathData="M20,6C13.4,6 8,11.4 8,18c0,9 12,24 12,24s12,-15 12,-24c0,-6.6 -5.4,-12 -12,-12z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M18.5,11h3v5.5h5.5v3h-5.5v5.5h-3v-5.5h-5.5v-3h5.5z" />
+    <path
+        android:fillColor="#5C7CDC"
+        android:pathData="M30.5,15.3m-1.4,0a1.4,1.4 0 1,0 2.8,0a1.4,1.4 0 1,0 -2.8,0" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30.5,10.5a4.8,4.8 0 0 1 4.8,4.8"
+        android:strokeColor="#5C7CDC"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30.5,6a9.3,9.3 0 0 1 9.3,9.3"
+        android:strokeColor="#5C7CDC"
+        android:strokeLineCap="round"
+        android:strokeWidth="2" />
+</vector>

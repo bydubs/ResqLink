@@ -3,6 +3,7 @@ package com.rescuecircle.ui
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import androidx.appcompat.app.AppCompatActivity
 import com.google.android.material.button.MaterialButton
 import com.google.firebase.auth.FirebaseAuth
@@ -39,6 +40,7 @@ class SplashActivity : AppCompatActivity() {
     private fun showGetStarted() {
         setContentView(R.layout.activity_splash)
 
+        findViewById<View>(R.id.tvTerms).setOnClickListener { startActivity(Intent(this, TermsActivity::class.java)) }
         findViewById<MaterialButton>(R.id.btnGetStarted).setOnClickListener {
             startActivity(Intent(this, RegisterActivity::class.java))
         }

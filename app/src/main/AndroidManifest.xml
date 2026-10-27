@@ -80,6 +80,9 @@
         <!-- ── HOTLINES & REPORTS ────────────────────────── -->
         <activity android:name=".ui.HotlinesActivity" android:exported="false" />
         <activity android:name=".ui.ReportIncidentActivity" android:exported="false" />
+        <activity android:name=".ui.PickLocationActivity" android:exported="false" />
+        <activity android:name=".ui.AboutActivity" android:exported="false" />
+        <activity android:name=".ui.TermsActivity" android:exported="false" />
 
         <!-- ── SOS DEEP-LINK: rescuecircle://sos?name=...&lat=...&lon=... -->
         <!-- Tapped from SMS links when user sent SOS offline               -->

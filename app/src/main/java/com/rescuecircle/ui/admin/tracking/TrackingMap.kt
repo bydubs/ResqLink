@@ -24,12 +24,12 @@ class TrackingMap(private val map: MapView, private val context: Context) {
     /** Puts (or moves) the responder's own pin. */
     fun showAdmin(lat: Double, lon: Double) {
         val marker = adminMarker ?: Marker(map).apply {
-            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             title = "Admin (You)"
             map.overlays.add(this)
         }.also { adminMarker = it }
         marker.position = GeoPoint(lat, lon)
-        marker.icon = ContextCompat.getDrawable(context, android.R.drawable.ic_menu_mylocation)
+        marker.icon = ContextCompat.getDrawable(context, R.drawable.dot_map_me)
         map.invalidate()
     }
 

@@ -3,7 +3,9 @@ package com.rescuecircle.ui.admin.navigation
 import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
-import android.graphics.drawable.Drawable
+import androidx.core.content.ContextCompat
+import androidx.core.graphics.drawable.toBitmap
+import com.rescuecircle.R
 import android.view.MotionEvent
 import org.osmdroid.events.MapListener
 import org.osmdroid.events.ScrollEvent
@@ -43,19 +45,19 @@ class NavMap(private val map: MapView) {
         })
     }
 
-    private var iconBase: Drawable? = null
+    /** The unscaled pin images; [scalePins] resizes each from its own, so one pin never takes the other's look. */
+    private var adminBase: Bitmap? = null
+    private var destBase: Bitmap? = null
 
     /** Resizes the pins with the zoom level so they stay small when zoomed out and clear when zoomed in. */
     fun scalePins() {
         val res = map.resources
-        val base = iconBase ?: (adminMarker?.icon ?: return).also { iconBase = it }
-        val bmp = (base as? BitmapDrawable)?.bitmap ?: return
         val f = (2.0.pow(map.zoomLevelDouble - 17.0)).coerceIn(0.35, 1.2).toFloat() / TILT_SCALE * 1.2f
-        val w = (bmp.width * f).toInt().coerceAtLeast(8)
-        val h = (bmp.height * f).toInt().coerceAtLeast(8)
-        val d = BitmapDrawable(res, Bitmap.createScaledBitmap(bmp, w, h, true))
-        adminMarker?.icon = d
-        destMarker?.icon = d
+        fun scaled(bmp: Bitmap?) = bmp?.let {
+            BitmapDrawable(res, Bitmap.createScaledBitmap(it, (it.width * f).toInt().coerceAtLeast(8), (it.height * f).toInt().coerceAtLeast(8), true))
+        }
+        scaled(adminBase)?.let { adminMarker?.icon = it }
+        scaled(destBase)?.let { destMarker?.icon = it }
         map.invalidate()
     }
 
@@ -103,6 +105,8 @@ class NavMap(private val map: MapView) {
             title = "You"
         }
         map.overlays.add(adminMarker)
+        destBase = (destMarker?.icon as? BitmapDrawable)?.bitmap
+        adminBase = ContextCompat.getDrawable(map.context, R.drawable.dot_map_me)?.toBitmap()
 
         map.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = false

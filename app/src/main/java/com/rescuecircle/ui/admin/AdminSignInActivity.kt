@@ -83,8 +83,5 @@ class AdminSignInActivity : AppCompatActivity() {
             startActivity(Intent(this, AdminCreateAccountActivity::class.java))
         }
 
-        b.btnAdminFacebook.setOnClickListener { Toast.makeText(this, "Coming soon", Toast.LENGTH_SHORT).show() }
-        b.btnAdminGoogle.setOnClickListener   { Toast.makeText(this, "Coming soon", Toast.LENGTH_SHORT).show() }
-        b.btnAdminApple.setOnClickListener    { Toast.makeText(this, "Coming soon", Toast.LENGTH_SHORT).show() }
     }
 }

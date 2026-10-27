@@ -102,14 +102,26 @@ class StatisticsTest {
         assertNull(Areas.nearBorder(areas, 14.55, 121.0990))          // about 108 m away
     }
 
-    @Test fun detailWarnsNearBorderUnlessAdminSetTheBarangay() {
+    @Test fun barangayLineWarnsNearBorderUnlessAdminSetTheBarangay() {
         val areas = listOf(west, east)
         val near = at(14.55, 121.0997)
-        val warned = com.rescuecircle.ui.admin.reports.ReportCardFormat.detail(near, "now", barangays = areas).message
+        val fmt = com.rescuecircle.ui.admin.reports.ReportCardFormat
+        val warned = fmt.barangayLine(near, areas)
         assertEquals(true, warned.contains("Barangay: West")); assertEquals(true, warned.contains("from East"))
-        val set = com.rescuecircle.ui.admin.reports.ReportCardFormat.detail(near.copy(barangay = "East"), "now", barangays = areas).message
+        val set = fmt.barangayLine(near.copy(barangay = "East"), areas)
         assertEquals(true, set.contains("Barangay: East (set by admin)")); assertEquals(false, set.contains("GPS may be off"))
-        assertEquals(false, com.rescuecircle.ui.admin.reports.ReportCardFormat.detail(near, "now").message.contains("Barangay"))
+        assertEquals("", fmt.barangayLine(near, emptyList()))
+    }
+
+    @Test fun anAdminWithABarangaySeesItsOwnAndTheOutsideCoverageOnes() {
+        val areas = listOf(west, east)
+        val inWest = at(14.55, 121.05); val inEast = at(14.55, 121.15); val outside = at(14.0, 120.0)
+        assertEquals(true, Areas.visibleTo("West", areas, inWest))
+        assertEquals(false, Areas.visibleTo("West", areas, inEast))        // another barangay's
+        assertEquals(true, Areas.visibleTo("West", areas, outside))        // nobody's: stays visible
+        assertEquals(true, Areas.visibleTo("west", areas, inWest))         // case does not matter
+        assertEquals(true, Areas.visibleTo(null, areas, inEast))           // no barangay picked: everything
+        assertEquals(false, Areas.visibleTo("West", areas, inWest.copy(barangay = "East")))   // an admin's own correction wins over GPS
     }
 
     @Test fun formatShowsPercentagesAndHourRanges() {

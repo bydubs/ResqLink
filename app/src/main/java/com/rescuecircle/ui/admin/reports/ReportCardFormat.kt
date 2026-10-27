@@ -1,9 +1,9 @@
 package com.rescuecircle.ui.admin.reports
 
 import com.rescuecircle.routing.graph.PlaceLabel
+import com.rescuecircle.model.Agency
 import com.rescuecircle.model.AreaBorder
 import com.rescuecircle.model.Areas
-import com.rescuecircle.model.NearestCenter
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
 
@@ -17,8 +17,20 @@ data class CardText(
     val badgeColor: Int
 )
 
-/** What the tap-for-details dialog shows. */
-data class DetailText(val title: String, val message: String)
+/** What the floating details card shows for one report (see [ReportCardFormat.detailCard]). */
+data class DetailCard(
+    val heading: String,
+    val title: String,
+    val victim: String,
+    val agency: String,
+    val reported: String,
+    val elapsed: String,
+    val status: String,
+    val verified: String,
+    val place: String,
+    val gps: String,
+    val description: String
+)
 
 /** The wording of the Reports screen, free of Android views so it can be tested. */
 object ReportCardFormat {
@@ -37,11 +49,6 @@ object ReportCardFormat {
         if (r.verification.isVerified) " · ${r.verification.displayName}" else ""
 
     /** "Verified: …" line for the details dialog, with the admin's note when there is one. */
-    private fun verifiedLine(r: Report): String {
-        if (!r.verification.isVerified) return ""
-        val note = r.verificationNote?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: ""
-        return "Verified: ${r.verification.displayName}$note\n"
-    }
 
     /** The list row for [r]; [dateText] is its short date and [adminDepartment] the signed-in admin's unit. */
     fun card(r: Report, dateText: String, adminDepartment: String): CardText {
@@ -72,17 +79,12 @@ object ReportCardFormat {
         )
     }
 
-    /** "Nearest station: Fire Station 1 · 1.2 km (Ana, Ben)" for the details dialog, or nothing. */
-    private fun centerLine(c: NearestCenter?): String =
-        if (c == null) "" else "Nearest station: ${c.label}" +
-            (if (c.responders.isEmpty()) "" else " (${c.responders.joinToString()})") + "\n"
-
     /**
      * "Barangay: X" for the details dialog. An admin-set barangay is stated as such; otherwise it is
      * the GPS one, with a warning when a neighbour's border is close enough that GPS drift could
      * have put the report on the wrong side. Nothing when the barangay map is unavailable.
      */
-    private fun barangayLine(r: Report, areas: List<AreaBorder>): String {
+    fun barangayLine(r: Report, areas: List<AreaBorder>): String {
         if (areas.isEmpty()) return ""
         if (!r.barangay.isNullOrBlank()) return "Barangay: ${r.barangay} (set by admin)\n"
         val lat = r.latitude; val lon = r.longitude
@@ -93,23 +95,26 @@ object ReportCardFormat {
     }
 
     /**
-     * The details dialog for [r]; [dateText] is its full date and time, [nearest] the closest command
-     * center if known, [barangays] the barangay borders (empty to leave the barangay line out).
+     * The floating details card for [r]; [dateText] is its full date and time and [elapsedText] how long
+     * ago that was ("2 minutes ago"). An SOS has no victim, agency or type of its own.
      */
-    fun detail(r: Report, dateText: String, nearest: NearestCenter? = null, barangays: List<AreaBorder> = emptyList()): DetailText {
-        val locLine = if (r.hasLocation) "Loc: ${PlaceLabel.forAddress(r.address, r.latitude, r.longitude, decimals = 5)}" else "Location unavailable"
-        if (r.isSos) {
-            return DetailText(
-                title = "SOS — ${r.userName ?: "Unknown"}",
-                message = "$locLine\n${barangayLine(r, barangays)}${centerLine(nearest)}Time: $dateText\nStatus: ${r.statusOrPending.raw}\n${verifiedLine(r)}\n${r.description ?: "SOS Emergency"}"
-            )
-        }
-        // ACKNOWLEDGED is SOS-only; a report that somehow has it reads as Pending, as before.
-        val statusLabel = r.statusOrPending.takeIf { it != ReportStatus.ACKNOWLEDGED }?.displayName ?: ReportStatus.PENDING.displayName
-        return DetailText(
-            title = "${reporterName(r)} — ${r.typeLabel}",
-            message = "$locLine\n${barangayLine(r, barangays)}${centerLine(nearest)}Type: ${r.typeLabel}\nResponders: ${r.respondersLabel()}\nStatus: $statusLabel\n${verifiedLine(r)}Time: $dateText\n" +
-                "Victim: ${r.victimName ?: "—"}\nContact: ${r.victimContact ?: "—"}\n\n${r.description ?: "Emergency report filed."}"
+    fun detailCard(r: Report, dateText: String, elapsedText: String): DetailCard {
+        val agency = Agency.entries.firstOrNull { r.type in it.types }
+        val codes = r.responders.map { Agency.codeOf(it) }.distinct().ifEmpty { listOf(Agency.codeOf(r.department)) }
+        val verified = if (r.verification.isVerified)
+            r.verification.displayName + (r.verificationNote?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "") else "—"
+        return DetailCard(
+            heading = if (r.isSos) "sos request" else "incident report",
+            title = if (r.isSos) "SOS — ${r.userName ?: "Unknown"}" else agency?.blurb ?: r.typeLabel,
+            victim = if (r.isSos) r.userName?.takeIf { it.isNotBlank() } ?: "Unknown" else r.victimName?.takeIf { it.isNotBlank() } ?: "—",
+            agency = if (r.isSos) "SOS" else codes.joinToString(" · ") + " / " + r.typeLabel,
+            reported = dateText,
+            elapsed = elapsedText,
+            status = r.statusOrPending.displayName,
+            verified = verified,
+            place = if (r.hasLocation) PlaceLabel.forAddress(r.address, r.latitude, r.longitude, decimals = 5) else "Location unavailable",
+            gps = if (r.hasLocation) "GPS. ${"%.4f".format(java.util.Locale.US, r.latitude)}, ${"%.4f".format(java.util.Locale.US, r.longitude)}" else "",
+            description = r.description?.takeIf { it.isNotBlank() } ?: if (r.isSos) "SOS Emergency" else "Emergency report filed."
         )
     }
 }

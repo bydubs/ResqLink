@@ -4,7 +4,6 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
-import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityHotlinesBinding
 
 class HotlinesActivity : AppCompatActivity() {
@@ -16,32 +15,8 @@ class HotlinesActivity : AppCompatActivity() {
         binding = ActivityHotlinesBinding.inflate(layoutInflater)
         setContentView(binding.root)
 
-        setupBottomNavigation()
+        binding.btnBack.setOnClickListener { finish() }
         setupHotlineCards()
-    }
-
-    private fun setupBottomNavigation() {
-        binding.bottomNavigation.selectedItemId = R.id.nav_home
-        binding.bottomNavigation.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_home -> {
-                    startActivity(Intent(this, MainActivity::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_settings -> {
-                    startActivity(Intent(this, SettingsActivity::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_profile -> {
-                    startActivity(Intent(this, ProfileActivity::class.java))
-                    finish()
-                    true
-                }
-                else -> false
-            }
-        }
     }
 
     private fun setupHotlineCards() {
@@ -58,9 +33,9 @@ class HotlinesActivity : AppCompatActivity() {
             dialNumber("160")
         }
 
-        binding.root.findViewById<android.widget.LinearLayout>(R.id.rowDisaster)?.setOnClickListener {
-            dialNumber("911")
-        }
+        binding.rowDisaster.setOnClickListener { dialNumber("911") }
+        binding.rowRedCross.setOnClickListener { dialNumber("143") }
+        binding.rowMentalHealth.setOnClickListener { dialNumber("1800-1888-1553") }
     }
 
     private fun dialNumber(phoneNumber: String) {

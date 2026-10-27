@@ -32,6 +32,9 @@ class SettingsActivity : AppCompatActivity() {
             showTopMessage(if (isChecked) "Alert Sound ON" else "Alert Sound OFF")
         }
 
+        b.rowContact.setOnClickListener { startActivity(Intent(this, HotlinesActivity::class.java)) }
+        b.rowAbout.setOnClickListener { startActivity(Intent(this, AboutActivity::class.java)) }
+
         // Offline map
         b.rowOfflineMap.setOnClickListener { startActivity(Intent(this, OfflineMapActivity::class.java)) }
 
