@@ -24,4 +24,11 @@
     <color name="dash_muted">#90A1B9</color>
     <color name="dash_text">#17202B</color>
     <color name="dash_divider">#B8BBC0</color>
+    <!-- User Home (Figma "User Dashboard") -->
+    <color name="sos_red">#D70404</color>
+    <color name="home_muted">#718080</color>
+    <color name="home_button">#2F3741</color>
+    <color name="home_gear">#62748E</color>
+    <color name="user_header">#17202B</color>
+    <color name="user_label">#686868</color>
 </resources>

@@ -73,7 +73,7 @@ class MainActivity : AppCompatActivity() {
             startActivity(Intent(this, LoginActivity::class.java)); finish(); return
         }
 
-        homeMap = MainMap(b.mapView, b.mainScrollView, this) { prefs.getDisplayName() }
+        homeMap = MainMap(b.mapView, b.root, this) { prefs.getDisplayName() }
         permissions = PermissionFlow(this) { startLocationService() }
 
         lifecycleScope.launch {
@@ -88,7 +88,7 @@ class MainActivity : AppCompatActivity() {
         setupSosButton()
         setupReportButton()
         setupHotlinesButton()
-        setupBottomNav()
+        setupHeader()
         setupGpsReceiver()
         permissions.start()
         handleNavigationIntent(intent)
@@ -114,16 +114,11 @@ class MainActivity : AppCompatActivity() {
         try { unregisterReceiver(gpsReceiver) } catch (_: Exception) {}
     }
 
-    private fun setupBottomNav() {
-        b.bottomNavigation.selectedItemId = R.id.nav_home
-        b.bottomNavigation.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_home     -> true
-                R.id.nav_settings -> { startActivity(Intent(this, SettingsActivity::class.java)); true }
-                R.id.nav_profile  -> { startActivity(Intent(this, ProfileActivity::class.java)); true }
-                else -> false
-            }
-        }
+    /** The header: the gear opens Settings, the avatar Profile (they were the bottom tabs). */
+    private fun setupHeader() {
+        b.tvHi.text = "Hi, ${prefs.getDisplayName().substringBefore(' ')}"
+        b.btnGear.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
+        b.imgAvatar.setOnClickListener { startActivity(Intent(this, ProfileActivity::class.java)) }
     }
 
     private fun setupMap() {
@@ -236,8 +231,6 @@ class MainActivity : AppCompatActivity() {
         val last = prefs.getLastLocation()
         if (last != null) {
             homeMap.showSos(last.latitude, last.longitude)
-            // Scroll so the map section is visible
-            b.mainScrollView.post { b.mainScrollView.smoothScrollTo(0, b.cardLiveLocation.top) }
         }
 
         // Reflect SOS state instantly on the status card

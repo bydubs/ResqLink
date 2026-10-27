@@ -5,7 +5,6 @@ import android.os.Bundle
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.google.firebase.auth.FirebaseAuth
-import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityProfileBinding
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.PrefsManager
@@ -22,15 +21,14 @@ class ProfileActivity : AppCompatActivity() {
         prefs = PrefsManager(this)
         setContentView(b.root)
 
-        setupBottomNavigation()
-        
         // First load from local prefs for immediate UI
         loadProfileUI()
         
         // Then sync from Firestore to get latest updates
         syncAndRefresh()
 
-        b.btnEdit.setOnClickListener {
+        b.btnBack.setOnClickListener { finish() }
+        b.ivProfileAvatar.setOnClickListener {
             val intent = Intent(this, UserInfoActivity::class.java)
             intent.putExtra("is_edit_mode", true)
             startActivity(intent)
@@ -41,26 +39,6 @@ class ProfileActivity : AppCompatActivity() {
         super.onResume()
         loadProfileUI()
         syncAndRefresh()
-    }
-
-    private fun setupBottomNavigation() {
-        b.bottomNavigation.selectedItemId = R.id.nav_profile
-        b.bottomNavigation.setOnItemSelectedListener { item ->
-            when (item.itemId) {
-                R.id.nav_home -> {
-                    startActivity(Intent(this, MainActivity::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_settings -> {
-                    startActivity(Intent(this, SettingsActivity::class.java))
-                    finish()
-                    true
-                }
-                R.id.nav_profile -> true
-                else -> false
-            }
-        }
     }
 
     private fun syncAndRefresh() {
@@ -86,12 +64,13 @@ class ProfileActivity : AppCompatActivity() {
         // Show saved address in the subtitle, fall back to "Philippines"
         val address = prefs.getHomeAddress()
         b.tvUserLocation.text = if (address.isNotEmpty()) address else "Philippines"
-        b.tvUserId.text = "ID: ${user?.uid?.take(8) ?: "—"}"
+        b.tvEmail.text = user?.email.orEmpty().ifEmpty { "—" }
+        b.tvAge.text = prefs.getAge().ifEmpty { "—" }
         b.tvContact.text = prefs.getPhone().ifEmpty { "Not set" }
         b.tvBloodType.text = prefs.getBloodType().ifEmpty { "—" }
         b.tvAllergies.text = prefs.getAllergies().ifEmpty { "None" }
         b.tvAddress.text = address.ifEmpty { "Not set" }
         b.tvOccupation.text = prefs.getOccupation().ifEmpty { "—" }
-        b.tvEmergencyContact.text = prefs.getEmergencyNumber().ifEmpty { "Not set" }
+        b.tvEmergencyContact.text = listOf(prefs.getEmergencyName(), prefs.getEmergencyNumber()).filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "Not set" }
     }
 }
