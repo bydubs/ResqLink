@@ -33,6 +33,17 @@ object Areas {
         return if (report.hasLocation && lat != null && lon != null) nameOf(areas, lat, lon) else null
     }
 
+    /**
+     * Whether an admin assigned to [adminBarangay] should see [report]: the ones in that barangay, and the
+     * ones outside every barangay (nobody else answers for those). No assignment, no barangay map, or a
+     * report with no location, shows everything.
+     */
+    fun visibleTo(adminBarangay: String?, areas: List<AreaBorder>, report: Report): Boolean {
+        if (adminBarangay.isNullOrBlank() || areas.isEmpty()) return true
+        val b = barangayOf(areas, report) ?: return true
+        return b == OUTSIDE || b.equals(adminBarangay, ignoreCase = true)
+    }
+
     /** A GPS fix this close to another area's border could really be on the other side of it. */
     const val NEAR_BORDER_M = 50.0
 

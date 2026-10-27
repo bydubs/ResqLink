@@ -209,8 +209,8 @@ class AdminDashboardActivity : AppCompatActivity() {
         dashboardJob?.cancel()
         dashboardJob = lifecycleScope.launch {
             try {
-                allSos = repository.getAllSos()
-                allReports = repository.getAllReports()
+                allSos = AdminScope.filter(this@AdminDashboardActivity, repository.getAllSos())
+                allReports = AdminScope.filter(this@AdminDashboardActivity, repository.getAllReports())
                 renderDashboard()
                 refreshEtas()
             } catch (e: Exception) {

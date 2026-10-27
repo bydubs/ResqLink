@@ -131,6 +131,8 @@ class IncidentLoader(
     private val repository: ReportRepository,
     private val queryLimit: Int = 20,
     private val maxListed: Int = 30,
+    /** Read on every load: which reports this admin answers for (the others, in another barangay, are left out). */
+    private val visibleNow: () -> (Report) -> Boolean = { { true } },
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     /**
@@ -140,6 +142,7 @@ class IncidentLoader(
      * isn't in the list — except an incident that is already completed or has expired.
      */
     suspend fun load(forcedId: String?, dashboardLat: Double, dashboardLon: Double): List<TrackingIncident> {
+        val visible = visibleNow()
         // 1. SOS first — no orderBy to avoid a composite-index requirement
         val sos = try {
             repository.getPendingSos(limit = queryLimit)
@@ -159,7 +162,7 @@ class IncidentLoader(
 
         // Expired ones are dropped before the cap, so they can't crowd live incidents out of the list
         val now = clock()
-        var list = IncidentList.assemble(sos.filterNot { it.isExpired(now) }, reports.filterNot { it.isExpired(now) }, maxListed)
+        var list = IncidentList.assemble(sos.filter(visible).filterNot { it.isExpired(now) }, reports.filter(visible).filterNot { it.isExpired(now) }, maxListed)
 
         if (forcedId != null) {
             val moved = IncidentList.movedToFront(list, forcedId)
