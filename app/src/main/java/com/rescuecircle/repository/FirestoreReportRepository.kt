@@ -22,7 +22,10 @@ class FirestoreReportRepository(
 ) : ReportRepository {
 
     override suspend fun getReports(filter: ReportFilter): List<Report> = when (filter) {
-        ReportFilter.SOS -> fetch(Report.SOS_COLLECTION, isSos = true) { it.limit(PAGE) }
+        // Ordered in the query: a bare limit() returns the first 50 by document id, not the newest 50
+        ReportFilter.SOS -> fetch(Report.SOS_COLLECTION, isSos = true, sortClientSide = false) {
+            it.orderBy("timestamp", Query.Direction.DESCENDING).limit(PAGE)
+        }
         ReportFilter.ALL -> fetch(Report.COLLECTION, isSos = false, sortClientSide = false) {
             it.orderBy("timestamp", Query.Direction.DESCENDING).limit(PAGE)
         }
