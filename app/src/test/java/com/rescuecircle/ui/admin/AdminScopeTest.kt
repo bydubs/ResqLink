@@ -37,4 +37,21 @@ class AdminScopeTest {
         assertEquals(false, AdminScope.sees(null, areas, Agency.FIRE, crimeInEast))
         assertEquals(true, AdminScope.sees("West", areas, null, report(121.05, "crime"))) // barangay only
     }
+
+    @Test fun whatTheCommandCenterRoutesIsVisibleWhereverItHappened() {
+        val fireInEast = Report.fromMap("r", false, mapOf("latitude" to 14.55, "longitude" to 121.15, "timestamp" to 1L, "type" to "fire", "sentTo" to listOf("West")))
+        assertEquals(true, AdminScope.sees("West", areas, Agency.CRIME, fireInEast))                  // sent to my barangay
+        assertEquals(false, AdminScope.sees("East", areas, Agency.CRIME, fireInEast.copy(sentTo = emptyList())))   // not mine, not my agency
+        val assigned = fireInEast.copy(sentTo = emptyList(), assignedTo = "me")
+        assertEquals(true, AdminScope.sees("West", areas, Agency.CRIME, assigned, myUid = "me"))
+        assertEquals(false, AdminScope.sees("West", areas, Agency.CRIME, assigned, myUid = "someone-else"))
+    }
+
+    @Test fun aLabelDecidesWhichAgencySeesAnSos() {
+        val sos = report(121.05, null, sos = true)
+        assertEquals(true, AdminScope.sees("West", areas, Agency.CRIME, sos))
+        val labelled = sos.copy(label = "Medical")
+        assertEquals(true, AdminScope.sees("West", areas, Agency.MEDICAL, labelled))
+        assertEquals(false, AdminScope.sees("West", areas, Agency.CRIME, labelled))
+    }
 }

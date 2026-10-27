@@ -95,6 +95,15 @@ interface ReportRepository {
      */
     suspend fun setBarangay(report: Report, barangay: String?)
 
+    /** The Command Center hands [report] to barangay admin [adminUid] ([adminName]) to verify; null clears it. */
+    suspend fun assignTo(report: Report, adminUid: String?, adminName: String?)
+
+    /** The Command Center sends [report] to these barangays for response ([barangays] may be empty). */
+    suspend fun sendTo(report: Report, barangays: List<String>)
+
+    /** The agency the verifier labels [report] for ([label] is an agency department name), or null to clear it. */
+    suspend fun setLabel(report: Report, label: String?)
+
     /** The phone number on [userId]'s profile, or null when there is none (e.g. a relayed SOS). */
     suspend fun getUserPhone(userId: String): String?
 

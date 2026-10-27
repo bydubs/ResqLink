@@ -178,6 +178,19 @@ class FirestoreReportRepository(
         )).await()
     }
 
+    override suspend fun assignTo(report: Report, adminUid: String?, adminName: String?) {
+        db.collection(report.collection).document(report.id).update(mapOf(
+            "assignedTo" to (adminUid ?: FieldValue.delete()), "assignedName" to (adminName ?: FieldValue.delete()))).await()
+    }
+
+    override suspend fun sendTo(report: Report, barangays: List<String>) {
+        db.collection(report.collection).document(report.id).update("sentTo", barangays).await()
+    }
+
+    override suspend fun setLabel(report: Report, label: String?) {
+        db.collection(report.collection).document(report.id).update("label", label ?: FieldValue.delete()).await()
+    }
+
     override suspend fun setBarangay(report: Report, barangay: String?) {
         db.collection(report.collection).document(report.id)
             .update("barangay", barangay ?: FieldValue.delete()).await()

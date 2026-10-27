@@ -40,17 +40,24 @@ object AdminScope {
 
     /**
      * The rule: an admin sees reports in their barangay (and outside every barangay) that are for their agency.
-     * An SOS has no type, so it goes to every admin of the barangay. A null barangay or agency does not narrow.
+     * An SOS has no type until it is labelled, so it goes to every admin of the barangay; what the Command Center
+     * assigned to an admin or sent to a barangay is visible to them wherever it happened. A null barangay or agency does not narrow.
      */
-    fun sees(barangay: String?, areas: List<AreaBorder>, agency: Agency?, report: Report): Boolean =
-        Areas.visibleTo(barangay, areas, report) && (agency == null || report.isSos || agency.covers(report))
+    fun sees(barangay: String?, areas: List<AreaBorder>, agency: Agency?, report: Report, myUid: String? = null): Boolean {
+        // What the Command Center handed to this admin or sent to their barangay is theirs, wherever it happened
+        if (myUid != null && report.assignedTo == myUid) return true
+        if (barangay != null && report.sentTo.any { it.equals(barangay, ignoreCase = true) }) return true
+        // An SOS has no type of its own until a verifier labels it
+        return Areas.visibleTo(barangay, areas, report) && (agency == null || (report.isSos && report.label == null) || agency.covers(report))
+    }
 
     /** Whether this admin sees a report; the barangay map is read once per call of this function. */
     fun visible(context: Context): (Report) -> Boolean {
         val mine = barangay(context); val agency = agency(context)
         if (mine == null && agency == null) return { true }
         val areas = if (mine == null) emptyList() else CoverageArea.barangays(context)
-        return { r -> sees(mine, areas, agency, r) }
+        val me = com.rescuecircle.utils.FirebaseRepository.currentUser?.uid
+        return { r -> sees(mine, areas, agency, r, me) }
     }
 
     fun filter(context: Context, reports: List<Report>): List<Report> = visible(context).let { ok -> reports.filter(ok) }

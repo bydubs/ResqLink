@@ -31,7 +31,8 @@ enum class Agency(val department: String, val code: String, val blurb: String, v
      * sent to it by name (a fire the police were also called to still reaches the police).
      */
     fun covers(report: Report): Boolean =
-        handles(report) || named(report.department) || report.responders.any { named(it) }
+        report.label?.let { named(it) }   // the verifier's label decides, whatever the type was
+            ?: (handles(report) || named(report.department) || report.responders.any { named(it) })
 
     companion object {
         /** The tag for a stored department or responder ("Fire" and "BFP" both show as "BFP"); an unknown one shows as it is, none as "—". */

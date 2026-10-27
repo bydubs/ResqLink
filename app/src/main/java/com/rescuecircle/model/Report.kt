@@ -46,8 +46,18 @@ data class Report(
     /** Only on an SOS someone saved for another person: "sms_received" or "sms_deeplink" (see [SosSource]). */
     val source: String? = null,
     /** Metres the reporter's GPS fix could be off by; null on older reports and on SOS. */
-    val accuracyM: Double? = null
+    val accuracyM: Double? = null,
+    /** The barangay admin the Command Center handed this to for verification (their uid), if any. */
+    val assignedTo: String? = null,
+    val assignedName: String? = null,
+    /** Barangays the Command Center sent it to for response (names, as in the barangay map). */
+    val sentTo: List<String> = emptyList(),
+    /** The agency the verifier labelled it for (an [Agency.department] such as "Medical"); beats its type and SOS-ness. */
+    val label: String? = null
 ) {
+    /** Handed to an admin or sent to a barangay: the Command Center is done with it. */
+    val isRouted: Boolean get() = assignedTo != null || sentTo.isNotEmpty()
+
     /** Status with the "no status yet means pending" default most screens apply. */
     val statusOrPending: ReportStatus get() = status ?: ReportStatus.PENDING
 
@@ -121,7 +131,11 @@ data class Report(
                 verifiedAt       = (data["verifiedAt"] as? Number)?.toLong(),
                 barangay         = (data["barangay"] as? String)?.takeIf { it.isNotBlank() },
                 source           = (data["source"] as? String)?.takeIf { it.isNotBlank() },
-                accuracyM        = (data["accuracy"] as? Number)?.toDouble()
+                accuracyM        = (data["accuracy"] as? Number)?.toDouble(),
+                assignedTo       = (data["assignedTo"] as? String)?.takeIf { it.isNotBlank() },
+                assignedName     = (data["assignedName"] as? String)?.takeIf { it.isNotBlank() },
+                sentTo           = (data["sentTo"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
+                label            = (data["label"] as? String)?.takeIf { it.isNotBlank() }
             )
         }
 

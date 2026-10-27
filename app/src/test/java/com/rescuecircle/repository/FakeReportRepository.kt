@@ -150,6 +150,17 @@ class FakeReportRepository(initial: List<Report> = emptyList()) : ReportReposito
         notifySubscribers()
     }
 
+    private fun change(report: Report, f: (Report) -> Report) {
+        failWith?.let { throw it }
+        val i = stored.indexOfFirst { it.id == report.id && it.isSos == report.isSos }
+        if (i >= 0) stored[i] = f(stored[i])
+        notifySubscribers()
+    }
+
+    override suspend fun assignTo(report: Report, adminUid: String?, adminName: String?) = change(report) { it.copy(assignedTo = adminUid, assignedName = adminName) }
+    override suspend fun sendTo(report: Report, barangays: List<String>) = change(report) { it.copy(sentTo = barangays) }
+    override suspend fun setLabel(report: Report, label: String?) = change(report) { it.copy(label = label) }
+
     override suspend fun setBarangay(report: Report, barangay: String?) {
         failWith?.let { throw it }
         val i = stored.indexOfFirst { it.id == report.id && it.isSos == report.isSos }
