@@ -1,6 +1,7 @@
 package com.rescuecircle.ui.report
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,6 +66,15 @@ class ReportDraftTest {
         assertEquals(14.6, r.latitude, 0.0)
         assertEquals(121.1, r.longitude, 0.0)
         assertTrue(r.address != "Unknown")
+    }
+
+    @Test fun reportCarriesTheFixAccuracyOnlyForAFreshFix() {
+        val fresh = filled().apply { setLocation(14.55, 121.05, 42f) }.toReport("uid", "Ana", lastKnown = null, nowMs = 1L)
+        assertEquals(42f, fresh.accuracy)
+        assertEquals(42f, fresh.toMap()["accuracy"])
+        val fallback = filled().toReport("uid", "Ana", lastKnown = 14.6 to 121.1, nowMs = 1L)
+        assertNull(fallback.accuracy)
+        assertFalse(fallback.toMap().containsKey("accuracy"))   // the rules reject a null accuracy
     }
 
     @Test fun reportWithNoPositionAtAllSaysUnknown() {

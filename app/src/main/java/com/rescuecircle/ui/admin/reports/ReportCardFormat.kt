@@ -87,7 +87,7 @@ object ReportCardFormat {
         if (!r.barangay.isNullOrBlank()) return "Barangay: ${r.barangay} (set by admin)\n"
         val lat = r.latitude; val lon = r.longitude
         if (!r.hasLocation || lat == null || lon == null) return ""
-        val near = Areas.nearBorder(areas, lat, lon)
+        val near = Areas.nearBorder(areas, lat, lon, maxOf(Areas.NEAR_BORDER_M, r.accuracyM ?: 0.0))
             ?.let { (other, m) -> "⚠ ${m.toInt()} m from $other: GPS may be off, confirm by call\n" }.orEmpty()
         return "Barangay: ${Areas.nameOf(areas, lat, lon)}\n$near"
     }

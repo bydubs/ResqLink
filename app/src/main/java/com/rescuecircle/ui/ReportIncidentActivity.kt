@@ -54,8 +54,8 @@ class ReportIncidentActivity : AppCompatActivity() {
         typeStep = steps.incidentTypes()
         departmentStep = steps.departments()
         showStep(1)
-        location.start { lat, lon ->
-            draft.setLocation(lat, lon)
+        location.start { lat, lon, accuracyM ->
+            draft.setLocation(lat, lon, accuracyM)
             detailsForm?.location?.text = draft.locationLabel()
         }
     }

@@ -22,6 +22,7 @@ class ReportDraft {
     var lat = 0.0
     var lon = 0.0
     var locationAcquired = false
+    var accuracyM: Float? = null
 
     /** Ticks or unticks a department; [department] follows the first one still ticked. */
     fun setResponder(value: String, checked: Boolean) {
@@ -29,8 +30,8 @@ class ReportDraft {
         if (responders.isNotEmpty()) department = responders.first()
     }
 
-    fun setLocation(latitude: Double, longitude: Double) {
-        lat = latitude; lon = longitude; locationAcquired = true
+    fun setLocation(latitude: Double, longitude: Double, accuracy: Float? = null) {
+        lat = latitude; lon = longitude; accuracyM = accuracy; locationAcquired = true
     }
 
     /** What step [step] still needs before the user can go on, or null if it is complete. */
@@ -77,6 +78,7 @@ class ReportDraft {
             description   = description.take(1000),
             latitude      = reportLat,
             longitude     = reportLon,
+            accuracy      = accuracyM.takeIf { locationAcquired },   // a last-known fallback has no known accuracy
             address       = if (hasPosition) (PlaceLabel.ofBundled(reportLat, reportLon) ?: SmsHelper.formatCoords(reportLat, reportLon)).take(200) else "Unknown",
             status        = ReportStatus.PENDING.raw,
             timestamp     = nowMs

@@ -24,6 +24,11 @@ class ReportTest {
         assertTrue(r.hasLocation)
     }
 
+    @Test fun accuracyIsReadWhenStoredAndNullOtherwise() {
+        assertEquals(35.0, Report.fromMap("r1", false, mapOf("accuracy" to 35)).accuracyM!!, 0.0)
+        assertNull(Report.fromMap("r1", false, mapOf("type" to "fire")).accuracyM)
+    }
+
     @Test fun sosUsesReasonAsDescriptionAndHasNoType() {
         val r = Report.fromMap("s1", isSos = true, data = mapOf("reason" to "Fell down", "status" to "pending"))
         assertEquals("Fell down", r.description)

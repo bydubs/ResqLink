@@ -23,7 +23,7 @@ class ReportLocationFetcher(private val context: Context) {
 
     /** [onLocation] gets each position that is taken. */
     @Suppress("MissingPermission")
-    fun start(onLocation: (lat: Double, lon: Double) -> Unit) {
+    fun start(onLocation: (lat: Double, lon: Double, accuracyM: Float) -> Unit) {
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3_000L)
             .setMaxUpdates(10)
@@ -34,7 +34,7 @@ class ReportLocationFetcher(private val context: Context) {
                 val loc = result.lastLocation ?: return
                 if (loc.accuracy <= 30f || !acquired) {
                     acquired = true
-                    onLocation(loc.latitude, loc.longitude)
+                    onLocation(loc.latitude, loc.longitude, loc.accuracy)
                 }
                 if (loc.accuracy <= 15f) client.removeLocationUpdates(this)
             }

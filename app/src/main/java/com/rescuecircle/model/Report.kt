@@ -44,7 +44,9 @@ data class Report(
     /** Barangay an admin set after asking the reporter where they are; beats the GPS position when GPS drifted. */
     val barangay: String? = null,
     /** Only on an SOS someone saved for another person: "sms_received" or "sms_deeplink" (see [SosSource]). */
-    val source: String? = null
+    val source: String? = null,
+    /** Metres the reporter's GPS fix could be off by; null on older reports and on SOS. */
+    val accuracyM: Double? = null
 ) {
     /** Status with the "no status yet means pending" default most screens apply. */
     val statusOrPending: ReportStatus get() = status ?: ReportStatus.PENDING
@@ -118,7 +120,8 @@ data class Report(
                 verifiedBy       = data["verifiedBy"] as? String,
                 verifiedAt       = (data["verifiedAt"] as? Number)?.toLong(),
                 barangay         = (data["barangay"] as? String)?.takeIf { it.isNotBlank() },
-                source           = (data["source"] as? String)?.takeIf { it.isNotBlank() }
+                source           = (data["source"] as? String)?.takeIf { it.isNotBlank() },
+                accuracyM        = (data["accuracy"] as? Number)?.toDouble()
             )
         }
 
