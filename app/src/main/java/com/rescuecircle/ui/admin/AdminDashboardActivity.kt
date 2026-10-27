@@ -321,10 +321,11 @@ class AdminDashboardActivity : AppCompatActivity() {
         val menu = androidx.appcompat.widget.PopupMenu(
             androidx.appcompat.view.ContextThemeWrapper(this, R.style.ThemeOverlay_RescueCircle_DashMenu), b.btnMenu)
         // The icons are the bottom tabs' own (Statistics has none there), tinted white for the navy menu.
-        listOf(
-            "Live tracking" to R.drawable.ic_map, "Reports" to R.drawable.ic_news,
-            "Statistics" to R.drawable.ic_stats, "Settings" to R.drawable.ic_settings
-        ).forEachIndexed { i, (title, icon) ->
+        buildList {
+            add("Live tracking" to R.drawable.ic_map); add("Reports" to R.drawable.ic_news)
+            add("Statistics" to R.drawable.ic_stats); add("Settings" to R.drawable.ic_settings)
+            if (AdminScope.isCommandCenter(this@AdminDashboardActivity)) add("Command Center" to R.drawable.ic_profile)
+        }.forEachIndexed { i, (title, icon) ->
             val white = androidx.core.graphics.drawable.DrawableCompat.wrap(
                 androidx.core.content.ContextCompat.getDrawable(this, icon)!!.mutate())
             androidx.core.graphics.drawable.DrawableCompat.setTint(white, Color.WHITE)
@@ -336,6 +337,7 @@ class AdminDashboardActivity : AppCompatActivity() {
                 0 -> AdminTrackingActivity::class.java
                 1 -> AdminReportsActivity::class.java
                 2 -> AdminStatisticsActivity::class.java
+                4 -> CommandCenterActivity::class.java
                 else -> AdminSettingsActivity::class.java
             }
             startActivity(Intent(this, screen))

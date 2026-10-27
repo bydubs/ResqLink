@@ -11,14 +11,6 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.google.firebase.auth.FirebaseAuth
 import com.rescuecircle.databinding.ActivityAdminSettingsBinding
-import com.rescuecircle.map.CoverageArea
-import com.rescuecircle.model.AdminSummary
-import com.rescuecircle.model.AreaBorder
-import com.rescuecircle.model.Areas
-import com.rescuecircle.model.CommandCenter
-import com.rescuecircle.model.CommandCenters
-import com.rescuecircle.repository.FirestoreAccountRepository
-import com.rescuecircle.repository.FirestoreCommandCenterRepository
 import com.rescuecircle.utils.FirebaseRepository
 
 class AdminSettingsActivity : AppCompatActivity() {
@@ -42,6 +34,14 @@ class AdminSettingsActivity : AppCompatActivity() {
         b.switchResponseUpdates.setOnCheckedChangeListener { _, on ->
             prefs.edit().putBoolean("response_updates", on).apply()
             Toast.makeText(this, if (on) "Response updates ON" else "Response updates OFF", Toast.LENGTH_SHORT).show()
+        }
+
+        // What the subtitles say comes from the account, not from a sample
+        b.tvAdminIdSub.text = FirebaseRepository.currentUser?.email ?: "Not signed in"
+        b.tvDepartmentSub.text = when {
+            AdminScope.isCommandCenter(this) -> "Command Center"
+            AdminScope.agency(this) != null -> AdminScope.agency(this)!!.let { if (it.code.equals(it.department, ignoreCase = true)) it.department else "${it.department} · ${it.code}" }
+            else -> "Not chosen yet"
         }
 
         // Offline map
@@ -92,7 +92,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         val commandCenter = AdminScope.isCommandCenter(this)
         b.rowManageAdmins.visibility = if (commandCenter) View.VISIBLE else View.GONE
         b.dividerManageAdmins.visibility = b.rowManageAdmins.visibility
-        b.rowManageAdmins.setOnClickListener { showAdmins() }
+        b.rowManageAdmins.setOnClickListener { startActivity(Intent(this, CommandCenterActivity::class.java)) }
 
         // Change Password
         b.rowChangePassword.setOnClickListener {
@@ -139,69 +139,5 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
 
         b.btnBack.setOnClickListener { finish() }
-    }
-
-    private val accounts by lazy { FirestoreAccountRepository() }
-
-    /** The Command Center's list of every admin; tapping one offers what can be done to it. */
-    private fun showAdmins() {
-        lifecycleScope.launch {
-            val admins = try { accounts.admins() } catch (e: Exception) {
-                Toast.makeText(this@AdminSettingsActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show(); return@launch
-            }
-            AlertDialog.Builder(this@AdminSettingsActivity).setTitle("Admins")
-                .setItems(admins.map { "${it.name}\n${it.status}" }.toTypedArray()) { _, i -> adminActions(admins[i]) }
-                .setNegativeButton("Close", null).show()
-        }
-    }
-
-    private fun adminActions(a: AdminSummary) {
-        val actions = buildList { if (!a.approved) add("Approve"); if (a.approved && !a.isCommandCenter) add("Assign barangay") }
-        if (actions.isEmpty()) { Toast.makeText(this, "${a.name} is a Command Center: nothing to change", Toast.LENGTH_SHORT).show(); return }
-        AlertDialog.Builder(this).setTitle(a.name).setItems(actions.toTypedArray()) { _, i ->
-            if (actions[i] == "Approve") approve(a) else pickBarangayFor(a)
-        }.setNegativeButton("Back") { _, _ -> showAdmins() }.show()
-    }
-
-    private fun approve(a: AdminSummary) {
-        lifecycleScope.launch {
-            try {
-                accounts.approveAdmin(a.id)
-                Toast.makeText(this@AdminSettingsActivity, "Approved ${a.name}", Toast.LENGTH_SHORT).show()
-                showAdmins()
-            } catch (e: Exception) {
-                Toast.makeText(this@AdminSettingsActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    /** One of the 10 barangays, or none (that admin then sees every report). */
-    private fun pickBarangayFor(a: AdminSummary) {
-        val areas = CoverageArea.barangays(this).sortedBy { it.name }
-        if (areas.isEmpty()) { Toast.makeText(this, "Barangay map missing", Toast.LENGTH_LONG).show(); return }
-        val names = listOf("No barangay (sees every report)") + areas.map { it.name }
-        var picked = areas.indexOfFirst { it.name == a.barangay } + 1   // 0 = none
-        AlertDialog.Builder(this).setTitle("Barangay for ${a.name}")
-            .setSingleChoiceItems(names.toTypedArray(), picked) { _, which -> picked = which }
-            .setPositiveButton("Save") { _, _ -> assign(a, areas.getOrNull(picked - 1)) }
-            .setNegativeButton("Cancel", null).show()
-    }
-
-    /** Sets the barangay on the admin's account and keeps its station (used for "nearest station") in step. */
-    private fun assign(a: AdminSummary, area: AreaBorder?) {
-        lifecycleScope.launch {
-            try {
-                accounts.assignBarangay(a.id, area?.name)
-                val centers = FirestoreCommandCenterRepository()
-                if (area == null) centers.remove(a.id)
-                else Areas.centroid(area)?.let { (lat, lon) ->
-                    centers.save(CommandCenter(a.id, CommandCenters.barangayCenterName(area.name), "", lat, lon, a.name))
-                }
-                Toast.makeText(this@AdminSettingsActivity, "Saved for ${a.name}", Toast.LENGTH_SHORT).show()
-                showAdmins()
-            } catch (e: Exception) {
-                Toast.makeText(this@AdminSettingsActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
-            }
-        }
     }
 }

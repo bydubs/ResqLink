@@ -5,13 +5,16 @@ import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
+import com.rescuecircle.R
 import com.rescuecircle.map.CoverageArea
 import com.rescuecircle.model.Areas
 import com.rescuecircle.model.Report
@@ -52,41 +55,48 @@ class AdminStatisticsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(0xFF1a1a1a.toInt())
-            setPadding(dp(16), dp(48), dp(16), dp(16))
+            setBackgroundResource(R.drawable.bg_auth)
+            setPadding(dp(16), dp(20), dp(16), dp(8))
         }
-        root.addView(text("Statistics", 20f, bold = true))
-        root.addView(text("Daily report and trends from call-back results", 12f, 0xFF888888.toInt()))
-
-        chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, dp(12), 0, dp(8)) }
-        StatsPeriod.entries.forEach { p ->
-            chips.addView(text(p.label, 13f).apply {
-                setPadding(dp(12), dp(6), dp(12), dp(6))
-                setOnClickListener { period = p; render() }
-                tag = p
+        // Header: a tiny caption, the title, and the back arrow (which also steps out of a single barangay)
+        root.addView(FrameLayout(this).apply {
+            addView(LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, 0, dp(64), 0)
+                addView(text("DAILY REPORT AND TRENDS FROM CALL-BACK RESULTS", 9f, MUTED).apply { letterSpacing = 0.1f })
+                addView(text("Statistics", 24f, bold = true))
             })
+            addView(ImageView(context).apply {
+                setImageResource(R.drawable.ic_back); setColorFilter(Color.WHITE)
+                setBackgroundResource(R.drawable.bg_user_back)
+                setPadding(dp(9), dp(9), dp(9), dp(9))
+                contentDescription = "Back"
+                setOnClickListener { onBackPressedDispatcher.onBackPressed() }
+            }, FrameLayout.LayoutParams(dp(48), dp(36), Gravity.END or Gravity.TOP))
+        })
+        root.addView(View(this).apply { setBackgroundColor(0x33FFFFFF) },
+            LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(12) })
+
+        chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        StatsPeriod.entries.forEach { p ->
+            chips.addView(chip(p.label).apply { setOnClickListener { period = p; render() }; tag = p })
         }
-        root.addView(chips)
+        root.addView(HorizontalScrollView(this).apply {
+            isHorizontalScrollBarEnabled = false; setPadding(0, dp(12), 0, dp(8)); addView(chips)
+        })
 
         // Barangay filter: All, then each barangay. Hidden when the barangay map asset is missing.
         if (areas.isNotEmpty()) {
-            areaChips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; setPadding(0, 0, 0, dp(8)) }
+            areaChips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
             (listOf<String?>(null) + areas.map { it.name }.sorted() + Areas.OUTSIDE).forEach { a ->
-                areaChips.addView(text(a ?: "All barangays", 13f).apply {
-                    setPadding(dp(12), dp(6), dp(12), dp(6))
-                    setOnClickListener { area = a; render() }
-                    tag = a
-                })
+                areaChips.addView(chip(a ?: "All barangays").apply { setOnClickListener { area = a; render() }; tag = a })
             }
-            root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; addView(areaChips) })
+            root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; setPadding(0, 0, 0, dp(8)); addView(areaChips) })
         }
 
-        body =LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         root.addView(ScrollView(this).apply { addView(body) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
-        root.addView(text("‹ Back to reports", 13f, 0xFF888888.toInt()).apply {
-            gravity = Gravity.CENTER; setPadding(0, dp(12), 0, 0); setOnClickListener { finish() }
-        })
         setContentView(root)
         // Back from a single barangay returns to the comparison of all of them; only then does it leave.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -98,7 +108,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
     }
 
     private fun load() {
-        body.removeAllViews(); body.addView(text("Loading…", 14f, 0xFF888888.toInt()))
+        body.removeAllViews(); body.addView(text("Loading…", 14f, MUTED))
         lifecycleScope.launch {
             try {
                 sos = AdminScope.filter(this@AdminStatisticsActivity, repository.getAllSos()); reports = AdminScope.filter(this@AdminStatisticsActivity, repository.getAllReports())
@@ -109,14 +119,20 @@ class AdminStatisticsActivity : AppCompatActivity() {
         }
     }
 
+    /** A pill for the time-range and barangay rows; [styleChips] colours it. */
+    private fun chip(label: String) = text(label, 12f).apply {
+        setPadding(dp(14), dp(6), dp(14), dp(6))
+        layoutParams = LinearLayout.LayoutParams(-2, -2).apply { rightMargin = dp(8) }
+    }
+
     private fun card(): LinearLayout = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat() }
+        setBackgroundResource(R.drawable.bg_stat_card)
         setPadding(dp(16), dp(14), dp(16), dp(14))
         layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10) }
     }
 
-    private fun heading(s: String) = text(s, 11f, 0xFF888888.toInt(), bold = true).apply { setPadding(0, 0, 0, dp(8)) }
+    private fun heading(s: String) = text(s, 11f, MUTED, bold = true).apply { letterSpacing = 0.06f; setPadding(0, 0, 0, dp(8)) }
 
     private fun dot(color: Int) = View(this).apply {
         background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
@@ -126,10 +142,10 @@ class AdminStatisticsActivity : AppCompatActivity() {
     /** A tile with a big number over a small caption. */
     private fun tile(value: String, caption: String, color: Int = Color.WHITE) = LinearLayout(this).apply {
         orientation = LinearLayout.VERTICAL
-        background = GradientDrawable().apply { setColor(CARD); cornerRadius = dp(14).toFloat() }
+        setBackgroundResource(R.drawable.bg_stat_card)
         setPadding(dp(14), dp(12), dp(14), dp(12))
         addView(text(value, 26f, color, bold = true))
-        addView(text(caption, 12f, 0xFF888888.toInt()))
+        addView(text(caption, 12f, MUTED))
     }
 
     private fun tileRow(vararg tiles: View) = LinearLayout(this).apply {
@@ -164,8 +180,8 @@ class AdminStatisticsActivity : AppCompatActivity() {
     private fun styleChips(row: LinearLayout, selected: Any?) {
         for (i in 0 until row.childCount) {
             val c = row.getChildAt(i) as TextView
-            c.setBackgroundResource(if (c.tag == selected) com.rescuecircle.R.drawable.bg_filter_active else com.rescuecircle.R.drawable.bg_filter_inactive)
-            c.setTextColor(if (c.tag == selected) Color.WHITE else 0xFF888888.toInt())
+            c.setBackgroundResource(if (c.tag == selected) R.drawable.bg_stat_chip_on else R.drawable.bg_stat_chip)
+            c.setTextColor(if (c.tag == selected) Color.WHITE else 0xFFD5D9E0.toInt())
         }
     }
 
@@ -177,26 +193,26 @@ class AdminStatisticsActivity : AppCompatActivity() {
             sos.filter { Areas.matches(areas, area, it) }, reports.filter { Areas.matches(areas, area, it) }, period)
         if (s.total == 0) {
             body.addView(card().apply {
-                addView(text("No SOS or reports in this period.", 14f, 0xFF888888.toInt()).apply { gravity = Gravity.CENTER })
+                addView(text("No SOS or reports in this period.", 14f, MUTED).apply { gravity = Gravity.CENTER })
             })
             return
         }
         if (area == null && areas.isNotEmpty()) {
             val rows = Statistics.byArea(areas, sos, reports, period)
             if (rows.isNotEmpty()) body.addView(card().apply {
-                addView(heading("BY BARANGAY  ·  tap one to filter"))
+                addView(heading("BY BARANGAY / TAP TO FILTER"))
                 rows.forEach { (name, st) ->
                     val rate = st.falseAlarmRate?.let { " · ${pct(it)} false" }.orEmpty()
                     addView(barRow(name + rate, st.total, rows.first().second.total, if ((st.falseAlarmRate ?: 0.0) > 0.3) RED else GREEN)
                         .apply { setOnClickListener { area = name; render() } })
                 }
-                addView(text("By GPS location, unless an admin set the barangay.", 11f, 0xFF888888.toInt()).apply { setPadding(0, dp(6), 0, 0) })
+                addView(text("By GPS location, unless an admin set the barangay.", 11f, MUTED).apply { setPadding(0, dp(6), 0, 0) })
             })
         }
-        body.addView(tileRow(tile(s.total.toString(), "Received"), tile(s.sosCount.toString(), "SOS", RED), tile(s.reportCount.toString(), "Reports", AMBER)))
+        body.addView(tileRow(tile(s.total.toString(), "Received"), tile(s.sosCount.toString(), "SOS", RED), tile(s.reportCount.toString(), "Reports", GREEN)))
         body.addView(tileRow(
-            tile(pct(s.falseAlarmRate), "False-alarm rate", if ((s.falseAlarmRate ?: 0.0) > 0.3) RED else Color.WHITE),
-            tile(pct(s.verifiedShare), "Called back", GREEN)))
+            tile(pct(s.falseAlarmRate), "False alarm", if ((s.falseAlarmRate ?: 0.0) > 0.3) RED else Color.WHITE),
+            tile(pct(s.verifiedShare), "Called back", Color.WHITE)))
 
         // Call-back results: one stacked bar, then a row per outcome.
         val outcomes = listOf(
@@ -204,7 +220,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
             Triple("No answer", s.noAnswer, AMBER), Triple("Wrong number", s.wrongNumber, 0xFF9C6ADE.toInt()),
             Triple("Not yet called", s.unverified, 0xFF666666.toInt()))
         body.addView(card().apply {
-            addView(heading("CALL-BACK RESULTS"))
+            addView(heading("CALL BACK RESULTS"))
             addView(LinearLayout(context).apply {
                 background = GradientDrawable().apply { setColor(TRACK); cornerRadius = dp(6).toFloat() }
                 clipToOutline = true
@@ -257,8 +273,8 @@ class AdminStatisticsActivity : AppCompatActivity() {
     }
 
     private companion object {
-        const val CARD = 0xFF262626.toInt()
-        const val TRACK = 0xFF333333.toInt()
+        const val MUTED = 0xFF9AA3B2.toInt()
+        const val TRACK = 0x55FFFFFF
         const val RED = 0xFFFF5A4F.toInt()
         const val GREEN = 0xFF4CAF50.toInt()
         const val AMBER = 0xFFFFB020.toInt()

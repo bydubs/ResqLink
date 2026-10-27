@@ -116,6 +116,7 @@
         <activity android:name=".ui.admin.AdminReportsActivity" android:exported="false" />
         <activity android:name=".ui.admin.AdminStatisticsActivity" android:exported="false" />
         <activity android:name=".ui.admin.AdminLiveMapActivity" android:exported="false" />
+        <activity android:name=".ui.admin.CommandCenterActivity" android:exported="false" />
         <activity android:name=".ui.admin.AdminTrackingActivity" android:exported="false" />
         <activity android:name=".ui.admin.AdminSettingsActivity" android:exported="false" />
         <activity

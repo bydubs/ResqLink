@@ -121,10 +121,11 @@
                         android:textSize="13sp" />
 
                     <TextView
+                        android:id="@+id/tvAdminIdSub"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="BFP-TGG-001"
+                        android:text=""
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -182,10 +183,11 @@
                         android:textSize="13sp" />
 
                     <TextView
+                        android:id="@+id/tvDepartmentSub"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Fire &amp; Rescue – Taguig"
+                        android:text=""
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -308,7 +310,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Last changed 30 days ago"
+                        android:text="Change your sign-in password"
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -420,7 +422,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Admins"
+                        android:text="Command Center"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -428,7 +430,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Approve admins and assign their barangays"
+                        android:text="Overview, reports to distribute, approvals"
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
