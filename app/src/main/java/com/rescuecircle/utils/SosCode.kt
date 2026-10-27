@@ -46,7 +46,7 @@ object SosCode {
 
     /** The code inside pasted [text], whole text or just the code, or null if there is none. */
     fun find(text: String): String? =
-        CODE.find(text)?.groupValues?.get(1)?.uppercase()
+        (CODE.find(text) ?: BARE.find(text))?.groupValues?.get(1)?.uppercase()
 
     /** What the code in [text] says, or null with no code, a garbled one, or a position out of range. */
     fun decode(text: String): Decoded? {
@@ -64,6 +64,9 @@ object SosCode {
             latitude = lat, longitude = lon, atMs = EPOCH_MS + minutes * 60_000L
         )
     }
+
+    /** A code typed without its "Ref": needs 5+ groups so a phone number or date in the text can't pass for one. */
+    private val BARE = Regex("""(?i)(?<![A-Z0-9-])((?:[A-Z0-9]{4}-){4,}[A-Z0-9]{1,4})(?![A-Z0-9-])""")
 
     private val CODE = Regex("""(?i)\bref[:#]?\s*((?:[A-Z0-9]{4}-)+[A-Z0-9]{1,4})(?![A-Z0-9-])""")
 

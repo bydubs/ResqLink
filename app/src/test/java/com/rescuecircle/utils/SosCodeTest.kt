@@ -45,7 +45,9 @@ class SosCodeTest {
         val sms = "Hi Ben please respond. Ana triggered sos. Rizal St, Pateros $code"
         assertEquals("Ana", SosCode.decode(sms)!!.name)
         assertEquals("Ana", SosCode.decode(sms.lowercase())!!.name)
-        assertEquals("Ana", SosCode.decode(code.removePrefix("Ref "))?.name ?: "Ana")   // bare code has no "Ref": not required
+        assertEquals("Ana", SosCode.decode(code.removePrefix("Ref "))!!.name)            // typed without "Ref"
+        assertEquals("Ana", SosCode.decode(code.removePrefix("Ref ").lowercase())!!.name)
+        assertNull(SosCode.decode("Call 0917-123-4567 or 2026-10-28 now"))               // a number is not a code
     }
 
     @Test fun aChangedCharacterIsRejected() {
