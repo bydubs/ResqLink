@@ -5,10 +5,11 @@ import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
+import androidx.activity.result.contract.ActivityResultContracts
+import com.rescuecircle.utils.PhotoCodec
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityReportIncidentBinding
@@ -60,6 +61,15 @@ class ReportIncidentActivity : AppCompatActivity() {
         location = ReportLocationFetcher(this)
 
         binding.btnBack.setOnClickListener { finish() }
+        val pickPhoto = registerForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val photo = PhotoCodec.encode(contentResolver, uri)
+            if (photo == null) { showTopMessage("Couldn't use that photo"); return@registerForActivityResult }
+            draft.photo = photo
+            binding.ivPhoto.setImageBitmap(PhotoCodec.decode(photo)); binding.ivPhoto.visibility = View.VISIBLE
+            binding.btnPhoto.text = "Change photo"
+        }
+        binding.btnPhoto.setOnClickListener { pickPhoto.launch("image/*") }
         choices.forEachIndexed { i, (agency, icon) ->
             val row = if (i < 3) binding.agencyRow1 else binding.agencyRow2
             row.addView(agencyCard(row, agency, icon))

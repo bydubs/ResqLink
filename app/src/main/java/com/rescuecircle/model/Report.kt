@@ -53,7 +53,9 @@ data class Report(
     /** Barangays the Command Center sent it to for response (names, as in the barangay map). */
     val sentTo: List<String> = emptyList(),
     /** The agency the verifier labelled it for (an [Agency.department] such as "Medical"); beats its type and SOS-ness. */
-    val label: String? = null
+    val label: String? = null,
+    /** Base64 JPEG the reporter attached (see PhotoCodec); only on incident reports. */
+    val photo: String? = null
 ) {
     /** Handed to an admin or sent to a barangay: the Command Center is done with it. */
     val isRouted: Boolean get() = assignedTo != null || sentTo.isNotEmpty()
@@ -135,7 +137,8 @@ data class Report(
                 assignedTo       = (data["assignedTo"] as? String)?.takeIf { it.isNotBlank() },
                 assignedName     = (data["assignedName"] as? String)?.takeIf { it.isNotBlank() },
                 sentTo           = (data["sentTo"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
-                label            = (data["label"] as? String)?.takeIf { it.isNotBlank() }
+                label            = (data["label"] as? String)?.takeIf { it.isNotBlank() },
+                photo            = (data["photo"] as? String)?.takeIf { it.isNotBlank() }
             )
         }
 

@@ -75,9 +75,10 @@ service cloud.firestore {
     function validReport(d) {
       return d.keys().hasOnly(['userId', 'userName', 'type', 'department', 'responders',
                                'victimName', 'victimContact', 'description', 'latitude',
-                               'longitude', 'address', 'status', 'timestamp', 'accuracy'])
+                               'longitude', 'address', 'status', 'timestamp', 'accuracy', 'photo'])
         && d.keys().hasAll(['userId', 'type', 'latitude', 'longitude', 'status', 'timestamp'])
         && d.get('accuracy', 0) is number && d.get('accuracy', 0) >= 0
+        && d.get('photo', '') is string && d.get('photo', '').size() <= 400000
         && d.status == 'pending'
         && d.type in ['fire', 'crime', 'medical', 'flood', 'accident', 'other']
         && d.get('userName', '') is string && d.get('userName', '').size() <= 100

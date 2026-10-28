@@ -275,6 +275,29 @@
             </FrameLayout>
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnPhoto"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="12dp"
+                android:text="Attach a photo (optional)"
+                android:textAllCaps="false"
+                android:textColor="#B80000"
+                app:cornerRadius="12dp"
+                app:strokeColor="#B80000" />
+
+            <ImageView
+                android:id="@+id/ivPhoto"
+                android:layout_width="match_parent"
+                android:layout_height="160dp"
+                android:layout_marginHorizontal="4dp"
+                android:layout_marginTop="8dp"
+                android:contentDescription="Attached photo"
+                android:scaleType="centerCrop"
+                android:visibility="gone" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnSend"
                 android:layout_width="match_parent"
                 android:layout_height="56dp"

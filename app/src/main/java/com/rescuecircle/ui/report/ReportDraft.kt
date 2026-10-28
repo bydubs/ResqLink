@@ -19,6 +19,7 @@ class ReportDraft {
     var victimName = ""
     var victimContact = ""
     var description = ""
+    var photo: String? = null
 
     var lat = 0.0
     var lon = 0.0
@@ -66,6 +67,7 @@ class ReportDraft {
             longitude     = reportLon,
             accuracy      = accuracyM.takeIf { locationAcquired },   // a last-known fallback has no known accuracy
             address       = if (hasPosition) (PlaceLabel.ofBundled(reportLat, reportLon) ?: SmsHelper.formatCoords(reportLat, reportLon)).take(200) else "Unknown",
+            photo         = photo,
             status        = ReportStatus.PENDING.raw,
             timestamp     = nowMs
         )

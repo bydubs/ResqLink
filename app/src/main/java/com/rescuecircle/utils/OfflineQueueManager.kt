@@ -51,7 +51,9 @@ object OfflineQueueManager {
         val status:        String  = ReportStatus.PENDING.raw,
         val timestamp:     Long    = System.currentTimeMillis(),
         /** Metres the GPS fix could be off by; null when unknown (last-known fallback, or queued by an older app). */
-        val accuracy:      Float?  = null
+        val accuracy:      Float?  = null,
+        /** Base64 JPEG from [PhotoCodec]; null when none was attached. */
+        val photo:         String? = null
     ) {
         fun toMap(): Map<String, Any> = mapOf(
             "userId"        to userId,
@@ -67,7 +69,7 @@ object OfflineQueueManager {
             "address"       to address,
             "status"        to status,
             "timestamp"     to timestamp
-        ) + listOfNotNull(accuracy?.let { "accuracy" to it })
+        ) + listOfNotNull(accuracy?.let { "accuracy" to it }, photo?.let { "photo" to it })
     }
 
     data class OfflineSos(

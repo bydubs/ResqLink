@@ -124,6 +124,7 @@
         <activity android:screenOrientation="portrait" android:name=".ui.admin.CcVerifyActivity" android:exported="false" android:theme="@style/Theme.RescueCircle.Panel" />
         <activity android:screenOrientation="portrait" android:name=".ui.admin.CcDistributeActivity" android:exported="false" android:theme="@style/Theme.RescueCircle.Panel" />
         <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminTrackingActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminReportDetailActivity" android:exported="false" />
         <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminSettingsActivity" android:exported="false" />
         <activity
             android:name=".ui.admin.AdminNavigationActivity"
