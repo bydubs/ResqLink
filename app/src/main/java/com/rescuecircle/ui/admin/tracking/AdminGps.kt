@@ -24,10 +24,15 @@ class AdminGps(private val fused: FusedLocationProviderClient) {
     var hasFix = false
         private set
 
+    private var accuracy = Float.MAX_VALUE
     private var callback: LocationCallback? = null
 
-    private fun set(latitude: Double, longitude: Double) {
-        lat = latitude; lon = longitude; hasFix = true
+    /** A coarse (Wi-Fi/cell) fix can be a kilometre out, so it only stands in until a first fix; a good one replaces it. */
+    private fun accept(loc: android.location.Location): Boolean {
+        // indoors nothing may reach MAX_ACCURACY_M, so a reading no worse than the current one still counts
+        if (hasFix && loc.accuracy > MAX_ACCURACY_M && loc.accuracy > accuracy) return false
+        lat = loc.latitude; lon = loc.longitude; accuracy = loc.accuracy; hasFix = true
+        return true
     }
 
     /** Seeds the position from the last known fix so routing isn't blocked on a cold GPS start. */
@@ -35,7 +40,9 @@ class AdminGps(private val fused: FusedLocationProviderClient) {
     fun seedLastKnown(onFix: () -> Unit) {
         try {
             fused.lastLocation.addOnSuccessListener { loc ->
-                if (loc != null) { set(loc.latitude, loc.longitude); onFix() }
+                // shortcut: a cached fix is trusted only if recent and tight, else wait for live GPS; no map position until then
+                val fresh = loc != null && System.currentTimeMillis() - loc.time < 120_000L && loc.accuracy <= MAX_ACCURACY_M
+                if (fresh && accept(loc!!)) onFix()
             }
         } catch (_: Exception) {}
     }
@@ -46,14 +53,13 @@ class AdminGps(private val fused: FusedLocationProviderClient) {
         val cb = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val loc = result.lastLocation ?: return
-                set(loc.latitude, loc.longitude)
-                onFix()
+                if (accept(loc)) onFix()
             }
         }
         callback = cb
         fused.requestLocationUpdates(
             LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 5_000L)
-                .setMinUpdateIntervalMillis(3_000L).build(),
+                .setMinUpdateIntervalMillis(3_000L).setWaitForAccurateLocation(true).build(),
             cb, Looper.getMainLooper()
         )
     }
@@ -69,7 +75,7 @@ class AdminGps(private val fused: FusedLocationProviderClient) {
                     .addOnSuccessListener { if (cont.isActive) cont.resume(it) }
                     .addOnFailureListener { if (cont.isActive) cont.resume(null) }
             }
-            if (loc != null) set(loc.latitude, loc.longitude)
+            if (loc != null) accept(loc)
         } catch (_: Exception) {
             // Keep whatever fix we already have (from lastLocation / location updates), if any.
         }
@@ -79,4 +85,6 @@ class AdminGps(private val fused: FusedLocationProviderClient) {
         callback?.let { fused.removeLocationUpdates(it) }
         callback = null
     }
+
+    private companion object { const val MAX_ACCURACY_M = 100f }
 }

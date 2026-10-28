@@ -53,7 +53,7 @@ class ResponderLocation(private val context: Context) {
         }
         callback = cb
         fused.requestLocationUpdates(
-            LocationRequest.Builder(Priority.PRIORITY_BALANCED_POWER_ACCURACY, 15_000L)
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 10_000L)
                 .setMinUpdateDistanceMeters(RERANK_DISTANCE_M.toFloat()).build(),
             cb, Looper.getMainLooper()
         )

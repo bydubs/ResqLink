@@ -73,7 +73,7 @@ class CcDistributeActivity : AppCompatActivity() {
             val admins = try { accounts.admins() } catch (e: Exception) { emptyList() }
             val halls = CoverageArea.barangays(this@CcDistributeActivity).mapNotNull { a ->
                 Areas.centroid(a)?.let { c -> Hall(a, c.first, c.second, GeoUtils.distanceMeters(lat, lon, c.first, c.second)) }
-            }.sortedBy { it.meters }.take(6)
+            }.sortedBy { it.meters }
             drawMap(lat, lon, halls)
             drawRows(halls, admins)
         }

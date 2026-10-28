@@ -13,7 +13,7 @@ import com.google.android.gms.location.Priority
 
 /**
  * Finds where the user is for a report. Updates come every few seconds (up to 10); a reading is
- * taken if it is accurate to 30 m or it is the first one, and updates stop once one is within 15 m.
+ * taken if it is accurate to 30 m or better than the last one taken, and updates stop once one is within 15 m.
  * Does nothing without location permission.
  */
 class ReportLocationFetcher(private val context: Context) {
@@ -27,13 +27,15 @@ class ReportLocationFetcher(private val context: Context) {
         if (ActivityCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) return
         val req = LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 3_000L)
             .setMaxUpdates(10)
+            .setWaitForAccurateLocation(true)
             .build()
-        var acquired = false
+        var best = Float.MAX_VALUE
         val cb = object : LocationCallback() {
             override fun onLocationResult(result: LocationResult) {
                 val loc = result.lastLocation ?: return
-                if (loc.accuracy <= 30f || !acquired) {
-                    acquired = true
+                // indoors it may never reach 30 m, so any reading better than the last one taken counts
+                if (loc.accuracy <= 30f || loc.accuracy < best) {
+                    best = minOf(best, loc.accuracy)
                     onLocation(loc.latitude, loc.longitude, loc.accuracy)
                 }
                 if (loc.accuracy <= 15f) client.removeLocationUpdates(this)
