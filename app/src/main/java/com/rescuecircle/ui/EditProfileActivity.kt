@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.utils.ErrorText
 import android.os.Bundle
 import android.widget.EditText
 import android.widget.TextView
@@ -96,7 +97,7 @@ class EditProfileActivity : AppCompatActivity() {
                     updateBloodTypeUI()
                 }
             } catch (e: Exception) {
-                showTopMessage("Error loading profile: ${e.message}")
+                showTopMessage("Couldn't load your profile. ${ErrorText.of(e)}")
             }
         }
     }
@@ -164,7 +165,7 @@ class EditProfileActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 btnSave.isEnabled = true
                 btnSave.text = "Save Changes"
-                showTopMessage(e.message ?: "Failed to save profile", long = true)
+                showTopMessage("Couldn't save your profile. ${ErrorText.of(e)}", long = true)
             }
         }
     }

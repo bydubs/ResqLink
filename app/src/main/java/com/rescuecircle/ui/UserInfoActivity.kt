@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.utils.ErrorText
 import android.content.Intent
 import android.os.Bundle
 import android.widget.EditText
@@ -183,7 +184,7 @@ class UserInfoActivity : AppCompatActivity() {
             } catch (e: Exception) {
                 btnContinue.isEnabled = true
                 btnContinue.text = if (isEditMode) "Save Changes" else "Continue"
-                showTopMessage(e.message ?: "Failed to save profile", long = true)
+                showTopMessage("Couldn't save your profile. ${ErrorText.of(e)}", long = true)
             }
         }
     }

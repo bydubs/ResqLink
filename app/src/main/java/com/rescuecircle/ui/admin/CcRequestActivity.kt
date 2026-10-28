@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import android.os.Bundle
 import android.view.View
 import android.widget.Toast
@@ -96,7 +97,7 @@ class CcRequestActivity : AppCompatActivity() {
     private fun loadAdmins(r: Report) {
         lifecycleScope.launch {
             val admins = try { accounts.admins() } catch (e: Exception) {
-                Toast.makeText(this@CcRequestActivity, "Failed to load admins: ${e.message}", Toast.LENGTH_LONG).show(); return@launch
+                Toast.makeText(this@CcRequestActivity, "Couldn't load the admins. ${ErrorText.of(e)}", Toast.LENGTH_LONG).show(); return@launch
             }
             val areas = CoverageArea.barangays(this@CcRequestActivity)
             val lat = r.latitude; val lon = r.longitude
@@ -161,7 +162,7 @@ class CcRequestActivity : AppCompatActivity() {
                 Toast.makeText(this@CcRequestActivity, done, Toast.LENGTH_SHORT).show()
                 report = CcExtras.load(intent)?.also { bind(it) } ?: r
             } catch (e: Exception) {
-                Toast.makeText(this@CcRequestActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@CcRequestActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -177,7 +178,7 @@ class CcRequestActivity : AppCompatActivity() {
                 Toast.makeText(this@CcRequestActivity, "Assigned to ${a.name}", Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: Exception) {
-                Toast.makeText(this@CcRequestActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@CcRequestActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
                 b.btnAssign.isEnabled = true
             }
         }

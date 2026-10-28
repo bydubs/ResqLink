@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -30,7 +31,7 @@ class AdminVerifyEmailActivity : AppCompatActivity() {
                     })
                 }
                 .addOnFailureListener {
-                    Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this, ErrorText.of(it), Toast.LENGTH_SHORT).show()
                 }
         }
     }

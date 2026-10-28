@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.utils.ErrorText
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -83,13 +84,13 @@ class CreateAccountActivity : AppCompatActivity() {
                         } else {
                             btnContinue.isEnabled = true
                             btnContinue.text = "Continue"
-                            showTopMessage(task.exception?.message ?: "Failed to send verification email", long = true)
+                            showTopMessage("Couldn't send the verification email. ${ErrorText.of(task.exception)}", long = true)
                         }
                     }
                 } catch (e: Exception) {
                     btnContinue.isEnabled = true
                     btnContinue.text = "Continue"
-                    showTopMessage(e.message ?: "Registration failed", long = true)
+                    showTopMessage("Registration failed. ${ErrorText.of(e)}", long = true)
                 }
             }
         }

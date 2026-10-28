@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
@@ -176,7 +177,7 @@ class CcDistributeActivity : AppCompatActivity() {
                 Toast.makeText(this@CcDistributeActivity, "Sent to ${names.size} ${if (names.size == 1) "barangay" else "barangays"}", Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: Exception) {
-                Toast.makeText(this@CcDistributeActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@CcDistributeActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
                 b.btnSend.isEnabled = true
             }
         }

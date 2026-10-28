@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import com.rescuecircle.routing.graph.PlaceLabel
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -167,7 +168,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
             } catch (e: Exception) {
                 markingDone = false
                 b.btnMarkDoneNav.isEnabled = true
-                showMessage("Failed: ${e.message}")
+                showMessage(ErrorText.of(e))
             }
         }
     }

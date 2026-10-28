@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import android.app.AlertDialog
 import android.content.Intent
 import android.os.Bundle
@@ -112,7 +113,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                     }
                     FirebaseAuth.getInstance().currentUser?.updatePassword(newPass)
                         ?.addOnSuccessListener { Toast.makeText(this, "✅ Password updated!", Toast.LENGTH_SHORT).show() }
-                        ?.addOnFailureListener { Toast.makeText(this, "Error: ${it.message}", Toast.LENGTH_SHORT).show() }
+                        ?.addOnFailureListener { Toast.makeText(this, ErrorText.of(it), Toast.LENGTH_SHORT).show() }
                 }
                 .setNegativeButton("Cancel", null)
                 .show()

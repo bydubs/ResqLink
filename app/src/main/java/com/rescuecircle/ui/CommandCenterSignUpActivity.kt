@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.utils.ErrorText
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -63,12 +64,12 @@ class CommandCenterSignUpActivity : AppCompatActivity() {
                     } else {
                         reset()
                         Toast.makeText(this@CommandCenterSignUpActivity,
-                            "Account created but the verification email failed: ${task.exception?.message}", Toast.LENGTH_LONG).show()
+                            "Account created, but the verification email couldn't be sent. ${ErrorText.of(task.exception)}", Toast.LENGTH_LONG).show()
                     }
                 }
             } catch (e: Exception) {
                 reset()
-                Toast.makeText(this@CommandCenterSignUpActivity, "Error: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@CommandCenterSignUpActivity, "Couldn't create the account. ${ErrorText.of(e)}", Toast.LENGTH_LONG).show()
             }
         }
     }

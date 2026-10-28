@@ -21,6 +21,6 @@ object AuthErrorText {
             "Too many attempts. Wait a few minutes, or reset your password, then try again."
         is FirebaseNetworkException ->
             "No internet connection. Check your Wi-Fi or data and try again."
-        else -> e?.message ?: "Sign in failed"
+        else -> ErrorText.of(e)
     }
 }

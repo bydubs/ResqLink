@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
 import android.os.Bundle
@@ -99,7 +100,11 @@ class AdminStatisticsActivity : AppCompatActivity() {
             (listOf<String?>(null) + areas.map { it.name }.sorted() + Areas.OUTSIDE).forEach { a ->
                 areaChips.addView(chip(a ?: "All barangays").apply { setOnClickListener { area = a; render() }; tag = a })
             }
-            areaRow = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; setPadding(0, 0, 0, dp(8)); addView(areaChips) }
+            areaRow = HorizontalScrollView(this).apply {
+                isHorizontalScrollBarEnabled = false; setPadding(0, 0, 0, dp(8)); addView(areaChips)
+                // The saved role is known before the refresh below, so a barangay admin never sees the chips flash
+                if (AdminScope.barangay(this@AdminStatisticsActivity) != null) visibility = View.GONE
+            }
             root.addView(areaRow)
         }
 
@@ -133,7 +138,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
                 sos = AdminScope.filter(this@AdminStatisticsActivity, repository.getAllSos()); reports = AdminScope.filter(this@AdminStatisticsActivity, repository.getAllReports())
                 render()
             } catch (e: Exception) {
-                body.removeAllViews(); body.addView(text("Failed to load statistics", 14f, 0xFFFF3B30.toInt()))
+                body.removeAllViews(); body.addView(text("Couldn't load statistics. ${ErrorText.of(e)}", 14f, 0xFFFF3B30.toInt()))
             }
         }
     }

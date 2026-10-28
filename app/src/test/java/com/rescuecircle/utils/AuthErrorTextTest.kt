@@ -29,8 +29,8 @@ class AuthErrorTextTest {
         assertTrue(AuthErrorText.signIn(FirebaseNetworkException("net")).startsWith("No internet"))
     }
 
-    @Test fun otherErrorsKeepTheirOwnMessageOrAFallback() {
-        assertEquals("boom", AuthErrorText.signIn(IllegalStateException("boom")))
-        assertEquals("Sign in failed", AuthErrorText.signIn(null))
+    @Test fun otherErrorsGetPlainText() {
+        assertEquals(ErrorText.GENERIC, AuthErrorText.signIn(IllegalStateException("boom")))
+        assertEquals(ErrorText.GENERIC, AuthErrorText.signIn(null))
     }
 }

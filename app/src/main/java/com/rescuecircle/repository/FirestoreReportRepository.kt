@@ -2,6 +2,7 @@ package com.rescuecircle.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.FieldValue
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.LiveLocation
@@ -11,6 +12,7 @@ import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.model.Verification
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Firestore-backed [ReportRepository]. Mirrors the queries the Reports screen used to run
@@ -224,12 +226,16 @@ class FirestoreReportRepository(
         sortClientSide: Boolean = true,
         query: (com.google.firebase.firestore.CollectionReference) -> Query
     ): List<Report> {
-        val reports = query(db.collection(collection)).get().await().documents
-            .map { Report.fromDocument(it, isSos) }
+        val q = query(db.collection(collection))
+        // On a weak signal the server read can hang for a long time; after a few seconds show what the phone already has
+        val docs = withTimeoutOrNull(SERVER_WAIT_MS) { q.get().await().documents }
+            ?: q.get(Source.CACHE).await().documents.also { if (it.isEmpty()) throw java.net.SocketTimeoutException() }
+        val reports = docs.map { Report.fromDocument(it, isSos) }
         return if (sortClientSide) reports.newestFirst() else reports
     }
 
     private companion object {
+        const val SERVER_WAIT_MS = 6_000L
         const val PAGE = 50L
         const val ACTIVE_PAGE = 20L
     }

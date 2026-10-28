@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import com.rescuecircle.routing.graph.PlaceLabel
 import android.app.AlertDialog
 import android.content.Intent
@@ -341,7 +342,7 @@ class AdminReportsActivity : AppCompatActivity() {
                 showReports()
             } catch (e: Exception) {
                 b.reportsLoading.visibility = View.GONE
-                b.tvNoReports.text = "Failed to load reports"; b.tvNoReports.visibility = View.VISIBLE
+                b.tvNoReports.text = "Couldn't load reports. ${ErrorText.of(e)}"; b.tvNoReports.visibility = View.VISIBLE
             }
         }
     }
@@ -403,7 +404,7 @@ class AdminReportsActivity : AppCompatActivity() {
                         "SOS saved"
                     }
                 }
-            } catch (e: Exception) { "Failed: ${e.message}" }
+            } catch (e: Exception) { ErrorText.of(e) }
             Toast.makeText(this@AdminReportsActivity, msg, Toast.LENGTH_LONG).show()
         }
     }

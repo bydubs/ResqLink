@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.utils.ErrorText
 import android.content.Intent
 import android.os.Bundle
 import android.widget.Toast
@@ -56,7 +57,7 @@ class VerifyEmailActivity : AppCompatActivity() {
                     }
                     startActivity(intent)
                 } else {
-                    showTopMessage(task.exception?.message ?: "Failed to send reset email", long = true)
+                    showTopMessage("Couldn't send the reset email. ${ErrorText.of(task.exception)}", long = true)
                 }
             }
     }

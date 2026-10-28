@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.report
 
+import com.rescuecircle.utils.ErrorText
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.widget.Button
@@ -82,7 +83,7 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
                 // Network present but Firestore failed — show error, do NOT queue offline
                 submitButton.isEnabled = true
                 submitButton.text = "Send report"
-                activity.showTopMessage("⚠️ Server error — please try again.\n${e.message}", long = true)
+                activity.showTopMessage("⚠️ Couldn't send the report. ${ErrorText.of(e)}", long = true)
             }
         }
     }

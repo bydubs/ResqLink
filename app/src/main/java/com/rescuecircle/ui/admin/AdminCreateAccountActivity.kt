@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import android.content.Intent
 import android.os.Bundle
 import android.util.Log
@@ -92,7 +93,7 @@ class AdminCreateAccountActivity : AppCompatActivity() {
                             b.btnAdminContinue.text = "Continue"
                             Toast.makeText(
                                 this@AdminCreateAccountActivity,
-                                "Account created but failed to send verification email: ${task.exception?.message}",
+                                "Account created, but the verification email couldn't be sent. ${ErrorText.of(task.exception)}",
                                 Toast.LENGTH_LONG
                             ).show()
                         }
@@ -103,7 +104,7 @@ class AdminCreateAccountActivity : AppCompatActivity() {
                     b.btnAdminContinue.text = "Continue"
                     Toast.makeText(
                         this@AdminCreateAccountActivity,
-                        "Error: ${e.message}",
+                        "Couldn't create the account. ${ErrorText.of(e)}",
                         Toast.LENGTH_LONG
                     ).show()
                 }

@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
@@ -183,7 +184,7 @@ class CommandCenterActivity : AppCompatActivity() {
     private fun showAdmins() {
         lifecycleScope.launch {
             val admins = try { accounts.admins() } catch (e: Exception) {
-                Toast.makeText(this@CommandCenterActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show(); return@launch
+                Toast.makeText(this@CommandCenterActivity, ErrorText.of(e), Toast.LENGTH_LONG).show(); return@launch
             }
             AlertDialog.Builder(this@CommandCenterActivity).setTitle("Admins")
                 .setItems(admins.map { "${it.name}\n${it.status}" }.toTypedArray()) { _, i -> adminActions(admins[i]) }
@@ -206,7 +207,7 @@ class CommandCenterActivity : AppCompatActivity() {
                 Toast.makeText(this@CommandCenterActivity, "Approved ${a.name}", Toast.LENGTH_SHORT).show()
                 showAdmins()
             } catch (e: Exception) {
-                Toast.makeText(this@CommandCenterActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@CommandCenterActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
             }
         }
     }
@@ -236,7 +237,7 @@ class CommandCenterActivity : AppCompatActivity() {
                 Toast.makeText(this@CommandCenterActivity, "Saved for ${a.name}", Toast.LENGTH_SHORT).show()
                 showAdmins()
             } catch (e: Exception) {
-                Toast.makeText(this@CommandCenterActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@CommandCenterActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
             }
         }
     }

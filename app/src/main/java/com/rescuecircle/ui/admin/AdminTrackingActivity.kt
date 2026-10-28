@@ -172,6 +172,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         loadJob?.cancel()   // a live update can arrive while a load is still running
         loadJob = lifecycleScope.launch {
             try {
+                // The list is filtered by this admin's barangay and assignments, which the Command Center can change at any time
+                AdminScope.refresh(this@AdminTrackingActivity)
                 val list = incidentLoader.load(
                     forcedId = intent.getStringExtra("report_id"),
                     dashboardLat = intent.getDoubleExtra("sos_lat", 0.0),
@@ -708,11 +710,11 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         var reportsReady = false
         reportsSubscription = repository.observeActiveReports(
             onError = { e -> Log.w("AdminTracking", "Reports listener error: ${e.message}") }
-        ) { if (reportsReady) loadIncidents(); reportsReady = true }
+        ) { if (reportsReady || incidents.isEmpty()) loadIncidents(); reportsReady = true }
         var sosReady = false
         sosSubscription = repository.observePendingSos(
             onError = { e -> Log.w("AdminTracking", "SOS listener error: ${e.message}") }
-        ) { if (sosReady) loadIncidents(); sosReady = true }
+        ) { if (sosReady || incidents.isEmpty()) loadIncidents(); sosReady = true }
     }
 
     override fun onStop() {

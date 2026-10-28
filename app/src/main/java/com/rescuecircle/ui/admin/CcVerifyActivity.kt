@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.utils.ErrorText
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -168,7 +169,7 @@ class CcVerifyActivity : AppCompatActivity() {
                 }
                 finish()
             } catch (e: Exception) {
-                Toast.makeText(this@CcVerifyActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                Toast.makeText(this@CcVerifyActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
                 b.btnSave.isEnabled = true
             }
         }
