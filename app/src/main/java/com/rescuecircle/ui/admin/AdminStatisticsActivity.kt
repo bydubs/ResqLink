@@ -40,6 +40,10 @@ class AdminStatisticsActivity : AppCompatActivity() {
     private val areas by lazy { CoverageArea.barangays(this) }
 
     private lateinit var chips: LinearLayout
+    /** "Showing the statistics of Brgy. Aguho · Accident", for an admin with a barangay or an agency. */
+    private lateinit var scopeLine: TextView
+    /** The row of barangay chips; hidden for an admin who only sees their own barangay. */
+    private lateinit var areaRow: HorizontalScrollView
     private lateinit var areaChips: LinearLayout
     private lateinit var body: LinearLayout
 
@@ -77,6 +81,10 @@ class AdminStatisticsActivity : AppCompatActivity() {
         root.addView(View(this).apply { setBackgroundColor(0x33FFFFFF) },
             LinearLayout.LayoutParams(-1, dp(1)).apply { topMargin = dp(12) })
 
+        // For an admin the Command Center gave a barangay (and an agency): which statistics these are
+        scopeLine = text("", 12f, 0xFFC9CFDB.toInt(), bold = true).apply { visibility = View.GONE; setPadding(0, dp(10), 0, 0) }
+        root.addView(scopeLine)
+
         chips = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         StatsPeriod.entries.forEach { p ->
             chips.addView(chip(p.label).apply { setOnClickListener { period = p; render() }; tag = p })
@@ -91,7 +99,8 @@ class AdminStatisticsActivity : AppCompatActivity() {
             (listOf<String?>(null) + areas.map { it.name }.sorted() + Areas.OUTSIDE).forEach { a ->
                 areaChips.addView(chip(a ?: "All barangays").apply { setOnClickListener { area = a; render() }; tag = a })
             }
-            root.addView(HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; setPadding(0, 0, 0, dp(8)); addView(areaChips) })
+            areaRow = HorizontalScrollView(this).apply { isHorizontalScrollBarEnabled = false; setPadding(0, 0, 0, dp(8)); addView(areaChips) }
+            root.addView(areaRow)
         }
 
         body = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
@@ -111,6 +120,16 @@ class AdminStatisticsActivity : AppCompatActivity() {
         body.removeAllViews(); body.addView(text("Loading…", 14f, MUTED))
         lifecycleScope.launch {
             try {
+                AdminScope.refresh(this@AdminStatisticsActivity, force = true)
+                // A barangay admin sees their own barangay only: no other barangay to pick, none to compare with
+                val scoped = AdminScope.barangay(this@AdminStatisticsActivity) != null
+                if (scoped) area = null
+                val parts = listOfNotNull(AdminScope.barangay(this@AdminStatisticsActivity)?.let { "Brgy. $it" },
+                    AdminScope.agency(this@AdminStatisticsActivity)?.department)
+                val who = AdminScope.name(this@AdminStatisticsActivity)?.let { "$it\n" }.orEmpty()
+                scopeLine.text = "${who}Showing the statistics of ${parts.joinToString(" · ")}"
+                scopeLine.visibility = if (parts.isEmpty()) View.GONE else View.VISIBLE
+                if (::areaRow.isInitialized) areaRow.visibility = if (scoped) View.GONE else View.VISIBLE
                 sos = AdminScope.filter(this@AdminStatisticsActivity, repository.getAllSos()); reports = AdminScope.filter(this@AdminStatisticsActivity, repository.getAllReports())
                 render()
             } catch (e: Exception) {
@@ -197,7 +216,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
             })
             return
         }
-        if (area == null && areas.isNotEmpty()) {
+        if (area == null && areas.isNotEmpty() && AdminScope.barangay(this) == null) {
             val rows = Statistics.byArea(areas, sos, reports, period)
             if (rows.isNotEmpty()) body.addView(card().apply {
                 addView(heading("BY BARANGAY / TAP TO FILTER"))

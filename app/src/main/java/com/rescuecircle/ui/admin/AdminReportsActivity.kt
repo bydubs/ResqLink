@@ -353,6 +353,7 @@ class AdminReportsActivity : AppCompatActivity() {
         loadJob = lifecycleScope.launch {
             try {
                 val now = System.currentTimeMillis()
+                AdminScope.refresh(this@AdminReportsActivity)
                 loaded = AdminScope.filter(this@AdminReportsActivity, repository.getReports(currentFilter)).filterNot { it.isExpired(now) }
                 b.reportsLoading.visibility = View.GONE
                 showReports()
@@ -427,13 +428,14 @@ class AdminReportsActivity : AppCompatActivity() {
     /** Call the reporter, record what the call found, fix the barangay, or close the report. Verifying never changes its status. */
     private fun showActions(r: Report) {
         val outcomes = Verification.outcomes
-        val labels = (listOf("Call reporter") + outcomes.map { it.displayName } + "Set barangay" + "Mark complete").toTypedArray()
+        val labels = (listOf("Open the verify screen", "Call reporter") + outcomes.map { it.displayName } + "Set barangay" + "Mark complete").toTypedArray()
         AlertDialog.Builder(this).setTitle("Verify by call")
             .setItems(labels) { _, which ->
                 when {
-                    which == 0 -> callReporter(r)
-                    which <= outcomes.size -> askNoteThenVerify(r, outcomes[which - 1])
-                    which == outcomes.size + 1 -> pickBarangay(r)
+                    which == 0 -> startActivity(CcExtras.intent(this, CcVerifyActivity::class.java, r))
+                    which == 1 -> callReporter(r)
+                    which <= outcomes.size + 1 -> askNoteThenVerify(r, outcomes[which - 2])
+                    which == outcomes.size + 2 -> pickBarangay(r)
                     else -> markComplete(r)
                 }
             }

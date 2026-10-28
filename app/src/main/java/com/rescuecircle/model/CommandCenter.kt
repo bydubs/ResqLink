@@ -4,7 +4,7 @@ import com.rescuecircle.utils.GeoUtils
 
 /**
  * A command center (station) an approved admin has registered from Settings, stored in
- * `command_centers/{adminUid}`. Admins who register the same [name] are that center's responders.
+ * `barangay_stations/{adminUid}`. Admins who register the same [name] are that center's responders.
  */
 data class CommandCenter(
     val id: String,

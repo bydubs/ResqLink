@@ -99,6 +99,7 @@ class MainActivity : AppCompatActivity() {
         b.mapView.onResume()
         startSosStatusListener()
         refreshSyncState()
+        refreshGreeting()
     }
 
     override fun onPause() {
@@ -114,9 +115,20 @@ class MainActivity : AppCompatActivity() {
         try { unregisterReceiver(gpsReceiver) } catch (_: Exception) {}
     }
 
+    /** The name in the header: what is saved on the phone now, then what the account says once it is read. */
+    private fun refreshGreeting() {
+        b.tvHi.text = "Hi, ${prefs.getDisplayName().substringBefore(' ')}"
+        lifecycleScope.launch {
+            try {
+                FirebaseRepository.syncProfileToPrefs(prefs)
+                b.tvHi.text = "Hi, ${prefs.getDisplayName().substringBefore(' ')}"
+            } catch (e: Exception) { /* offline: the saved name stays */ }
+        }
+    }
+
     /** The header: the gear opens Settings, the avatar Profile (they were the bottom tabs). */
     private fun setupHeader() {
-        b.tvHi.text = "Hi, ${prefs.getDisplayName().substringBefore(' ')}"
+        refreshGreeting()
         b.btnGear.setOnClickListener { startActivity(Intent(this, SettingsActivity::class.java)) }
         b.imgAvatar.setOnClickListener { startActivity(Intent(this, ProfileActivity::class.java)) }
         b.btnMyLocation.setOnClickListener {

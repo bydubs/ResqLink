@@ -55,7 +55,7 @@
         android:usesCleartextTraffic="false">
 
         <!-- ── SPLASH (launcher entry point) ─────────────── -->
-        <activity
+        <activity android:screenOrientation="portrait"
             android:name=".ui.SplashActivity"
             android:exported="true"
             android:theme="@style/Theme.RescueCircle.Splash">
@@ -66,27 +66,28 @@
         </activity>
 
         <!-- ── AUTH ──────────────────────────────────────── -->
-        <activity android:name=".ui.LoginActivity"         android:exported="false" />
-        <activity android:name=".ui.RegisterActivity"      android:exported="false" />
-        <activity android:name=".ui.CreateAccountActivity" android:exported="false" />
-        <activity android:name=".ui.VerifyEmailActivity"   android:exported="false" />
-        <activity android:name=".ui.ConfirmEmailActivity"  android:exported="false" />
-        <activity android:name=".ui.LoginSuccessActivity"  android:exported="false" />
-        <activity android:name=".ui.UserInfoActivity"      android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.LoginActivity"         android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.RegisterActivity"      android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.CommandCenterSignUpActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.CreateAccountActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.VerifyEmailActivity"   android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.ConfirmEmailActivity"  android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.LoginSuccessActivity"  android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.UserInfoActivity"      android:exported="false" />
 
         <!-- ── MAIN ──────────────────────────────────────── -->
-        <activity android:name=".ui.MainActivity"     android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.MainActivity"     android:exported="false" />
 
         <!-- ── HOTLINES & REPORTS ────────────────────────── -->
-        <activity android:name=".ui.HotlinesActivity" android:exported="false" />
-        <activity android:name=".ui.ReportIncidentActivity" android:exported="false" />
-        <activity android:name=".ui.PickLocationActivity" android:exported="false" />
-        <activity android:name=".ui.AboutActivity" android:exported="false" />
-        <activity android:name=".ui.TermsActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.HotlinesActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.ReportIncidentActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.PickLocationActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.AboutActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.TermsActivity" android:exported="false" />
 
         <!-- ── SOS DEEP-LINK: rescuecircle://sos?name=...&lat=...&lon=... -->
         <!-- Tapped from SMS links when user sent SOS offline               -->
-        <activity
+        <activity android:screenOrientation="portrait"
             android:name=".ui.SosLinkActivity"
             android:exported="true"
             android:launchMode="singleTask">
@@ -99,26 +100,31 @@
         </activity>
 
         <!-- ── SETTINGS ──────────────────────────────────── -->
-        <activity android:name=".ui.SettingsActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.SettingsActivity" android:exported="false" />
 
         <!-- ── PROFILE ───────────────────────────────────── -->
-        <activity android:name=".ui.ProfileActivity" android:exported="false" />
-        <activity android:name=".ui.EditProfileActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.ProfileActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.EditProfileActivity" android:exported="false" />
 
         <!-- ── ADMIN ─────────────────────────────────────── -->
-        <activity android:name=".ui.admin.AdminSignInActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminCreateAccountActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminVerifyEmailActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminConfirmEmailActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminLoginSuccessActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminSelectDepartmentActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminDashboardActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminReportsActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminStatisticsActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminLiveMapActivity" android:exported="false" />
-        <activity android:name=".ui.admin.CommandCenterActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminTrackingActivity" android:exported="false" />
-        <activity android:name=".ui.admin.AdminSettingsActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminSignInActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminCreateAccountActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminVerifyEmailActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminConfirmEmailActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminLoginSuccessActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminSelectDepartmentActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminDashboardActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminReportsActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminStatisticsActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminLiveMapActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.CommandCenterActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.CcReportsActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.CcMonitorActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.CcRequestActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.CcVerifyActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.CcDistributeActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminTrackingActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.admin.AdminSettingsActivity" android:exported="false" />
         <activity
             android:name=".ui.admin.AdminNavigationActivity"
             android:exported="false"
@@ -138,7 +144,7 @@
             android:name=".service.TileDownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
-        <activity android:name=".ui.OfflineMapActivity" android:exported="false" />
+        <activity android:screenOrientation="portrait" android:name=".ui.OfflineMapActivity" android:exported="false" />
 
         <!-- ── SMS RECEIVER ───────────────────────────────── -->
         <receiver

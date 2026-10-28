@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The case on the request map: a red dot (r 9, white ring) in a soft halo (r 22) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:width="44dp" android:height="44dp" android:gravity="center">
+        <shape android:shape="oval"><solid android:color="#38E0352F" /></shape>
+    </item>
+    <item android:width="18dp" android:height="18dp" android:gravity="center">
+        <shape android:shape="oval"><solid android:color="#E0352F" /><stroke android:width="2dp" android:color="#FFFFFF" /></shape>
+    </item>
+</layer-list>

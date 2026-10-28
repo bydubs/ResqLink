@@ -12,6 +12,7 @@ import com.rescuecircle.R
 import com.rescuecircle.repository.AccountRepository
 import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.ui.admin.AdminDashboardActivity
+import com.rescuecircle.ui.admin.AdminScope
 import kotlinx.coroutines.launch
 
 /**
@@ -50,15 +51,19 @@ class SplashActivity : AppCompatActivity() {
         // Carries focus_lat/focus_lon from an SOS notification through to whichever screen opens
         fun open(target: Class<*>) = startActivity(Intent(this, target).apply { intent?.extras?.let { putExtras(it) } })
         lifecycleScope.launch {
-            // Any lookup failure falls back to the user flow, as before
-            val info = try { accounts.getAccountInfo(uid) } catch (e: Exception) { null }
+            // A failed lookup (a network blip) is tried once more; if it still fails, an admin phone stays in the
+            // admin area, and anyone else falls back to the user flow, as before
+            suspend fun lookup() = try { accounts.getAccountInfo(uid) } catch (e: Exception) { null }
+            val info = lookup() ?: run { kotlinx.coroutines.delay(1500); lookup() }
             when {
                 info == null -> {
-                    open(MainActivity::class.java)
+                    open(if (AdminScope.knownAdmin(this@SplashActivity)) AdminScope.home(this@SplashActivity) ?: AdminDashboardActivity::class.java
+                         else MainActivity::class.java)
                     finish()
                 }
                 info.isAdmin && !info.awaitingApproval -> {
-                    open(AdminDashboardActivity::class.java)
+                    AdminScope.remember(this@SplashActivity, info)
+                    open(AdminScope.home(this@SplashActivity) ?: AdminDashboardActivity::class.java)
                     finish()
                 }
                 info.awaitingApproval -> {

@@ -8,10 +8,13 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityAdminSelectDepartmentBinding
+import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.launch
 
 class AdminSelectDepartmentActivity : AppCompatActivity() {
+    private companion object { const val COMMAND_CENTER = "Command Center" }
+
     private lateinit var b: ActivityAdminSelectDepartmentBinding
     private var selectedDept: String? = null
 
@@ -26,8 +29,18 @@ class AdminSelectDepartmentActivity : AppCompatActivity() {
             b.cardDisaster to Pair(b.checkDisaster, "Disaster"),
             b.cardAccident to Pair(b.checkAccident, "Accident"),
             b.cardMedical to Pair(b.checkMedical, "Medical"),
-            b.cardLgu to Pair(b.checkLgu, "LGU")
+            b.cardLgu to Pair(b.checkLgu, "LGU"),
+            b.cardCommand to Pair(b.checkCommand, COMMAND_CENTER)
         )
+
+        // The Command Center option is for an approved account whose role is command_center
+        FirebaseRepository.currentUser?.uid?.let { uid ->
+            lifecycleScope.launch {
+                val info = try { FirestoreAccountRepository().getAccountInfo(uid) } catch (e: Exception) { return@launch }
+                AdminScope.remember(this@AdminSelectDepartmentActivity, info)
+                if (info.isCommandCenter && info.adminApproved) b.cardCommand.visibility = View.VISIBLE
+            }
+        }
 
         cards.forEach { (card, pair) ->
             card.setOnClickListener {
@@ -41,7 +54,7 @@ class AdminSelectDepartmentActivity : AppCompatActivity() {
                 
                 // Update UI and enable the continue button
                 b.tvSelected.visibility = View.VISIBLE
-                b.tvSelected.text = "${pair.second} Department selected"
+                b.tvSelected.text = if (pair.second == COMMAND_CENTER) "Command Center selected" else "${pair.second} Department selected"
                 b.btnContinue.isEnabled = true
             }
         }
@@ -51,14 +64,16 @@ class AdminSelectDepartmentActivity : AppCompatActivity() {
                 Toast.makeText(this, "Select a department", Toast.LENGTH_SHORT).show()
                 return@setOnClickListener
             }
-            getSharedPreferences("admin_prefs", MODE_PRIVATE)
-                .edit().putString("department", selectedDept).apply()
+            val command = selectedDept == COMMAND_CENTER
+            if (command) AdminScope.chooseCommandCenter(this, true)
+            else getSharedPreferences("admin_prefs", MODE_PRIVATE).edit().putString("department", selectedDept).remove("mode").apply()
 
             // Only approved admins may open the dashboard
             lifecycleScope.launch {
                 val approved = try { FirebaseRepository.isAdmin() } catch (_: Exception) { false }
                 if (approved) {
-                    startActivity(Intent(this@AdminSelectDepartmentActivity, AdminDashboardActivity::class.java))
+                    startActivity(Intent(this@AdminSelectDepartmentActivity,
+                        if (command) CommandCenterActivity::class.java else AdminDashboardActivity::class.java))
                 } else {
                     Toast.makeText(this@AdminSelectDepartmentActivity,
                         "Your admin account is waiting for approval", Toast.LENGTH_LONG).show()

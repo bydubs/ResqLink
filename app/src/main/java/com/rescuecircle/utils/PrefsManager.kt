@@ -12,6 +12,13 @@ class PrefsManager(context: Context) {
     fun savePhone(phone: String)      = p.edit().putString("phone", phone).apply()
     fun getPhone(): String           = p.getString("phone", "") ?: ""
 
+    /** Forgets the signed-in person's details on this phone, so the next account does not start with them. */
+    fun clearProfile() = p.edit().apply {
+        listOf("display_name", "phone", "age", "gender", "home_addr", "work_addr", "blood_type", "allergies", "occupation",
+            "emergency_num", "emergency_name", "emergency_num2", "emergency_name2", "emergency_num3", "emergency_name3")
+            .forEach { remove(it) }
+    }.apply()
+
     fun saveLastLocation(loc: LocationModel) {
         p.edit().apply {
             putFloat("last_lat", loc.latitude.toFloat())

@@ -29,5 +29,5 @@ class FirestoreCommandCenterRepository(
         db.collection(COLLECTION).document(id).delete().await()
     }
 
-    private companion object { const val COLLECTION = "command_centers" }
+    private companion object { const val COLLECTION = "barangay_stations" }
 }

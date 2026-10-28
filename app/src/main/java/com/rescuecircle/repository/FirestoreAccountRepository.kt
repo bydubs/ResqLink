@@ -2,8 +2,10 @@ package com.rescuecircle.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.SetOptions
+import com.google.firebase.auth.FirebaseAuth
 import com.rescuecircle.model.AccountInfo
 import com.rescuecircle.model.AdminSummary
+import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.tasks.await
 
 class FirestoreAccountRepository(
@@ -11,9 +13,14 @@ class FirestoreAccountRepository(
 ) : AccountRepository {
 
     override suspend fun getAccountInfo(uid: String): AccountInfo {
+        // A Command Center account is a document named after the email; an email on its own counts as approved
+        FirebaseRepository.commandCenterId(FirebaseAuth.getInstance().currentUser?.email)?.let { id ->
+            val cc = db.collection(FirebaseRepository.COL_COMMAND).document(id).get().await()
+            if (cc.exists()) return AccountInfo.commandCenter(approved = cc.getBoolean("approved") != false, displayName = cc.getString("displayName"))
+        }
+
         val admin = db.collection("admins").document(uid).get().await()
-        if (admin.exists()) return AccountInfo.admin(
-            approved = admin.getBoolean("approved") == true, role = admin.getString("role"), barangay = admin.getString("barangay"))
+        if (admin.exists()) return AccountInfo.admin(approved = admin.getBoolean("approved") == true, barangay = admin.getString("barangay"), displayName = admin.getString("displayName"))
 
         val user = db.collection("users").document(uid).get().await()
         return AccountInfo.user(hasProfile = user.exists(), hasFullName = user.contains("fullName"))
@@ -26,7 +33,6 @@ class FirestoreAccountRepository(
                 name = d.getString("displayName")?.takeIf { it.isNotBlank() } ?: d.getString("email") ?: d.id.take(6),
                 email = d.getString("email").orEmpty(),
                 approved = d.getBoolean("approved") == true,
-                isCommandCenter = d.getString("role") == AccountInfo.ROLE_COMMAND_CENTER,
                 barangay = d.getString("barangay")?.takeIf { it.isNotBlank() }
             )
         }.sortedWith(compareBy<AdminSummary> { it.approved }.thenBy { it.name.lowercase() })

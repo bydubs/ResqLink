@@ -120,6 +120,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         b.tvSeeAll.setOnClickListener(seeAll)
         b.tvSeeAllSos.setOnClickListener(seeAll)
         b.btnMenu.setOnClickListener { showMenu() }
+        b.btnBell.setOnClickListener { showActiveRequests() }
         b.tileClosed.setOnClickListener {
             startActivity(Intent(this, AdminReportsActivity::class.java).putExtra(AdminReportsActivity.EXTRA_FILTER, "completed"))
         }
@@ -213,8 +214,25 @@ class AdminDashboardActivity : AppCompatActivity() {
             val info = try { com.rescuecircle.repository.FirestoreAccountRepository().getAccountInfo(uid) } catch (e: Exception) { return@launch }
             val before = AdminScope.isCommandCenter(this@AdminDashboardActivity) to AdminScope.barangay(this@AdminDashboardActivity)
             AdminScope.remember(this@AdminDashboardActivity, info)
+            setupGreeting()
             if (before != (AdminScope.isCommandCenter(this@AdminDashboardActivity) to AdminScope.barangay(this@AdminDashboardActivity))) loadDashboardData()
         }
+    }
+
+    /** The requests the bell is about: the active ones the dashboard lists, nearest first. */
+    private var activeNow: List<Report> = emptyList()
+
+    /** The bell: a list of the active requests; tapping one opens it in Tracking. */
+    private fun showActiveRequests() {
+        if (activeNow.isEmpty()) { showTopMessage("No active requests"); return }
+        val now = System.currentTimeMillis()
+        val rows = activeNow.map { IncidentRow(it, "", now) }
+        android.app.AlertDialog.Builder(this).setTitle("Active requests")
+            .setItems(rows.map { "${it.heading}  ·  ${it.timeText}" }.toTypedArray()) { _, i ->
+                startActivity(Intent(this, AdminTrackingActivity::class.java)
+                    .putExtra("report_id", rows[i].doc.id).putExtra("is_sos", rows[i].doc.isSos))
+            }
+            .setNegativeButton("Close", null).show()
     }
 
     private fun loadDashboardData() {
@@ -292,6 +310,8 @@ class AdminDashboardActivity : AppCompatActivity() {
             b.tvActiveCount.text = "%02d".format(summary.activeCount)
             b.tvClosedCount.text = "%02d".format(summary.completed)
             b.tvAdminCurrentAddress.text = "${summary.activeCount} active incidents"
+            activeNow = summary.incidents
+            b.bellDot.visibility = if (summary.activeCount > 0) View.VISIBLE else View.GONE
 
             // Incident rows: nearest to the responder first (see DashboardSummary)
             val now = System.currentTimeMillis()
@@ -322,7 +342,7 @@ class AdminDashboardActivity : AppCompatActivity() {
             androidx.appcompat.view.ContextThemeWrapper(this, R.style.ThemeOverlay_RescueCircle_DashMenu), b.btnMenu)
         // The icons are the bottom tabs' own (Statistics has none there), tinted white for the navy menu.
         buildList {
-            add("Live tracking" to R.drawable.ic_map); add("Reports" to R.drawable.ic_news)
+            add("Live tracking" to R.drawable.ic_map); add("Reports" to R.drawable.ic_menu_report)
             add("Statistics" to R.drawable.ic_stats); add("Settings" to R.drawable.ic_settings)
             if (AdminScope.isCommandCenter(this@AdminDashboardActivity)) add("Command Center" to R.drawable.ic_profile)
         }.forEachIndexed { i, (title, icon) ->
@@ -363,7 +383,8 @@ class AdminDashboardActivity : AppCompatActivity() {
             hour < 18 -> "Good afternoon"
             else      -> "Good evening"
         }
-        val name = FirebaseRepository.currentUser?.displayName?.takeIf { it.isNotBlank() }
+        val name = AdminScope.name(this)
+            ?: FirebaseRepository.currentUser?.displayName?.takeIf { it.isNotBlank() }
             ?: FirebaseRepository.currentUser?.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
             ?: "Admin"
         b.tvAdminGreeting.text = "$greeting, $name"

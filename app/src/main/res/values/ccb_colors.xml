@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The exact colours of the Command Center design, artboard "2 Live Monitor" -->
+<resources>
+    <color name="ccb_ink">#1D2026</color>
+    <color name="ccb_text">#F2F3F5</color>
+    <color name="ccb_muted">#AAB0BB</color>
+    <color name="ccb_card">#30343C</color>
+    <color name="ccb_outline">#4D525C</color>
+    <color name="ccb_chip_line">#6B717D</color>
+    <color name="ccb_map_bg">#262B32</color>
+    <color name="ccb_nav">#15171C</color>
+    <color name="ccb_red_bg">#5A2A2D</color>
+    <color name="ccb_red_fg">#FFB3B0</color>
+    <color name="ccb_green_bg">#1F3D17</color>
+    <color name="ccb_green_fg">#A6E06F</color>
+    <color name="ccb_blue_bg">#1F3550</color>
+    <color name="ccb_blue_fg">#9FC7FF</color>
+    <color name="ccb_live">#6FBF2E</color>
+</resources>

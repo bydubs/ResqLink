@@ -13,6 +13,7 @@ import com.rescuecircle.ui.admin.AdminSignInActivity
  * User/Admin selector screen (Screen 1).
  * NEW USER → LoginActivity (Sign In)
  * ADMIN LOG IN → AdminSignInActivity (button stays hidden until the logo is tapped 3 times)
+ * 10 taps on the logo → CommandCenterSignUpActivity (the Command Center's own sign-up, its own collection)
  */
 class RegisterActivity : AppCompatActivity() {
 
@@ -35,12 +36,16 @@ class RegisterActivity : AppCompatActivity() {
             val now = SystemClock.elapsedRealtime()
             taps = if (now - lastTap > TAP_WINDOW_MS) 1 else taps + 1
             lastTap = now
-            if (taps >= TAPS_TO_REVEAL) adminButton.visibility = View.VISIBLE
+            if (taps >= TAPS_FOR_COMMAND_CENTER) {
+                taps = 0
+                startActivity(Intent(this, CommandCenterSignUpActivity::class.java))
+            } else if (taps >= TAPS_TO_REVEAL) adminButton.visibility = View.VISIBLE
         }
     }
 
     private companion object {
         const val TAPS_TO_REVEAL = 3
+        const val TAPS_FOR_COMMAND_CENTER = 10
         const val TAP_WINDOW_MS = 1500L   // max gap between taps before the count restarts
     }
 }

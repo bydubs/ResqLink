@@ -1,0 +1,173 @@
+package com.rescuecircle.ui.admin
+
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AppCompatActivity
+import androidx.lifecycle.lifecycleScope
+import com.rescuecircle.R
+import com.rescuecircle.databinding.ActivityCcVerifyBinding
+import com.rescuecircle.databinding.ItemCccResultBinding
+import com.rescuecircle.model.Agency
+import com.rescuecircle.model.Report
+import com.rescuecircle.model.Verification
+import com.rescuecircle.repository.FirestoreReportRepository
+import com.rescuecircle.utils.FirebaseRepository
+import kotlinx.coroutines.launch
+
+/**
+ * Artboard 4 of the design: call the reporter, record what the call found, and label the report for an agency.
+ * The admin it was assigned to uses this; so can the Command Center. A confirmed report goes on to be distributed.
+ */
+class CcVerifyActivity : AppCompatActivity() {
+    private lateinit var b: ActivityCcVerifyBinding
+    private val repository = FirestoreReportRepository()
+    private var report: Report? = null
+    private var number: String? = null
+    private var outcome = Verification.CONFIRMED
+    private var label: Agency? = null
+    private val resultViews = mutableListOf<Pair<Verification, ItemCccResultBinding>>()
+    private val chips = mutableListOf<Pair<Agency, TextView>>()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        b = ActivityCcVerifyBinding.inflate(layoutInflater)
+        setContentView(b.root)
+        b.btnBack.setOnClickListener { finish() }
+        b.btnSave.setOnClickListener { save() }
+        b.btnCall.setOnClickListener { call() }
+
+        lifecycleScope.launch {
+            val r = try { CcExtras.load(intent) } catch (e: Exception) { null }
+            if (r == null) { Toast.makeText(this@CcVerifyActivity, "Report not found", Toast.LENGTH_SHORT).show(); finish(); return@launch }
+            report = r
+            bind(r)
+        }
+    }
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun bind(r: Report) {
+        val me = FirebaseRepository.currentUser
+        val who = me?.displayName?.takeIf { it.isNotBlank() } ?: me?.email ?: "Admin"
+        val barangay = AdminScope.barangay(this)
+        b.tvCaption.text = when {
+            AdminScope.isCommandCenter(this) -> "Command Center · $who"
+            barangay != null -> "Barangay admin · $who, $barangay"
+            else -> "Barangay admin · $who"
+        }
+        b.tvTitle.text = if (r.isSos) "Verify SOS" else "Verify report"
+
+        val name = r.userName?.takeIf { it.isNotBlank() } ?: r.victimName?.takeIf { it.isNotBlank() } ?: "Unknown"
+        val kind = if (r.isSos) "SOS" else r.typeLabel
+        b.tvName.text = name
+        b.tvInitials.text = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
+        b.tvSub.text = kind
+        lifecycleScope.launch {
+            number = reporterNumber(r)
+            b.tvSub.text = "${number ?: "No number on file"} · $kind"
+        }
+
+        // Call-back results, two to a row with a 6 px gap
+        outcome = r.verification.takeIf { it.isVerified } ?: Verification.CONFIRMED
+        Verification.outcomes.chunked(2).forEach { pair ->
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply { topMargin = dp(6) }
+            }
+            pair.forEachIndexed { i, v ->
+                val item = ItemCccResultBinding.inflate(layoutInflater, row, false)
+                item.tvLabel.text = v.displayName
+                item.dot.setBackgroundResource(dotFor(v))
+                (item.root.layoutParams as LinearLayout.LayoutParams).apply { if (i == 0) marginEnd = dp(3) else marginStart = dp(3) }
+                item.root.setOnClickListener { outcome = v; refresh() }
+                row.addView(item.root)
+                resultViews += v to item
+            }
+            b.resultGrid.addView(row)
+        }
+
+        // Labels: the chips are in the design's order (Fire, LGU, Medical, Disaster, Crime, Accident)
+        label = r.label?.let { l -> Agency.entries.firstOrNull { it.department.equals(l, ignoreCase = true) } }
+            ?: Agency.entries.firstOrNull { r.type in it.types }
+        listOf(b.chipFire, b.chipLgu, b.chipMedical, b.chipDisaster, b.chipCrime, b.chipAccident).zip(Agency.entries).forEach { (chip, a) ->
+            chip.text = a.department
+            chip.setOnClickListener { label = a; refresh() }
+            chips += a to chip
+        }
+        refresh()
+    }
+
+    private fun dotFor(v: Verification) = when (v) {
+        Verification.CONFIRMED -> R.drawable.bg_ccc_dot_ok
+        Verification.FALSE_ALARM -> R.drawable.bg_ccc_dot_false
+        Verification.UNREACHABLE -> R.drawable.bg_ccc_dot_none
+        else -> R.drawable.bg_ccc_dot_wrong
+    }
+
+    /** The chosen result is outlined 2 px in its own colour. */
+    private fun borderFor(v: Verification) = when (v) {
+        Verification.CONFIRMED -> R.drawable.bg_ccc_res_ok
+        Verification.FALSE_ALARM -> R.drawable.bg_ccc_res_false
+        Verification.UNREACHABLE -> R.drawable.bg_ccc_res_none
+        else -> R.drawable.bg_ccc_res_wrong
+    }
+
+    /** Highlights the chosen result and label, and words the button for what saving will do. */
+    private fun refresh() {
+        resultViews.forEach { (v, item) -> item.root.setBackgroundResource(if (v == outcome) borderFor(v) else R.drawable.bg_ccc_res_off) }
+        chips.forEach { (a, chip) ->
+            val on = a == label
+            chip.setBackgroundResource(if (on) R.drawable.bg_ccc_chip_on else R.drawable.bg_ccc_chip)
+            chip.setTextColor(if (on) 0xFF1D2026.toInt() else 0xFFF2F3F5.toInt())
+        }
+        b.btnSave.text = when (outcome) {
+            Verification.CONFIRMED -> "Save and choose barangay"
+            Verification.FALSE_ALARM -> "Close as false alarm"
+            else -> "Save and retry later"
+        }
+    }
+
+    /** Opens the dialer on the reporter's number; the admin dials, then records the outcome here. */
+    private fun call() {
+        val n = number
+        if (n == null) { Toast.makeText(this, "No phone number on file for this reporter", Toast.LENGTH_LONG).show(); return }
+        startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", n, null)))
+    }
+
+    /** A report's victim contact, else the reporter's profile phone, else a relayed SOS's own phone-number id. */
+    private suspend fun reporterNumber(r: Report): String? {
+        r.victimContact?.takeIf { it.isNotBlank() }?.let { return it }
+        val uid = r.userId ?: return null
+        return try { repository.getUserPhone(uid) } catch (e: Exception) { null }
+            ?: uid.takeIf { id -> id.count { it.isDigit() } >= 7 && id.all { it.isDigit() || it in "+- ()" } }
+    }
+
+    private fun save() {
+        val r = report ?: return
+        val uid = FirebaseRepository.currentUser?.uid
+        if (uid == null) { Toast.makeText(this, "Please sign in again", Toast.LENGTH_LONG).show(); return }
+        b.btnSave.isEnabled = false
+        lifecycleScope.launch {
+            try {
+                repository.setVerification(r, outcome, null, uid)
+                when (outcome) {
+                    Verification.CONFIRMED -> {
+                        label?.let { repository.setLabel(r, it.department) }
+                        if (AdminScope.isCommandCenter(this@CcVerifyActivity))
+                            startActivity(CcExtras.intent(this@CcVerifyActivity, CcDistributeActivity::class.java, r))
+                    }
+                    Verification.FALSE_ALARM -> repository.markCompleted(r)
+                    else -> {}
+                }
+                finish()
+            } catch (e: Exception) {
+                Toast.makeText(this@CcVerifyActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
+                b.btnSave.isEnabled = true
+            }
+        }
+    }
+}

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- linear-gradient(180deg, #1d2026 0%, #1d2026 62%, #3a2327 100%) -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:centerColor="#1D2026"
+        android:centerY="0.62"
+        android:endColor="#3A2327"
+        android:startColor="#1D2026" />
+</shape>

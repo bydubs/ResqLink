@@ -23,19 +23,22 @@ class AccountInfoTest {
         assertFalse(AccountInfo.user(hasProfile = true, hasFullName = true).awaitingApproval)
     }
 
-    @Test fun theCommandCenterRoleAndAssignedBarangayComeFromTheAdminDocument() {
-        val cmd = AccountInfo.admin(approved = true, role = "command_center", barangay = "")
-        assertTrue(cmd.isCommandCenter); assertEquals(null, cmd.barangay)            // a blank barangay is none
-        val plain = AccountInfo.admin(approved = true, role = "admin", barangay = "San Pedro")
-        assertFalse(plain.isCommandCenter); assertEquals("San Pedro", plain.barangay)
+    @Test fun aCommandCenterAccountIsItsOwnKindButSignsInAsAnAdmin() {
+        val cmd = AccountInfo.commandCenter(approved = true)
+        assertTrue(cmd.isCommandCenter); assertTrue(cmd.isAdmin); assertTrue(cmd.adminApproved)
+        assertTrue(AccountInfo.commandCenter(approved = false).awaitingApproval)
         assertFalse(AccountInfo.admin(approved = true).isCommandCenter)
     }
 
+    @Test fun theAssignedBarangayComesFromTheAdminDocument() {
+        assertEquals("San Pedro", AccountInfo.admin(approved = true, barangay = "San Pedro").barangay)
+        assertEquals(null, AccountInfo.admin(approved = true, barangay = "").barangay)   // a blank barangay is none
+    }
+
     @Test fun anAdminSummarySaysWhereItStands() {
-        assertEquals("Waiting for approval", AdminSummary("a", "Ana", "", false, false, null).status)
-        assertEquals("Command Center", AdminSummary("a", "Ana", "", true, true, null).status)
-        assertEquals("San Roque", AdminSummary("a", "Ana", "", true, false, "San Roque").status)
-        assertEquals("No barangay yet", AdminSummary("a", "Ana", "", true, false, null).status)
+        assertEquals("Waiting for approval", AdminSummary("a", "Ana", "", false, null).status)
+        assertEquals("San Roque", AdminSummary("a", "Ana", "", true, "San Roque").status)
+        assertEquals("No barangay yet", AdminSummary("a", "Ana", "", true, null).status)
     }
 
     @Test fun userWithCompletedProfile() {

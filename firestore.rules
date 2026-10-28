@@ -3,7 +3,7 @@ rules_version = '2';
 // Deploy with:  firebase deploy --only firestore:rules
 //
 // Admin accounts are created with approved = false. Approve one by setting
-// admins/{uid}.approved = true in the Firebase console (or from an approved admin).
+// admins/{uid}.approved = true in the Firebase console (or from the Command Center).
 service cloud.firestore {
   match /databases/{database}/documents {
 
@@ -11,18 +11,22 @@ service cloud.firestore {
     function isSignedIn() {
       return request.auth != null;
     }
-    // Only APPROVED admins count — the app lets anyone create an admins/{uid} doc at sign-up
+    // Only APPROVED admins count: a barangay admin in `admins`, or a Command Center in `command_center_accounts`
+    // (the two kinds of account are kept in separate collections; both are approved in the console or by the Command Center).
+    // A Command Center is a document in `command_center_accounts` named after the account's (verified) email, in
+    // lower case. An email on its own is enough; a sign-up request carries approved = false until the console changes it.
+    function isCommandCenter() {
+      return isSignedIn()
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/command_center_accounts/$(request.auth.token.email.lower()))
+        && get(/databases/$(database)/documents/command_center_accounts/$(request.auth.token.email.lower())).data.get('approved', true) == true;
+    }
     function isAdmin() {
       return isSignedIn()
-        && exists(/databases/$(database)/documents/admins/$(request.auth.uid))
-        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.approved == true;
-    }
-
-    // The Command Center is an approved admin whose `role` is "command_center" (set in the console).
-    // It approves admins and assigns each admin's barangay; no other admin can.
-    function isCommandCenter() {
-      return isAdmin()
-        && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('role', '') == 'command_center';
+        && ((exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+             && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.approved == true)
+            || isCommandCenter());
     }
 
     // 1. ADMIN PROFILES
@@ -39,6 +43,17 @@ service cloud.firestore {
                       || isCommandCenter());
       // The owner deletes their own admin profile; the Command Center can remove any
       allow delete: if isSignedIn() && (request.auth.uid == adminId || isCommandCenter());
+    }
+
+    // 1b. COMMAND CENTER ACCOUNTS (separate from the admins above), named after the email
+    // Anyone may ask for one at sign-up, never pre-approved; only the console sets approved = true (or adds an email).
+    match /command_center_accounts/{ccId} {
+      allow create: if isSignedIn() && request.auth.token.email != null && request.auth.token.email.lower() == ccId
+                    && request.resource.data.approved == false;
+      allow read:   if isSignedIn() && request.auth.token.email != null && request.auth.token.email.lower() == ccId;
+      allow update: if isSignedIn() && request.auth.token.email != null && request.auth.token.email.lower() == ccId
+                    && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['approved']);
+      allow delete: if isSignedIn() && request.auth.token.email != null && request.auth.token.email.lower() == ccId;
     }
 
     // 2. USER PROFILES & CIRCLES
@@ -160,8 +175,8 @@ service cloud.firestore {
       allow update, delete: if isAdmin();
     }
 
-    // 8. COMMAND CENTERS
-    // Each approved admin registers their own station (doc id = their uid); admins read all of
+    // 8. BARANGAY STATIONS
+    // One station per barangay admin (doc id = the admin uid), written by the Command Center; admins read all of
     // them to find the nearest one to an incident.
     function validCenter(d) {
       return d.keys().hasOnly(['name', 'department', 'latitude', 'longitude', 'adminName', 'updatedAt'])
@@ -173,7 +188,7 @@ service cloud.firestore {
         && d.longitude is number && d.longitude >= -180 && d.longitude <= 180;
     }
 
-    match /command_centers/{adminId} {
+    match /barangay_stations/{adminId} {
       allow read: if isAdmin();
       // Stations follow the barangay the Command Center assigned, so only it writes them
       allow create, update: if isCommandCenter() && validCenter(request.resource.data);

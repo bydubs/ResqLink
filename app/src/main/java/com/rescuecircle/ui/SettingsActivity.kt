@@ -41,6 +41,7 @@ class SettingsActivity : AppCompatActivity() {
         // Logout button
         b.btnLogOut.setOnClickListener {
             prefs.setEmergencyMode(false)
+            prefs.clearProfile()
             FirebaseRepository.logout()
             startActivity(Intent(this, LoginActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK

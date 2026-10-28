@@ -18,6 +18,14 @@ object FirebaseRepository {
     private const val TAG = "FirebaseRepo"
     const val COL_USERS  = "users"
     const val COL_ADMINS = "admins"
+    /**
+     * Command Center accounts: kept apart from the barangay admins in `admins`. A document's ID is the
+     * account's email address in lower case, so adding an email there (in the console) is all it takes.
+     */
+    const val COL_COMMAND = "command_center_accounts"
+
+    /** The document ID in [COL_COMMAND] for [email]. */
+    fun commandCenterId(email: String?): String? = email?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
 
     private val auth by lazy { FirebaseAuth.getInstance() }
     private val db   by lazy { FirebaseFirestore.getInstance() }
@@ -66,10 +74,20 @@ object FirebaseRepository {
                 "email"       to email,
                 "createdAt"   to System.currentTimeMillis(),
                 "role"        to "admin",
-                // New admins cannot act as responders until an existing admin
+                // New admins cannot act as responders until the Command Center
                 // (or the Firebase console) sets approved = true.
                 "approved"    to false
             )).await()
+        return user
+    }
+
+    /** A Command Center account: its own document in [COL_COMMAND] (ID = the email), approved only in the Firebase console. */
+    suspend fun registerCommandCenter(email: String, password: String, displayName: String): FirebaseUser {
+        val user = auth.createUserWithEmailAndPassword(email, password).await().user ?: throw Exception("Registration failed")
+        db.collection(COL_COMMAND).document(commandCenterId(email)!!).set(mapOf(
+            "displayName" to displayName, "email" to email,
+            "createdAt" to System.currentTimeMillis(), "approved" to false
+        )).await()
         return user
     }
 
@@ -79,8 +97,11 @@ object FirebaseRepository {
         displayName: String,
         phone: String = "",
         role: String  = "user"
-    ): FirebaseUser = if (role == "admin") registerAdmin(email, password, displayName)
-                      else registerUser(email, password, displayName, phone)
+    ): FirebaseUser = when (role) {
+        "admin" -> registerAdmin(email, password, displayName)
+        "command_center" -> registerCommandCenter(email, password, displayName)
+        else -> registerUser(email, password, displayName, phone)
+    }
 
     fun logout() = auth.signOut()
 
@@ -117,8 +138,13 @@ object FirebaseRepository {
 
     suspend fun fetchAdminProfile(): Map<String, Any>? {
         val uid = uid ?: return null
+        // A Command Center account counts as an admin account for sign-in and approval checks
         val doc = db.collection(COL_ADMINS).document(uid).get().await()
-        return if (doc.exists()) doc.data else null
+        if (doc.exists()) return doc.data
+        val ccId = commandCenterId(auth.currentUser?.email) ?: return null
+        val cc = db.collection(COL_COMMAND).document(ccId).get().await()
+        // An email on its own (no `approved` field) counts as approved; a sign-up request says approved = false
+        return if (cc.exists()) (cc.data ?: emptyMap()) + ("approved" to (cc.getBoolean("approved") != false)) else null
     }
 
     enum class AdminStatus { NOT_ADMIN, PENDING_APPROVAL, APPROVED }

@@ -1,0 +1,219 @@
+package com.rescuecircle.ui.admin
+
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.text.format.DateFormat
+import android.util.Log
+import android.widget.TextView
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.content.res.ResourcesCompat
+import androidx.lifecycle.lifecycleScope
+import com.rescuecircle.R
+import com.rescuecircle.databinding.ActivityCcMonitorBinding
+import com.rescuecircle.databinding.ItemCcbCaseBinding
+import com.rescuecircle.map.MapConfig
+import com.rescuecircle.model.CommandCenter
+import com.rescuecircle.model.Report
+import com.rescuecircle.repository.FirestoreCommandCenterRepository
+import com.rescuecircle.repository.FirestoreReportRepository
+import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.repository.Subscription
+import com.rescuecircle.routing.graph.PlaceLabel
+import com.rescuecircle.utils.AgeText
+import com.rescuecircle.utils.FirebaseRepository
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import org.osmdroid.util.BoundingBox
+import org.osmdroid.util.GeoPoint
+import org.osmdroid.views.overlay.Marker
+import java.util.Date
+
+/**
+ * The Command Center's live monitor: every active SOS and incident on one map (red = SOS, amber = incident,
+ * blue squares = barangay halls) and the same cases listed below, kept current by the same listeners as
+ * [AdminLiveMapActivity]. Tapping a case opens the Command Center page for it (see [CcExtras.screenFor]).
+ */
+class CcMonitorActivity : AppCompatActivity() {
+    private enum class Show { ALL, SOS, INCIDENT }
+
+    private lateinit var b: ActivityCcMonitorBinding
+    private val repository: ReportRepository by lazy { FirestoreReportRepository() }
+    private var sosSubscription: Subscription? = null
+    private var reportsSubscription: Subscription? = null
+    private var loadJob: Job? = null
+    private var halls: List<CommandCenter> = emptyList()
+    private var active: List<Report> = emptyList()
+    private var show = Show.ALL
+    private var lastUpdated = 0L
+    /** The map frames the cases once, on the first data; after that the admin's own panning stays. */
+    private var framed = false
+    private val handler = Handler(Looper.getMainLooper())
+    private val tick = object : Runnable {
+        override fun run() { showUpdated(); handler.postDelayed(this, 30_000L) }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // The Command Center's screen: a barangay admin has no business here
+        if (!AdminScope.isCommandCenter(this)) { finish(); return }
+        PlaceLabel.preload(this)
+        MapConfig.apply(this)
+        b = ActivityCcMonitorBinding.inflate(layoutInflater)
+        setContentView(b.root)
+
+        b.ccbMap.setTileSource(MapConfig.tileSource)
+        b.ccbMap.setMultiTouchControls(true)
+        b.ccbMap.isTilesScaledToDpi = true
+        MapConfig.addAttribution(b.ccbMap)
+        b.ccbMap.controller.setZoom(13.0)
+        b.ccbMap.controller.setCenter(GeoPoint(14.5580, 121.0650))   // Taguig, until there are cases to frame
+
+        CcNav.bind(this, b.ccNav, CcNav.Tab.LIVE_MAP, 0xFF15171C.toInt())
+        b.chipAll.setOnClickListener { show = Show.ALL; render() }
+        b.chipSos.setOnClickListener { show = Show.SOS; render() }
+        b.chipInc.setOnClickListener { show = Show.INCIDENT; render() }
+
+        // The barangay halls are the registered stations; they change rarely, so one read is enough
+        lifecycleScope.launch {
+            halls = try { withTimeoutOrNull(4000) { FirestoreCommandCenterRepository().all() } ?: emptyList() } catch (e: Exception) { emptyList() }
+            render()
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (!::b.isInitialized) return
+        b.ccbMap.onResume()
+        // No direct load(): both listeners fire once on subscribe
+        sosSubscription = repository.observePendingSos(
+            onError = { e -> Log.e("CcMonitor", "SOS listener error: ${e.message}") }
+        ) { load() }
+        reportsSubscription = repository.observeActiveReports(
+            onError = { e -> Log.e("CcMonitor", "Reports listener error: ${e.message}") }
+        ) { load() }
+        handler.post(tick)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        if (!::b.isInitialized) return
+        b.ccbMap.onPause()
+        sosSubscription?.cancel()
+        reportsSubscription?.cancel()
+        loadJob?.cancel()
+        handler.removeCallbacks(tick)
+    }
+
+    private fun load() {
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
+            try {
+                val now = System.currentTimeMillis()
+                active = (repository.getActiveSos() + repository.getActiveReports())
+                    .filter { it.status?.isActive == true && !it.isExpired(now) }
+                lastUpdated = now
+                showUpdated()
+                render()
+            } catch (e: Exception) {
+                Log.e("CcMonitor", "Error loading cases: ${e.message}")
+                b.tvUpdated.text = "Couldn't load cases"
+            }
+        }
+    }
+
+    /** "Updated just now", then "Updated 3:42 PM" once the data is a minute old. */
+    private fun showUpdated() {
+        if (lastUpdated == 0L) return
+        b.tvUpdated.text = if (System.currentTimeMillis() - lastUpdated < 60_000L) "Updated just now"
+            else "Updated " + DateFormat.getTimeFormat(this).format(Date(lastUpdated))
+    }
+
+    private fun render() {
+        val now = System.currentTimeMillis()
+        val sos = active.count { it.isSos }
+        b.chipAll.text = "All ${active.size}"; b.chipSos.text = "SOS $sos"; b.chipInc.text = "Incident ${active.size - sos}"
+        listOf(b.chipAll to Show.ALL, b.chipSos to Show.SOS, b.chipInc to Show.INCIDENT).forEach { (chip, which) ->
+            val on = which == show
+            chip.setBackgroundResource(if (on) R.drawable.bg_ccb_chip_on else R.drawable.bg_ccb_chip_off)
+            chip.setTextColor(ContextCompat.getColor(this, if (on) R.color.ccb_ink else R.color.ccb_text))
+        }
+        val shown = active.filter { show == Show.ALL || (show == Show.SOS) == it.isSos }
+            .sortedWith(compareByDescending<Report> { it.isSos }.thenByDescending { it.timestamp })
+        drawMap(shown)
+        drawList(shown, now)
+    }
+
+    private fun open(r: Report) =
+        startActivity(CcExtras.intent(this, CcExtras.screenFor(r, FirebaseRepository.currentUser?.uid), r))
+
+    private fun drawMap(shown: List<Report>) {
+        val map = b.ccbMap
+        map.overlays.clear()
+        MapConfig.addAttribution(map)
+        halls.forEach { h ->
+            map.overlays.add(Marker(map).apply {
+                position = GeoPoint(h.latitude, h.longitude); title = h.name
+                icon = ContextCompat.getDrawable(this@CcMonitorActivity, R.drawable.dot_ccb_hall)
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            })
+        }
+        val points = mutableListOf<GeoPoint>()
+        shown.forEach { r ->
+            val lat = r.latitude; val lon = r.longitude
+            if (!r.hasLocation || lat == null || lon == null) return@forEach
+            val at = GeoPoint(lat, lon)
+            points += at
+            map.overlays.add(Marker(map).apply {
+                position = at; title = caseTitle(r)
+                // An SOS nobody has verified yet carries the design's halo ring
+                icon = ContextCompat.getDrawable(this@CcMonitorActivity, when {
+                    !r.isSos -> R.drawable.dot_ccb_amber
+                    r.verification.isVerified -> R.drawable.dot_ccb_sos
+                    else -> R.drawable.dot_ccb_sos_halo
+                })
+                setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+                setOnMarkerClickListener { _, _ -> open(r); true }
+            })
+        }
+        map.invalidate()
+        if (!framed && points.isNotEmpty()) {
+            framed = true
+            if (points.size == 1) map.controller.animateTo(points[0])
+            else map.post { map.zoomToBoundingBox(BoundingBox.fromGeoPoints(points).increaseByScale(1.4f), true) }
+        }
+    }
+
+    private fun caseTitle(r: Report): String =
+        if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel
+
+    private fun drawList(shown: List<Report>, now: Long) {
+        b.caseList.removeAllViews()
+        if (shown.isEmpty()) {
+            b.caseList.addView(TextView(this).apply {
+                text = "No active cases"; textSize = 13f; setTextColor(ContextCompat.getColor(context, R.color.ccb_muted))
+                typeface = ResourcesCompat.getFont(context, R.font.arya)
+                setPadding(0, 16, 0, 0)
+            })
+            return
+        }
+        shown.forEach { r ->
+            val row = ItemCcbCaseBinding.inflate(layoutInflater, b.caseList, false)
+            row.tvCaseTitle.text = caseTitle(r)
+            val (label, bg, fg) = when {
+                r.sentTo.isNotEmpty() -> Triple("Sent", R.drawable.bg_ccb_status_blue, R.color.ccb_blue_fg)
+                r.verification.isVerified -> Triple("Verified", R.drawable.bg_ccb_status_green, R.color.ccb_green_fg)
+                else -> Triple("Unverified", R.drawable.bg_ccb_status_red, R.color.ccb_red_fg)
+            }
+            row.tvCaseStatus.text = label
+            row.tvCaseStatus.setBackgroundResource(bg)
+            row.tvCaseStatus.setTextColor(ContextCompat.getColor(this, fg))
+            row.tvCaseAddr.text = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
+            row.tvCaseAgo.text = "${AgeText.short(now - r.timestamp)} ago"
+            row.root.setOnClickListener { open(r) }
+            b.caseList.addView(row.root)
+        }
+    }
+}

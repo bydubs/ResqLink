@@ -16,16 +16,60 @@ import com.rescuecircle.model.Report
 object AdminScope {
     private const val KEY_COMMAND = "is_command_center"
     private const val KEY_BARANGAY = "assigned_barangay"
+    private const val KEY_MODE = "mode"
+    private const val KEY_ADMIN = "is_admin"
+    private const val KEY_NAME = "admin_name"
+    private const val MODE_COMMAND = "command_center"
 
     private fun prefs(context: Context) = context.getSharedPreferences("admin_prefs", Context.MODE_PRIVATE)
 
     /** Keeps this admin's role and assigned barangay from [info] for the screens that filter. */
     fun remember(context: Context, info: AccountInfo) {
-        prefs(context).edit().putBoolean(KEY_COMMAND, info.isCommandCenter).putString(KEY_BARANGAY, info.barangay).apply()
+        prefs(context).edit().putBoolean(KEY_COMMAND, info.isCommandCenter).putString(KEY_BARANGAY, info.barangay)
+            .putBoolean(KEY_ADMIN, info.isAdmin && !info.awaitingApproval).putString(KEY_NAME, info.displayName).apply()
+    }
+
+    private var lastRefresh = 0L
+
+    /**
+     * Reads this admin's role and assigned barangay again, so a change the Command Center just made applies without a
+     * sign-in. At most once a minute unless [force]; offline it leaves what is saved.
+     */
+    suspend fun refresh(context: Context, force: Boolean = false) {
+        val now = System.currentTimeMillis()
+        if (!force && now - lastRefresh < 60_000) return
+        val uid = com.rescuecircle.utils.FirebaseRepository.currentUser?.uid ?: return
+        val info = try { com.rescuecircle.repository.FirestoreAccountRepository().getAccountInfo(uid) } catch (e: Exception) { return }
+        lastRefresh = now
+        remember(context, info)
     }
 
     /** On sign-out. */
-    fun forget(context: Context) { prefs(context).edit().remove(KEY_COMMAND).remove(KEY_BARANGAY).apply() }
+    fun forget(context: Context) { prefs(context).edit().remove(KEY_COMMAND).remove(KEY_BARANGAY).remove(KEY_MODE).remove(KEY_ADMIN).remove(KEY_NAME).apply() }
+
+    /** The admin's display name from their Firestore document, or null (not read yet, or none). */
+    fun name(context: Context): String? = prefs(context).getString(KEY_NAME, null)?.takeIf { it.isNotBlank() }
+
+    /** This phone was last signed in as an approved admin; what the start screen trusts when the account cannot be read. */
+    fun knownAdmin(context: Context): Boolean = prefs(context).getBoolean(KEY_ADMIN, false)
+
+    /** The Command Center account picked the Command Center UI (not a department) when it last chose. */
+    fun chooseCommandCenter(context: Context, on: Boolean) {
+        prefs(context).edit().apply { if (on) putString(KEY_MODE, MODE_COMMAND).remove("department") else remove(KEY_MODE) }.apply()
+    }
+
+    /**
+     * Where a signed-in admin lands: the Command Center screen if that is what they chose (and still are),
+     * the dashboard once a department is picked, or null when they still have to pick.
+     */
+    fun home(context: Context): Class<*>? {
+        val p = prefs(context)
+        return when {
+            p.getBoolean(KEY_COMMAND, false) && p.getString(KEY_MODE, null) == MODE_COMMAND -> CommandCenterActivity::class.java
+            p.getString("department", null) != null -> AdminDashboardActivity::class.java
+            else -> null
+        }
+    }
 
     fun isCommandCenter(context: Context): Boolean = prefs(context).getBoolean(KEY_COMMAND, false)
 

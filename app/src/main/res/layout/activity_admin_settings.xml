@@ -376,6 +376,17 @@
                         android:textSize="10sp" />
                 </LinearLayout>
 
+
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:text="›"
+                    android:textColor="@android:color/white"
+                    android:textSize="20sp" />
+
+            </LinearLayout>
+
             <View
                 android:id="@+id/dividerManageAdmins"
                 android:layout_width="match_parent"
@@ -434,15 +445,6 @@
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
-            </LinearLayout>
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="›"
-                    android:textColor="@android:color/white"
-                    android:textSize="20sp" />
-
             </LinearLayout>
 
         </LinearLayout>

@@ -90,6 +90,34 @@
 
                 </LinearLayout>
 
+                    <!-- The active requests, with a red dot while there are any (same bell as the Command Center) -->
+                    <FrameLayout
+                        android:id="@+id/btnBell"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:background="@drawable/bg_cca_bell"
+                        android:contentDescription="Active requests">
+
+                        <ImageView
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_gravity="center"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_ccn_bell"
+                            app:tint="#FFFFFF" />
+
+                        <View
+                            android:id="@+id/bellDot"
+                            android:layout_width="8dp"
+                            android:layout_height="8dp"
+                            android:layout_gravity="top|end"
+                            android:layout_marginTop="8dp"
+                            android:layout_marginEnd="9dp"
+                            android:background="@drawable/bg_cca_dot"
+                            android:backgroundTint="#FF4A4A"
+                            android:visibility="gone" />
+                    </FrameLayout>
+
                     <!-- Opens Live tracking, Reports, Statistics and Settings -->
                     <ImageView
                         android:id="@+id/btnMenu"
