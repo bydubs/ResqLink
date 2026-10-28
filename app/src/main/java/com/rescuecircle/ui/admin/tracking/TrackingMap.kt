@@ -37,7 +37,7 @@ class TrackingMap(private val map: MapView, private val context: Context) {
     fun setDestination(lat: Double, lon: Double, title: String, recenter: Boolean) {
         val marker = destMarker ?: Marker(map).apply {
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
-            icon = ContextCompat.getDrawable(context, R.drawable.ic_location)
+            icon = ContextCompat.getDrawable(context, R.drawable.ic_pin_incident)
             map.overlays.add(this)
         }.also { destMarker = it }
         marker.position = GeoPoint(lat, lon)

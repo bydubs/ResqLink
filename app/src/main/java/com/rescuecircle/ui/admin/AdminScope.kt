@@ -98,9 +98,11 @@ object AdminScope {
     /** Whether this admin sees a report; the barangay map is read once per call of this function. */
     fun visible(context: Context): (Report) -> Boolean {
         val mine = barangay(context); val agency = agency(context)
+        val me = com.rescuecircle.utils.FirebaseRepository.currentUser?.uid
+        // The Command Center gets every request first; a responder only sees what it assigned to them or sent to their barangay
+        if (!isCommandCenter(context)) return { r -> (me != null && r.assignedTo == me) || (mine != null && r.sentTo.any { it.equals(mine, ignoreCase = true) }) }
         if (mine == null && agency == null) return { true }
         val areas = if (mine == null) emptyList() else CoverageArea.barangays(context)
-        val me = com.rescuecircle.utils.FirebaseRepository.currentUser?.uid
         return { r -> sees(mine, areas, agency, r, me) }
     }
 

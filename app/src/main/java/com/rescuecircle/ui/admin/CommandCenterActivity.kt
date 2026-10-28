@@ -79,6 +79,7 @@ class CommandCenterActivity : AppCompatActivity() {
                 else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
             }
         })
+        b.btnBell.setOnClickListener { showBell() }
         b.tvViewAll.setOnClickListener { startActivity(Intent(this, CcReportsActivity::class.java)) }
         b.tabSos.setOnClickListener { pickKind(sos = true) }
         b.tabIncident.setOnClickListener { pickKind(sos = false) }
@@ -155,6 +156,20 @@ class CommandCenterActivity : AppCompatActivity() {
             row.root.setOnClickListener { startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r)) }
             b.requestList.addView(row.root)
         }
+    }
+
+    /** The bell: every request nobody has been given yet, newest first; tapping one opens it. */
+    private fun showBell() {
+        val now = System.currentTimeMillis()
+        val me = FirebaseRepository.currentUser?.uid
+        val open = (allSos + allReports).filter { !it.isExpired(now) && it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
+        NotificationSheet.show(this, "Notifications", open.map { r ->
+            Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
+                if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel,
+                PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), ccAgo(now - r.timestamp), r.isSos) {
+                startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r))
+            }
+        })
     }
 
     private fun closePanelThen(action: () -> Unit) {

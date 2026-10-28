@@ -16,6 +16,7 @@ import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.repository.Subscription
 import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.launch
@@ -49,9 +50,27 @@ class CcReportsActivity : AppCompatActivity() {
         buildTabs()
     }
 
+    private var subscriptions: List<Subscription> = emptyList()
+    private var loadJob: kotlinx.coroutines.Job? = null
+
+    /** Reloads whenever any request is added or changes, so the tabs follow what the Command Center and the admins do. */
     override fun onResume() {
         super.onResume()
-        lifecycleScope.launch {
+        val onError = { e: Exception -> Log.e("CcReports", "Listener error: ${e.message}"); Unit }
+        subscriptions = listOf(
+            repository.observePendingSos(onError) { load() },
+            repository.observeActiveReports(onError) { load() }
+        )
+    }
+
+    override fun onPause() {
+        super.onPause()
+        subscriptions.forEach { it.cancel() }
+    }
+
+    private fun load() {
+        loadJob?.cancel()
+        loadJob = lifecycleScope.launch {
             try {
                 all = repository.getAllSos() + repository.getAllReports()
                 render()

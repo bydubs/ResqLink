@@ -98,6 +98,17 @@ object ReportCardFormat {
      * The floating details card for [r]; [dateText] is its full date and time and [elapsedText] how long
      * ago that was ("2 minutes ago"). An SOS has no victim, agency or type of its own.
      */
+    /** What has happened to [r] so far, oldest first; [time] formats a millisecond timestamp. The admin side only reads this. */
+    fun history(r: Report, time: (Long) -> String): List<String> = buildList {
+        add("${time(r.timestamp)} · Reported")
+        r.assignedName?.takeIf { it.isNotBlank() }?.let { add("Handed to $it to verify") }
+        if (r.verification.isVerified) add(listOfNotNull(r.verifiedAt?.let(time), "Verified: " + r.verification.displayName + (r.verificationNote?.takeIf { it.isNotBlank() }?.let { " ($it)" } ?: "")).joinToString(" · "))
+        r.label?.let { add("Labelled for $it") }
+        if (r.sentTo.isNotEmpty()) add("Sent to ${r.sentTo.joinToString(", ")}")
+        r.responderName?.takeIf { it.isNotBlank() }?.let { add("$it is responding") }
+        if (r.statusOrPending == com.rescuecircle.model.ReportStatus.COMPLETED) add("Completed")
+    }
+
     fun detailCard(r: Report, dateText: String, elapsedText: String): DetailCard {
         val agency = Agency.entries.firstOrNull { r.type in it.types }
         val codes = r.responders.map { Agency.codeOf(it) }.distinct().ifEmpty { listOf(Agency.codeOf(r.department)) }

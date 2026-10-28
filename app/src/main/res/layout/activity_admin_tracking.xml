@@ -5,7 +5,7 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/dash_bg">
+    android:background="@drawable/bg_archive">
 
     <ScrollView
         android:id="@+id/adminTrackingScrollView"
@@ -142,7 +142,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="16dp"
                 android:layout_marginTop="14dp"
-                android:background="@drawable/bg_trk_card"
+                android:background="@drawable/bg_archive_card"
                 android:orientation="vertical"
                 android:padding="16dp">
 
@@ -171,8 +171,8 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:letterSpacing="0.18"
-                            android:text="● LIVE REQUEST"
-                            android:textColor="#C21111"
+                            android:text="LIVE REQUEST"
+                            android:textColor="#FF5A52"
                             android:textSize="10sp"
                             android:textStyle="bold" />
 
@@ -181,7 +181,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:textColor="@android:color/black"
+                            android:textColor="@android:color/white"
                             android:textSize="17sp"
                             android:textStyle="bold" />
 
@@ -190,7 +190,7 @@
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:textColor="@color/user_label"
+                            android:textColor="#B8BEC9"
                             android:textSize="11sp" />
                     </LinearLayout>
                 </LinearLayout>
@@ -199,7 +199,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
                     android:layout_marginTop="12dp"
-                    android:background="#CFCFCF" />
+                    android:background="#4D525C" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -207,7 +207,7 @@
                     android:layout_marginTop="10dp"
                     android:letterSpacing="0.18"
                     android:text="CURRENT LOCATION"
-                    android:textColor="@color/user_label"
+                    android:textColor="#B8BEC9"
                     android:textSize="10sp" />
 
                 <TextView
@@ -216,7 +216,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
                     android:text="Fetching address…"
-                    android:textColor="@android:color/black"
+                    android:textColor="@android:color/white"
                     android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -364,9 +364,12 @@
                 android:layout_height="wrap_content"
                 android:layout_marginHorizontal="20dp"
                 android:padding="4dp"
-                android:text="📋 Directions"
-                android:textColor="#1565C0"
-                android:textSize="12sp"
+                android:text="Directions"
+                android:background="@drawable/bg_trk_dir"
+                android:paddingHorizontal="14dp"
+                android:paddingVertical="8dp"
+                android:textColor="#FFFFFF"
+                android:textSize="13sp"
                 android:textStyle="bold"
                 android:visibility="gone" />
 
@@ -386,11 +389,11 @@
                     android:layout_height="40dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:backgroundTint="#FF1744"
+                    android:backgroundTint="#1E6BFF"
                     android:ellipsize="end"
                     android:letterSpacing="0"
                     android:maxLines="1"
-                    android:text="● Main route"
+                    android:text="Main route"
                     android:textAllCaps="false"
                     app:autoSizeMaxTextSize="13sp"
                     app:autoSizeMinTextSize="10sp"
@@ -406,7 +409,7 @@
                     android:ellipsize="end"
                     android:letterSpacing="0"
                     android:maxLines="1"
-                    android:text="➤ Emergency route"
+                    android:text="Emergency route"
                     android:textAllCaps="false"
                     android:textColor="#FF6D00"
                     app:autoSizeMaxTextSize="13sp"
@@ -468,7 +471,7 @@
                         android:id="@+id/btnCallReporter"
                         android:layout_width="44dp"
                         android:layout_height="44dp"
-                        android:background="@drawable/bg_user_back"
+                        android:background="@drawable/bg_trk_call"
                         android:contentDescription="Call the reporter"
                         android:padding="11dp"
                         android:src="@drawable/ic_sos_phone"
@@ -537,24 +540,6 @@
                         android:textSize="22sp"
                         android:textStyle="bold" />
 
-                    <com.google.android.material.button.MaterialButton
-                        android:id="@+id/btnLocationInfo"
-                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                        android:layout_width="wrap_content"
-                        android:layout_height="30dp"
-                        android:layout_marginTop="6dp"
-                        android:insetBottom="0dp"
-                        android:insetTop="0dp"
-                        android:letterSpacing="0"
-                        android:minWidth="0dp"
-                        android:paddingEnd="8dp"
-                        android:paddingStart="8dp"
-                        android:text="📍 Info"
-                        android:textAllCaps="false"
-                        android:textColor="#9DB4FF"
-                        android:textSize="11sp"
-                        app:cornerRadius="8dp"
-                        app:strokeColor="#9DB4FF" />
                 </LinearLayout>
 
                 </LinearLayout>
@@ -564,11 +549,11 @@
                     android:layout_width="match_parent"
                     android:layout_height="54dp"
                     android:layout_marginTop="14dp"
-                    android:backgroundTint="#B80000"
+                    android:backgroundTint="#B80F0A"
                     android:ellipsize="end"
                     android:letterSpacing="0"
                     android:maxLines="1"
-                    android:text="Proceed"
+                    android:text="Respond"
                     android:textAllCaps="false"
                     android:textColor="@android:color/white"
                     android:textSize="16sp"

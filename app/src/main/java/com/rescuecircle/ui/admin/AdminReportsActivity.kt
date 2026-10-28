@@ -68,6 +68,7 @@ class AdminReportsActivity : AppCompatActivity() {
     companion object {
         /** Pass "completed" to open on the completed reports. */
         const val EXTRA_FILTER = "filter"
+        const val EXTRA_PASTE_SOS = "paste_sos"
     }
     private lateinit var b: ActivityAdminReportsBinding
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
@@ -112,11 +113,10 @@ class AdminReportsActivity : AppCompatActivity() {
         b.rvReports.layoutManager = LinearLayoutManager(this)
         b.rvReports.adapter = adapter
 
-        b.btnStatistics.setOnClickListener { startActivity(Intent(this, AdminStatisticsActivity::class.java)) }
-        b.btnPasteSos.setOnClickListener { pasteSosCode() }
         b.btnCancelSelection.setOnClickListener { exitSelectionMode() }
         b.btnDeleteSelected.setOnClickListener  { confirmDeleteSelected() }
 
+        if (intent.getBooleanExtra(EXTRA_PASTE_SOS, false)) pasteSosCode()
         setupFilters()
         setupDropdown()
         // The dashboard's Closed tile opens straight onto the completed reports
@@ -377,6 +377,7 @@ class AdminReportsActivity : AppCompatActivity() {
         v.tvStatus.text = card.status; v.tvVerified.text = card.verified
         v.tvPlace.text = card.place; v.tvGps.text = card.gps
         v.tvDescription.text = card.description
+        v.tvHistory.text = ReportCardFormat.history(r) { SimpleDateFormat("MMM d, h:mm a", Locale.getDefault()).format(Date(it)) }.joinToString("\n")
         val barangays = CoverageArea.barangays(this)
         v.tvBarangay.text = ReportCardFormat.barangayLine(r, barangays).trim()
         v.tvBarangay.visibility = if (v.tvBarangay.text.isEmpty()) View.GONE else View.VISIBLE
@@ -392,7 +393,6 @@ class AdminReportsActivity : AppCompatActivity() {
         v.btnClose.setOnClickListener { dialog.dismiss() }
         v.btnTrack.setOnClickListener { track() }
         v.btnExpand.setOnClickListener { track() }
-        v.btnActions.setOnClickListener { dialog.dismiss(); showActions(r) }
 
         val lat = r.latitude; val lon = r.longitude
         if (!r.hasLocation || lat == null || lon == null) {
@@ -422,53 +422,6 @@ class AdminReportsActivity : AppCompatActivity() {
             } catch (e: Exception) { null } ?: return@launch
             val nearest = CommandCenters.nearest(centers, r, barangays) ?: return@launch
             if (dialog.isShowing) { v.tvNearest.text = "Nearest station: ${nearest.label}"; v.tvNearest.visibility = View.VISIBLE }
-        }
-    }
-
-    /** Call the reporter, record what the call found, fix the barangay, or close the report. Verifying never changes its status. */
-    private fun showActions(r: Report) {
-        val outcomes = Verification.outcomes
-        val labels = (listOf("Open the verify screen", "Call reporter") + outcomes.map { it.displayName } + "Set barangay" + "Mark complete").toTypedArray()
-        AlertDialog.Builder(this).setTitle("Verify by call")
-            .setItems(labels) { _, which ->
-                when {
-                    which == 0 -> startActivity(CcExtras.intent(this, CcVerifyActivity::class.java, r))
-                    which == 1 -> callReporter(r)
-                    which <= outcomes.size + 1 -> askNoteThenVerify(r, outcomes[which - 2])
-                    which == outcomes.size + 2 -> pickBarangay(r)
-                    else -> markComplete(r)
-                }
-            }
-            .setNegativeButton("Back") { _, _ -> showReportDetail(r) }
-            .show()
-    }
-
-    /**
-     * GPS can drift across a border, so after asking the reporter where they are the admin can pin the
-     * barangay. The first entry hands the decision back to the GPS position.
-     */
-    private fun pickBarangay(r: Report) {
-        val areas = CoverageArea.barangays(this)
-        if (areas.isEmpty()) { Toast.makeText(this, "Barangay map missing", Toast.LENGTH_LONG).show(); return }
-        val names = areas.map { it.name }.sorted()
-        val gps = Areas.barangayOf(areas, r.copy(barangay = null)) ?: "no location"
-        val items = (listOf("Use GPS location ($gps)" + if (r.barangay == null) "  ✓" else "") +
-            names.map { if (it == r.barangay) "$it  ✓" else it }).toTypedArray()
-        AlertDialog.Builder(this).setTitle("Barangay")
-            .setItems(items) { _, which -> saveBarangay(r, names.getOrNull(which - 1)) }
-            .setNegativeButton("Back") { _, _ -> showActions(r) }
-            .show()
-    }
-
-    private fun saveBarangay(r: Report, barangay: String?) {
-        lifecycleScope.launch {
-            try {
-                repository.setBarangay(r, barangay)
-                Toast.makeText(this@AdminReportsActivity, barangay?.let { "Barangay: $it" } ?: "Using GPS location", Toast.LENGTH_SHORT).show()
-                loadReports()
-            } catch (e: Exception) {
-                Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
         }
     }
 
@@ -528,55 +481,4 @@ class AdminReportsActivity : AppCompatActivity() {
         }
     }
 
-    /** Opens the dialer on the reporter's number; the admin dials, then records the outcome. */
-    private fun callReporter(r: Report) {
-        lifecycleScope.launch {
-            val number = reporterNumber(r)
-            if (number == null) {
-                Toast.makeText(this@AdminReportsActivity, "No phone number on file for this reporter", Toast.LENGTH_LONG).show()
-                return@launch
-            }
-            startActivity(Intent(Intent.ACTION_DIAL, Uri.fromParts("tel", number, null)))
-        }
-    }
-
-    /** A report's victim contact, else the reporter's profile phone, else a relayed SOS's own phone-number id. */
-    private suspend fun reporterNumber(r: Report): String? {
-        r.victimContact?.takeIf { it.isNotBlank() }?.let { return it }
-        val uid = r.userId ?: return null
-        return try { repository.getUserPhone(uid) } catch (e: Exception) { null }
-            ?: uid.takeIf { id -> id.count { it.isDigit() } >= 7 && id.all { it.isDigit() || it in "+- ()" } }
-    }
-
-    private fun askNoteThenVerify(r: Report, outcome: Verification) {
-        val input = EditText(this).apply { hint = "Note (optional)"; setSingleLine(false) }
-        AlertDialog.Builder(this).setTitle(outcome.displayName).setView(input)
-            .setPositiveButton("Save") { _, _ -> saveVerification(r, outcome, input.text.toString()) }
-            .setNegativeButton("Cancel", null).show()
-    }
-
-    private fun saveVerification(r: Report, outcome: Verification, note: String) {
-        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: return
-        lifecycleScope.launch {
-            try {
-                repository.setVerification(r, outcome, note, uid)
-                Toast.makeText(this@AdminReportsActivity, "Marked: ${outcome.displayName}", Toast.LENGTH_SHORT).show()
-                loadReports()
-            } catch (e: Exception) {
-                Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
-
-    private fun markComplete(r: Report) {
-        lifecycleScope.launch {
-            try {
-                repository.markCompleted(r)
-                Toast.makeText(this@AdminReportsActivity, "Marked as completed", Toast.LENGTH_SHORT).show()
-                loadReports()
-            } catch (e: Exception) {
-                Toast.makeText(this@AdminReportsActivity, "Failed: ${e.message}", Toast.LENGTH_SHORT).show()
-            }
-        }
-    }
 }

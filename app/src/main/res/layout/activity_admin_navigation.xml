@@ -22,11 +22,10 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#CC000000"
-        android:paddingLeft="16dp"
-        android:paddingRight="16dp"
-        android:paddingTop="40dp"
-        android:paddingBottom="12dp"
+        android:background="@drawable/bg_nav_card"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginTop="40dp"
+        android:padding="16dp"
         app:layout_constraintTop_toTopOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
@@ -37,7 +36,7 @@
             android:layout_height="wrap_content"
             android:text="Navigating to Incident..."
             android:textColor="#FFFFFF"
-            android:textSize="18sp"
+            android:textSize="20sp"
             android:textStyle="bold"/>
 
         <TextView
@@ -46,7 +45,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="Loading address..."
-            android:textColor="#BBBBBB"
+            android:textColor="#B8BEC9"
             android:textSize="13sp"/>
 
     </LinearLayout>
@@ -58,7 +57,7 @@
         android:layout_height="wrap_content"
         android:orientation="vertical"
         android:gravity="center"
-        android:background="#CC161515"
+        android:background="@drawable/bg_nav_card"
         android:paddingTop="12dp"
         android:paddingBottom="12dp"
         android:paddingLeft="8dp"
@@ -108,7 +107,7 @@
             android:layout_width="20dp"
             android:layout_height="20dp"
             android:src="@drawable/ic_bell"
-            app:tint="#2196F3"
+            app:tint="#D99A0B"
             android:layout_marginBottom="4dp"/>
 
         <TextView
@@ -137,11 +136,10 @@
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:orientation="vertical"
-        android:background="#CC000000"
-        android:paddingLeft="16dp"
-        android:paddingRight="16dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="32dp"
+        android:background="@drawable/bg_nav_card"
+        android:layout_marginHorizontal="12dp"
+        android:layout_marginBottom="24dp"
+        android:padding="16dp"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
@@ -150,15 +148,18 @@
             android:id="@+id/tvNavStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="🚨 Responding to incident..."
-            android:textColor="#FF1744"
+            android:text="Responding to incident..."
+            android:background="@drawable/bg_nav_status"
+            android:paddingHorizontal="12dp"
+            android:paddingVertical="6dp"
+            android:textColor="#FF8A8A"
             android:textSize="13sp"
             android:textStyle="bold"
-            android:layout_marginBottom="10dp"/>
+            android:layout_marginBottom="14dp"/>
 
         <LinearLayout
             android:layout_width="match_parent"
-            android:layout_height="48dp"
+            android:layout_height="52dp"
             android:orientation="horizontal">
 
             <com.google.android.material.button.MaterialButton
@@ -167,20 +168,23 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:text="✕  Close"
+                android:text="Close"
                 android:textColor="#FFFFFF"
-                android:backgroundTint="#661515"
-                app:cornerRadius="12dp"/>
+                android:backgroundTint="#3C414A"
+                android:textAllCaps="false"
+                app:cornerRadius="26dp"/>
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnMarkDoneNav"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:text="✅  Mark as Done"
+                android:text="Mark as Done"
                 android:textColor="#FFFFFF"
-                android:backgroundTint="#1B5E20"
-                app:cornerRadius="12dp"/>
+                android:backgroundTint="#1B9E4B"
+                android:textAllCaps="false"
+                android:textStyle="bold"
+                app:cornerRadius="26dp"/>
 
         </LinearLayout>
 

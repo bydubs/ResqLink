@@ -228,7 +228,7 @@ class MainActivity : AppCompatActivity() {
             .setView(dialogView.root)
             .create()
 
-        dialog.window?.setBackgroundDrawableResource(android.R.color.white)
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         dialogView.btnCancelSOS.setOnClickListener  { dialog.dismiss() }
         dialogView.btnConfirmSOS.setOnClickListener {
             dialog.dismiss()

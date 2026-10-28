@@ -24,17 +24,17 @@ data class TrackingIncident(
     /** The report this row was built from, for repository calls. */
     val report: Report
 ) {
-    /** The picker's second line, e.g. "🚨 SOS · Rizal Ave". */
+    /** The picker's second line, e.g. "SOS · Rizal Ave". */
     val pickerSubtitle: String get() = "$type · $address"
 
     /** Title of the detail card. */
-    val title: String get() = if (isSos) "🚨 SOS — $userName" else userName
+    val title: String get() = if (isSos) "SOS — $userName" else userName
 
     /** Short name for the "SELECTED: …" label. */
     fun selectedLabel(): String = "SELECTED: ${userName.uppercase(java.util.Locale.getDefault()).take(20)}"
 
     /** Map pin caption. */
-    val pinTitle: String get() = if (isSos) "🚨 SOS: $userName" else "📍 $userName"
+    val pinTitle: String get() = if (isSos) "SOS: $userName" else "$userName"
 
     /** Victim, contact, a trimmed description and how long ago, e.g. "Victim: Ana · 0917… · 5m ago". */
     fun metaText(nowMs: Long): String {
@@ -60,7 +60,7 @@ data class TrackingIncident(
                 docId = r.id,
                 userName = userName,
                 address = address,
-                type = if (isSos) "🚨 SOS" else r.typeLabel,
+                type = if (isSos) "SOS" else r.typeLabel,
                 unit = r.respondersLabel("/"),
                 victimName = r.victimName ?: "",
                 victimContact = r.victimContact ?: "",

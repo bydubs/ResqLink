@@ -27,7 +27,7 @@ class RoutePlan(
     val headline: RouteResult? get() = if (preferAlt) alt else main
 
     /**
-     * The info line, e.g. "🚗 3.2 km • 9 min | Alt: 3.6 km | 🚨 Emergency: 2.1 km" plus a note on
+     * The info line, e.g. "3.2 km • 9 min | Alt: 3.6 km | Emergency: 2.1 km" plus a note on
      * why (saved route, built-in map, faster alternative). Null when there is no road route.
      */
     fun infoText(nowMs: Long): String? {
@@ -38,17 +38,17 @@ class RoutePlan(
             preferAlt -> " | Main: ${RouteFormat.formatDistance(main.distanceM)}"
             else -> " | Alt: ${RouteFormat.formatDistance(alt.distanceM)}"
         }
-        val direct = " | 🚨 Emergency: ${RouteFormat.formatDistance(direct.distanceM)}"
+        val direct = " | Emergency: ${RouteFormat.formatDistance(direct.distanceM)}"
         val rec = recommendation
         val why = when {
-            main.isCached -> "\n📴 Offline — showing the saved route from ${savedAgo(main.cachedAtMs, nowMs)}"
+            main.isCached -> "\nOffline — showing the saved route from ${savedAgo(main.cachedAtMs, nowMs)}"
             main.source == LocalGraphRouteProvider.SOURCE ->
-                "\n🗺️ Offline — route from the built-in road map (no live traffic, ETA approximate)"
+                "\nOffline — route from the built-in road map (no live traffic, ETA approximate)"
             rec == null || alt == null -> ""
             preferAlt -> "\n★ Alt route is faster — saves ${RouteFormat.formatDuration(rec.savedSec)}"
             else -> "\n★ Main route is the fastest"
         }
-        return "🚗 ${RouteFormat.formatDistance(chosen.distanceM)} • ${RouteFormat.formatDuration(chosen.durationSec)}$other$direct$why"
+        return "${RouteFormat.formatDistance(chosen.distanceM)} • ${RouteFormat.formatDuration(chosen.durationSec)}$other$direct$why"
     }
 
     companion object {

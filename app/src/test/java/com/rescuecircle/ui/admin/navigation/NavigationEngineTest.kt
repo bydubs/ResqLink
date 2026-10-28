@@ -278,8 +278,8 @@ class NavigationEngineTest {
     }
 
     @Test fun instructionsMentionDirectionAndDistance() {
-        assertEquals("🚶 Head North — 42m to go", NavText.walkingInstruction(0.0, 42.4))
-        assertEquals("🚨 Head East — 120m to go", NavText.emergencyInstruction(90.0, 120.9))
+        assertEquals("Head North — 42m to go", NavText.walkingInstruction(0.0, 42.4))
+        assertEquals("Head East — 120m to go", NavText.emergencyInstruction(90.0, 120.9))
         assertEquals("Head South (85m)", NavText.roadInstruction(180.0, 85.2))
     }
 

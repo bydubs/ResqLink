@@ -47,6 +47,7 @@ class CcRequestActivity : AppCompatActivity() {
         setContentView(b.root)
         b.btnBack.setOnClickListener { finish() }
         b.btnAssign.setOnClickListener { assign() }
+        b.btnActions.setOnClickListener { report?.let { showActions(it) } }
 
         lifecycleScope.launch {
             val r = try { CcExtras.load(intent) } catch (e: Exception) { null }
@@ -123,6 +124,48 @@ class CcRequestActivity : AppCompatActivity() {
             val on = admin.id == a.id
             row.root.setBackgroundResource(if (on) R.drawable.bg_ccc_row_on else R.drawable.bg_ccc_row)
             row.ind.setBackgroundResource(if (on) R.drawable.bg_ccc_radio_on else R.drawable.bg_ccc_radio_off)
+        }
+    }
+
+    /** What else the Command Center can do with this request: the verify screen (call, outcome, label), the barangay, or close it. */
+    private fun showActions(r: Report) {
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Verify / Actions")
+            .setItems(arrayOf("Open the verify screen", "Set barangay", "Mark complete")) { _, which ->
+                when (which) {
+                    0 -> startActivity(CcExtras.intent(this, CcVerifyActivity::class.java, r))
+                    1 -> pickBarangay(r)
+                    else -> markComplete(r)
+                }
+            }.setNegativeButton("Close", null).show()
+    }
+
+    /** GPS can drift across a border, so after asking the reporter where they are the barangay can be pinned; the first entry hands it back to GPS. */
+    private fun pickBarangay(r: Report) {
+        val areas = CoverageArea.barangays(this)
+        if (areas.isEmpty()) { Toast.makeText(this, "Barangay map missing", Toast.LENGTH_LONG).show(); return }
+        val names = areas.map { it.name }.sorted()
+        val gps = Areas.barangayOf(areas, r.copy(barangay = null)) ?: "no location"
+        val items = (listOf("Use GPS location ($gps)" + if (r.barangay == null) "  ✓" else "") +
+            names.map { if (it == r.barangay) "$it  ✓" else it }).toTypedArray()
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Barangay")
+            .setItems(items) { _, which -> saveBarangay(r, names.getOrNull(which - 1)) }
+            .setNegativeButton("Back") { _, _ -> showActions(r) }.show()
+    }
+
+    private fun saveBarangay(r: Report, barangay: String?) = change("Saved", r) { repository.setBarangay(r, barangay) }
+
+    private fun markComplete(r: Report) = change("Marked as completed", r) { repository.markCompleted(r) }
+
+    /** Runs a write on [r], then reloads this page so it shows the result. */
+    private fun change(done: String, r: Report, write: suspend () -> Unit) {
+        lifecycleScope.launch {
+            try {
+                write()
+                Toast.makeText(this@CcRequestActivity, done, Toast.LENGTH_SHORT).show()
+                report = CcExtras.load(intent)?.also { bind(it) } ?: r
+            } catch (e: Exception) {
+                Toast.makeText(this@CcRequestActivity, "Failed: ${e.message}", Toast.LENGTH_LONG).show()
+            }
         }
     }
 

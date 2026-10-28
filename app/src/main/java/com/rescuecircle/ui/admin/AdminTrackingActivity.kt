@@ -331,7 +331,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             destLat = 0.0
             destLon = 0.0
             map.hideDestination()
-            b.tvIncidentAddress.text = "📵 Location not yet available"
+            b.tvIncidentAddress.text = "Location not yet available"
         }
 
         clearRoutes()
@@ -349,7 +349,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         val moved = if (destLat != 0.0 || destLon != 0.0)
             GeoUtils.distanceMeters(destLat, destLon, loc.latitude, loc.longitude) else Double.MAX_VALUE
         destLat = loc.latitude; destLon = loc.longitude
-        map.setDestination(destLat, destLon, "📍 ${loc.userName} (±${loc.accuracy.toInt()}m)", recenter = false)
+        map.setDestination(destLat, destLon, "${loc.userName} (±${loc.accuracy.toInt()}m)", recenter = false)
 
         // Re-route automatically if a route is already shown and the user moved enough to make it stale.
         if (plan != null && !isFetchingRoute && moved > 30.0) {
@@ -389,13 +389,6 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     // ─── Buttons ──────────────────────────────────────────────────────────────
 
     private fun setupButtons() {
-
-        b.btnLocationInfo.setOnClickListener {
-            val item = incidents.getOrNull(selectedIdx)
-            showMessage("Admin: ${"%.4f".format(gps.lat)}, ${"%.4f".format(gps.lon)}\n" +
-                "Incident: ${"%.4f".format(destLat)}, ${"%.4f".format(destLon)}\n" +
-                "Reporter: ${item?.userName ?: "—"}", long = true)
-        }
 
         b.btnMainRoute.setOnClickListener { applySelection(selection.toggleRoad()) }
         b.tvRouteSteps.setOnClickListener { showDirections() }
@@ -440,7 +433,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         val tools = if (on) View.VISIBLE else View.GONE
         listOf(b.btnZoomIn, b.btnZoomOut, b.btnLocateMe).forEach { it.visibility = tools }
         b.trkBottom.setBackgroundResource(if (on) R.drawable.bg_trk_sheet else 0)
-        b.root.setBackgroundColor(androidx.core.content.ContextCompat.getColor(this, if (on) R.color.dash_navy else R.color.dash_bg))
+        b.root.setBackgroundResource(R.drawable.bg_archive)
         updateCallRow()
         b.trackingMapView.post { b.trackingMapView.invalidate() }
     }
@@ -551,7 +544,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private fun fetchRoutes(auto: Boolean = false) {
         // Guard: destination must be valid (incident must have a GPS fix)
         if (destLat == 0.0 && destLon == 0.0) {
-            if (!auto) showMessage("⚠️ Incident location not yet available.\nWait for the user's GPS to report.", long = true)
+            if (!auto) showMessage("Incident location not yet available.\nWait for the user's GPS to report.", long = true)
             return
         }
         // Location may have been toggled off mid-session — ask again rather than routing blind.
@@ -563,7 +556,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         isFetchingRoute = true
 
         clearRoutes()
-        b.tvRouteInfo.text = "🔎 Finding the route…"
+        b.tvRouteInfo.text = "Finding the route…"
         b.tvRouteInfo.visibility = View.VISIBLE
 
         lifecycleScope.launch {
@@ -571,7 +564,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             gps.refresh()
 
             if (!gps.hasFix) {
-                if (!auto) showMessage("⚠️ Waiting for your GPS fix — try again in a moment.", long = true)
+                if (!auto) showMessage("Waiting for your GPS fix — try again in a moment.", long = true)
                 b.tvRouteInfo.visibility = View.GONE
                 isFetchingRoute = false
                 return@launch
@@ -606,12 +599,12 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
         val info = found.infoText(System.currentTimeMillis())
         if (info != null) {
-            b.tvRouteInfo.text = if (preview) "$info\n🔎 Checking for a live route…" else info
+            b.tvRouteInfo.text = if (preview) "$info\nChecking for a live route…" else info
             b.tvRouteInfo.visibility = View.VISIBLE
             b.routeSelectorRow.visibility = View.VISIBLE
             applySelection(if (found.preferAlt) selection.selectAlt() else selection.selectMain())
         } else {
-            showMessage("❌ Road route unavailable — only the emergency route can be used.", long = true)
+            showMessage("Road route unavailable — only the emergency route can be used.", long = true)
             b.tvRouteInfo.visibility = View.GONE
             b.routeSelectorRow.visibility = View.VISIBLE
             applySelection(selection.selectDirect(), warnIfDirect = true)
@@ -639,7 +632,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             RouteMode.EMERGENCY -> plan?.direct
         })
         if (warnIfDirect && selection.mode == RouteMode.EMERGENCY) {
-            showMessage("➤ Emergency route selected — it follows the roads but ignores one-ways and turn " +
+            showMessage("Emergency route selected — it follows the roads but ignores one-ways and turn " +
                 "rules. Only break them where legally permitted (lights & sirens).", long = true)
         }
     }
@@ -648,7 +641,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private fun suggestWalkMode(distanceM: Double) {
         walkSuggested = true
         applySelection(selection.selectDirect())
-        val msg = "🚶 Only ${distanceM.toInt()} m away — walk mode suggested. Follow the direct line."
+        val msg = "Only ${distanceM.toInt()} m away — walk mode suggested. Follow the direct line."
         b.tvRouteInfo.text = msg
         b.tvRouteInfo.visibility = View.VISIBLE
         showMessage(msg, long = true)
@@ -658,7 +651,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     private fun updateRouteButtons() {
         val direct = selection.mode == RouteMode.EMERGENCY
         val alt = selection.roadShown == RouteMode.ALT
-        val (label, color) = if (alt) "╌ Alt route" to "#2196F3" else "● Main route" to "#FF1744"
+        val (label, color) = if (alt) "Alt route" to "#2196F3" else "Main route" to "#1E6BFF"
         b.btnMainRoute.text = label + if (selection.roadButtonRecommended) " ★" else ""
         if (direct) setRouteButtonUnselected(b.btnMainRoute, color) else setRouteButtonSelected(b.btnMainRoute, color)
         if (direct) setRouteButtonSelected(b.btnEmergencyRoute, "#FF6D00") else setRouteButtonUnselected(b.btnEmergencyRoute, "#FF6D00")
@@ -690,10 +683,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     }
 
     private fun setRouteButtonUnselected(btn: com.google.android.material.button.MaterialButton, colorHex: String) {
-        btn.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
+        btn.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#30343C"))
         btn.setTextColor(Color.parseColor(colorHex))
-        btn.strokeColor = android.content.res.ColorStateList.valueOf(Color.parseColor(colorHex))
-        btn.strokeWidth = (1 * resources.displayMetrics.density).toInt()
+        btn.strokeWidth = 0
     }
 
     private fun clearRoutes() {

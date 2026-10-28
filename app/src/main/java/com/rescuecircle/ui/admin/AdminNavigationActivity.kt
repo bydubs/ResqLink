@@ -106,8 +106,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         setupMap()
         updateDistanceEta(request.distanceM, request.durationSec)
         if (isEmergencyDirect) {
-            b.tvNavInstruction.text = "🚨 EMERGENCY — roads without their rules"
-            b.tvNavStatus.text = "🚨 Deviate from traffic rules only where legally permitted"
+            b.tvNavInstruction.text = "EMERGENCY — roads without their rules"
+            b.tvNavStatus.text = "Deviate from traffic rules only where legally permitted"
             // A real emergency route (more than two points) is drawn along its roads; only the
             // straight-line fallback is the live dashed line, drawn immediately instead of the
             // two-point "road" polyline drawRoute() would otherwise make.
@@ -160,7 +160,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
             try {
                 repository.markCompleted(incidentRef)
                 // A Toast outlives the screen, which closes just below
-                Toast.makeText(this@AdminNavigationActivity, "✅ Incident marked as done", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@AdminNavigationActivity, "Incident marked as done", Toast.LENGTH_SHORT).show()
                 stopLocationUpdates()
                 liveDestSubscription?.cancel()
                 finish()
@@ -212,14 +212,14 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
             is NavStep.Arrived -> {
                 if (step.emergency) {
                     // Direct-line emergency route: nothing further to follow, stop as before
-                    b.tvNavInstruction.text = "✅ Arrived at incident!"
-                    b.tvNavStatus.text = "🚨 On scene"
+                    b.tvNavInstruction.text = "Arrived at incident!"
+                    b.tvNavStatus.text = "On scene"
                     updateDistanceEta(0.0, 0.0)
                     stopLocationUpdates()
                 } else {
                     step.walking?.let { showWalkingLine(it) }
-                    b.tvNavInstruction.text = "✅ Arrived at incident!"
-                    b.tvNavStatus.text = "🚶 Walking mode — on scene"
+                    b.tvNavInstruction.text = "Arrived at incident!"
+                    b.tvNavStatus.text = "Walking mode — on scene"
                     updateDistanceEta(0.0, 0.0)
                 }
             }
@@ -266,8 +266,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
      */
     private fun showWalkingLine(step: NavStep.WalkingLine) {
         if (step.justEntered) {
-            b.tvNavStatus.text = "🚶 Walking mode — close to incident"
-            showMessage("🚶 Walking mode — follow the dashed line")
+            b.tvNavStatus.text = "Walking mode — close to incident"
+            showMessage("Walking mode — follow the dashed line")
             // Dim the road route since we've left it for a direct line the rest of the way.
             navMap.dimRoute(true)
         }
@@ -295,8 +295,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     private fun triggerReroute() {
         val (toLat, toLon) = engine.rerouteStarted(System.currentTimeMillis())
-        b.tvNavInstruction.text = "⟳ Recalculating route…"
-        b.tvNavStatus.text = "🚨 Off route — finding new path"
+        b.tvNavInstruction.text = "Recalculating route…"
+        b.tvNavStatus.text = "Off route — finding new path"
         val fromLat = engine.lat
         val fromLon = engine.lon
         lifecycleScope.launch {
@@ -308,7 +308,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 if (leftWalking) navMap.clearDirectLine()   // a fresh road route replaces the dashed walking line
                 navMap.dimRoute(false)
                 navMap.drawRoute(engine.routePoints)
-                b.tvNavStatus.text = "🚨 Responding to incident..."
+                b.tvNavStatus.text = "Responding to incident..."
                 showMessage(when {
                     newRoute.isCached -> "Offline — following the saved route"
                     newRoute.source == LocalGraphRouteProvider.SOURCE -> "Offline — route from the built-in road map"
@@ -316,7 +316,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                 })
             } else {
                 engine.rerouteFailed(now)
-                b.tvNavInstruction.text = "⚠️ Re-route failed — continue manually (retrying in " +
+                b.tvNavInstruction.text = "Re-route failed — continue manually (retrying in " +
                     "${engine.retryInSec(now)}s)"
             }
         }

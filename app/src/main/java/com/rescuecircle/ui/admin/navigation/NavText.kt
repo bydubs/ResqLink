@@ -5,13 +5,13 @@ import com.rescuecircle.utils.GeoUtils
 /** The words and figures Navigation shows, worked out from the numbers. */
 object NavText {
 
-    /** "🚶 Head North — 42m to go". */
+    /** "Head North — 42m to go". */
     fun walkingInstruction(bearingDeg: Double, distM: Double) =
-        "🚶 ${GeoUtils.compassDirection(bearingDeg)} — ${distM.toInt()}m to go"
+        "${GeoUtils.compassDirection(bearingDeg)} — ${distM.toInt()}m to go"
 
-    /** "🚨 Head East — 120m to go". */
+    /** "Head East — 120m to go". */
     fun emergencyInstruction(bearingDeg: Double, distM: Double) =
-        "🚨 ${GeoUtils.compassDirection(bearingDeg)} — ${distM.toInt()}m to go"
+        "${GeoUtils.compassDirection(bearingDeg)} — ${distM.toInt()}m to go"
 
     /** "Head North (85m)". */
     fun roadInstruction(bearingDeg: Double, distM: Double) =

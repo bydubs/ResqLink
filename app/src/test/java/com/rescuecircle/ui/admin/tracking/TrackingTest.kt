@@ -33,10 +33,10 @@ class TrackingTest {
 
     @Test fun anSosGetsItsOwnTypeAndFallbackName() {
         val i = TrackingIncident.from(report("s", 1, isSos = true))
-        assertEquals("🚨 SOS", i.type)
+        assertEquals("SOS", i.type)
         assertEquals("SOS Alert", i.userName)
-        assertEquals("🚨 SOS — SOS Alert", i.title)
-        assertEquals("🚨 SOS: SOS Alert", i.pinTitle)
+        assertEquals("SOS — SOS Alert", i.title)
+        assertEquals("SOS: SOS Alert", i.pinTitle)
         assertTrue(i.isSos)
     }
 
@@ -44,7 +44,7 @@ class TrackingTest {
         val i = TrackingIncident.from(report("r", 1, extra = mapOf("type" to "fire", "userName" to "Ana Reyes", "address" to "Rizal Ave")))
         assertEquals("Ana Reyes", i.title)
         assertEquals("Rizal Ave", i.address)
-        assertEquals("📍 Ana Reyes", i.pinTitle)
+        assertEquals("Ana Reyes", i.pinTitle)
         assertTrue(i.pickerSubtitle.endsWith("· Rizal Ave"))
     }
 
@@ -298,7 +298,7 @@ class TrackingTest {
 
     @Test fun infoLineShowsMainAltAndDirectDistances() {
         val p = plan(route(3_200.0, 540.0), route(3_600.0, 600.0), RouteRecommendation(RoadChoice.MAIN, 60.0))
-        assertEquals("🚗 3.2 km • 9 min | Alt: 3.6 km | 🚨 Emergency: 2.1 km\n★ Main route is the fastest", p.infoText(0))
+        assertEquals("3.2 km • 9 min | Alt: 3.6 km | Emergency: 2.1 km\n★ Main route is the fastest", p.infoText(0))
     }
 
     @Test fun aClearlyFasterAltLeadsTheInfoLine() {
@@ -306,19 +306,19 @@ class TrackingTest {
         assertTrue(p.preferAlt)
         assertEquals(RoadChoice.ALT, p.recommendedRoad)
         val t = p.infoText(0)!!
-        assertTrue(t, t.startsWith("🚗 3.6 km • 10 min | Main: 3.2 km"))
+        assertTrue(t, t.startsWith("3.6 km • 10 min | Main: 3.2 km"))
         assertTrue(t, "★ Alt route is faster — saves 5 min" in t)
     }
 
     @Test fun withNoAltThereIsNoStarAndNoOtherDistance() {
         val p = plan(route(3_200.0, 540.0), null, RouteRecommendation(RoadChoice.MAIN, 0.0))
         assertNull(p.recommendedRoad)
-        assertEquals("🚗 3.2 km • 9 min | 🚨 Emergency: 2.1 km", p.infoText(0))
+        assertEquals("3.2 km • 9 min | Emergency: 2.1 km", p.infoText(0))
     }
 
     @Test fun aSavedRouteSaysHowOldItIs() {
         val p = plan(route(3_200.0, 540.0, cachedAt = 1_000_000L), null)
-        assertTrue(p.infoText(nowMs = 1_000_000L + 12 * 60_000)!!.endsWith("📴 Offline — showing the saved route from 12 min ago"))
+        assertTrue(p.infoText(nowMs = 1_000_000L + 12 * 60_000)!!.endsWith("Offline — showing the saved route from 12 min ago"))
     }
 
     @Test fun aBuiltInMapRouteSaysSo() {

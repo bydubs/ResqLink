@@ -338,6 +338,27 @@
                         android:layout_marginBottom="6dp"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginTop="6dp"
+                        android:letterSpacing="0.08"
+                        android:text="HISTORY"
+                        android:textColor="#8A93A8"
+                        android:textSize="11sp" />
+
+                    <TextView
+                        android:id="@+id/tvHistory"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_marginTop="3dp"
+                        android:layout_marginBottom="6dp"
+                        android:lineSpacingExtra="4dp"
+                        android:textColor="#C9CFDB"
+                        android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
         </ScrollView>
@@ -352,7 +373,6 @@
                 android:id="@+id/btnTrack"
                 android:layout_width="0dp"
                 android:layout_height="48dp"
-                android:layout_marginEnd="6dp"
                 android:layout_weight="1"
                 android:backgroundTint="#B80000"
                 android:text="Track"
@@ -361,18 +381,6 @@
                 android:textStyle="bold"
                 app:cornerRadius="24dp" />
 
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/btnActions"
-                android:layout_width="0dp"
-                android:layout_height="48dp"
-                android:layout_marginStart="6dp"
-                android:layout_weight="1"
-                android:backgroundTint="@color/home_button"
-                android:text="Verify / Actions"
-                android:textAllCaps="false"
-                android:textColor="@android:color/white"
-                android:textStyle="bold"
-                app:cornerRadius="24dp" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.model.Agency
 import com.rescuecircle.routing.graph.PlaceLabel
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -199,7 +200,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         sosSubscription = repository.observePendingSos(
             onError = { e -> Log.e("AdminDashboard", "SOS listener error: ${e.message}") }
         ) { all ->
-            pendingSos = all
+            pendingSos = AdminScope.filter(this, all)
             // Reload full dashboard so row list + all counters refresh
             loadDashboardData()
             renderSosList()
@@ -224,15 +225,14 @@ class AdminDashboardActivity : AppCompatActivity() {
 
     /** The bell: a list of the active requests; tapping one opens it in Tracking. */
     private fun showActiveRequests() {
-        if (activeNow.isEmpty()) { showTopMessage("No active requests"); return }
         val now = System.currentTimeMillis()
-        val rows = activeNow.map { IncidentRow(it, "", now) }
-        android.app.AlertDialog.Builder(this).setTitle("Active requests")
-            .setItems(rows.map { "${it.heading}  ·  ${it.timeText}" }.toTypedArray()) { _, i ->
-                startActivity(Intent(this, AdminTrackingActivity::class.java)
-                    .putExtra("report_id", rows[i].doc.id).putExtra("is_sos", rows[i].doc.isSos))
+        NotificationSheet.show(this, "Notifications", activeNow.map { r ->
+            val row = IncidentRow(r, "", now)
+            Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department), row.heading,
+                PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), row.timeText, r.isSos) {
+                startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", r.id).putExtra("is_sos", r.isSos))
             }
-            .setNegativeButton("Close", null).show()
+        })
     }
 
     private fun loadDashboardData() {
@@ -344,6 +344,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         buildList {
             add("Live tracking" to R.drawable.ic_map); add("Reports" to R.drawable.ic_menu_report)
             add("Statistics" to R.drawable.ic_stats); add("Settings" to R.drawable.ic_settings)
+            add("Paste SOS code" to R.drawable.ic_sos)
             if (AdminScope.isCommandCenter(this@AdminDashboardActivity)) add("Command Center" to R.drawable.ic_profile)
         }.forEachIndexed { i, (title, icon) ->
             val white = androidx.core.graphics.drawable.DrawableCompat.wrap(
@@ -353,11 +354,15 @@ class AdminDashboardActivity : AppCompatActivity() {
         }
         menu.setForceShowIcon(true)
         menu.setOnMenuItemClickListener {
+            if (it.title == "Paste SOS code") {
+                startActivity(Intent(this, AdminReportsActivity::class.java).putExtra(AdminReportsActivity.EXTRA_PASTE_SOS, true))
+                return@setOnMenuItemClickListener true
+            }
             val screen = when (it.itemId) {
                 0 -> AdminTrackingActivity::class.java
                 1 -> AdminReportsActivity::class.java
                 2 -> AdminStatisticsActivity::class.java
-                4 -> CommandCenterActivity::class.java
+                5 -> CommandCenterActivity::class.java
                 else -> AdminSettingsActivity::class.java
             }
             startActivity(Intent(this, screen))

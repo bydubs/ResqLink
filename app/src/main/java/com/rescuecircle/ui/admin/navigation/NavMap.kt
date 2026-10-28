@@ -96,6 +96,7 @@ class NavMap(private val map: MapView) {
             position = GeoPoint(destLat, destLon)
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
             title = "Incident"
+            icon = ContextCompat.getDrawable(map.context, R.drawable.ic_pin_incident)
         }
         map.overlays.add(destMarker)
 
@@ -106,7 +107,7 @@ class NavMap(private val map: MapView) {
         }
         map.overlays.add(adminMarker)
         destBase = (destMarker?.icon as? BitmapDrawable)?.bitmap
-        adminBase = ContextCompat.getDrawable(map.context, R.drawable.dot_map_me)?.toBitmap()
+        adminBase = ContextCompat.getDrawable(map.context, R.drawable.dot_map_me_red)?.toBitmap()
 
         map.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = false
