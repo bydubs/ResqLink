@@ -336,8 +336,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
         clearRoutes()
 
-        // Listen to live location for this user
-        live.start(item.docId, item.isSos) { onReporterMoved(it) }
+        // An SOS follows the person; a report keeps the spot they gave (possibly pinned away from where they stand)
+        live.start(item.docId, item.isSos) { if (item.isSos || (destLat == 0.0 && destLon == 0.0)) onReporterMoved(it) }
 
         autoRouteKey = null   // every (re)selection gets its own automatic route, e.g. after a reload
         tryAutoRoute()
