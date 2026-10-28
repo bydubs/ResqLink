@@ -47,7 +47,8 @@ class CcRequestActivity : AppCompatActivity() {
         setContentView(b.root)
         b.btnBack.setOnClickListener { finish() }
         b.btnAssign.setOnClickListener { assign() }
-        b.btnActions.setOnClickListener { report?.let { showActions(it) } }
+        b.btnActions.setOnClickListener { report?.let { startActivity(CcExtras.intent(this, CcVerifyActivity::class.java, it)) } }
+        b.btnMore.setOnClickListener { report?.let { showActions(it) } }
 
         lifecycleScope.launch {
             val r = try { CcExtras.load(intent) } catch (e: Exception) { null }
@@ -127,15 +128,11 @@ class CcRequestActivity : AppCompatActivity() {
         }
     }
 
-    /** What else the Command Center can do with this request: the verify screen (call, outcome, label), the barangay, or close it. */
+    /** The rarer actions: pin the barangay, or close the request. Verifying has its own button. */
     private fun showActions(r: Report) {
-        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("Verify / Actions")
-            .setItems(arrayOf("Open the verify screen", "Set barangay", "Mark complete")) { _, which ->
-                when (which) {
-                    0 -> startActivity(CcExtras.intent(this, CcVerifyActivity::class.java, r))
-                    1 -> pickBarangay(r)
-                    else -> markComplete(r)
-                }
+        androidx.appcompat.app.AlertDialog.Builder(this).setTitle("More actions")
+            .setItems(arrayOf("Set barangay", "Mark complete")) { _, which ->
+                if (which == 0) pickBarangay(r) else markComplete(r)
             }.setNegativeButton("Close", null).show()
     }
 

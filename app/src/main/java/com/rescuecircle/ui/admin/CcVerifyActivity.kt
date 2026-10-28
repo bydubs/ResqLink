@@ -36,6 +36,9 @@ class CcVerifyActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityCcVerifyBinding.inflate(layoutInflater)
         setContentView(b.root)
+        window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        window.setGravity(android.view.Gravity.BOTTOM)
+        setFinishOnTouchOutside(true)
         b.btnBack.setOnClickListener { finish() }
         b.btnSave.setOnClickListener { save() }
         b.btnCall.setOnClickListener { call() }

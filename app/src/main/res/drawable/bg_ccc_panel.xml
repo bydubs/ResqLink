@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Verify panel: the page gradient with rounded top corners -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <gradient
+        android:angle="270"
+        android:centerColor="#1D2026"
+        android:centerY="0.6"
+        android:endColor="#3A2327"
+        android:startColor="#1D2026" />
+    <corners android:topLeftRadius="24dp" android:topRightRadius="24dp" />
+</shape>

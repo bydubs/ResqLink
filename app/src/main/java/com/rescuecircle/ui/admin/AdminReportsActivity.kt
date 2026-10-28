@@ -391,7 +391,6 @@ class AdminReportsActivity : AppCompatActivity() {
         }
         val track = { dialog.dismiss(); startActivity(Intent(this, AdminTrackingActivity::class.java).putExtra("report_id", r.id)) }
         v.btnClose.setOnClickListener { dialog.dismiss() }
-        v.btnTrack.setOnClickListener { track() }
         v.btnExpand.setOnClickListener { track() }
 
         val lat = r.latitude; val lon = r.longitude

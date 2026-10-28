@@ -54,6 +54,9 @@ class CcDistributeActivity : AppCompatActivity() {
         MapConfig.apply(this)
         b = ActivityCcDistributeBinding.inflate(layoutInflater)
         setContentView(b.root)
+        window.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        window.setGravity(android.view.Gravity.BOTTOM)
+        setFinishOnTouchOutside(true)
         b.btnBack.setOnClickListener { finish() }
         b.btnSend.setOnClickListener { send() }
 

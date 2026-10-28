@@ -179,6 +179,8 @@
                 android:layout_marginTop="4dp"
                 android:orientation="vertical" />
 
+            <TextView android:id="@+id/btnMore" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:clickable="true" android:focusable="true" android:fontFamily="@font/arya" android:minHeight="40dp" android:gravity="center_vertical" android:text="More actions: set barangay, mark complete" android:textColor="@color/ccc_muted" android:textSize="13sp" android:textStyle="italic" />
+
         </LinearLayout>
     </ScrollView>
 
@@ -200,7 +202,7 @@
             android:fontFamily="@font/arya"
             android:gravity="center"
             android:minHeight="48dp"
-            android:text="Verify / Actions"
+            android:text="Verify now"
             android:textColor="#FFFFFF"
             android:textSize="15sp" />
 
