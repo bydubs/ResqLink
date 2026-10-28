@@ -93,6 +93,16 @@ service cloud.firestore {
         && d.timestamp is number;
     }
 
+    // A barangay admin answering a request may change only what answering touches: its status, the responder's
+    // name and position, and the call-back result and label. Assigning, sending to barangays, the barangay
+    // itself and deleting are the Command Center's.
+    function responderMayChange() {
+      return isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'responderName', 'responderLat',
+             'responderLon', 'verification', 'verificationNote', 'verifiedBy', 'verifiedAt', 'label'])
+        && request.resource.data.get('status', 'pending') in ['pending', 'immediate', 'responding', 'acknowledged', 'completed'];
+    }
+
     match /reports/{reportId} {
       // userId must be the writer — stops reports filed under someone else's account
       allow create: if isSignedIn() && request.resource.data.userId == request.auth.uid
@@ -100,7 +110,8 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         resource.data.userId == request.auth.uid || isAdmin()
       );
-      allow update, delete: if isAdmin();
+      allow update: if isCommandCenter() || responderMayChange();
+      allow delete: if isCommandCenter();
     }
 
     // 5. SOS REQUESTS
@@ -140,8 +151,8 @@ service cloud.firestore {
       );
       // Only responders change an SOS (respond, position, complete). The sender cannot
       // edit or close their own request, so it can't be hidden or faked as answered.
-      allow update: if isAdmin();
-      allow delete: if isAdmin();
+      allow update: if isCommandCenter() || responderMayChange();
+      allow delete: if isCommandCenter();
     }
 
     // 6. LIVE LOCATIONS
@@ -173,7 +184,7 @@ service cloud.firestore {
       allow create: if isSignedIn() && request.auth.uid == userId
                     && validLocation(request.resource.data);
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow update, delete: if isAdmin();
+      allow update, delete: if isCommandCenter();
     }
 
     // 8. BARANGAY STATIONS

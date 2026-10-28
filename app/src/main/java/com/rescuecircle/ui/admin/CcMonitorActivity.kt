@@ -113,7 +113,7 @@ class CcMonitorActivity : AppCompatActivity() {
             try {
                 val now = System.currentTimeMillis()
                 active = (repository.getActiveSos() + repository.getActiveReports())
-                    .filter { it.status?.isActive == true && !it.isExpired(now) }
+                    .filter { it.status?.isActive == true }
                 lastUpdated = now
                 showUpdated()
                 render()

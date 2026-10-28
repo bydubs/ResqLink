@@ -37,6 +37,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
+/** A request nobody has acted on for [Report.EXPIRY_MS] stays listed here, tagged, since only the Command Center can route it. */
+internal fun Report.ccAge(now: Long): String = ccAgo(now - timestamp) + if (isExpired(now)) " · overdue" else ""
+
 /** "2 min ago" the way the Command Center design writes it. */
 internal fun ccAgo(ageMs: Long): String = when {
     ageMs < 60_000 -> "just now"
@@ -143,8 +146,8 @@ class CommandCenterActivity : AppCompatActivity() {
 
     private fun render() {
         val now = System.currentTimeMillis()
-        val sos = allSos.filterNot { it.isExpired(now) }
-        val reports = allReports.filterNot { it.isExpired(now) }
+        val sos = allSos
+        val reports = allReports
 
         val startOfToday = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
@@ -168,7 +171,7 @@ class CommandCenterActivity : AppCompatActivity() {
             row.tvAgency.text = if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department)
             row.tvTitle.text = if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel
             row.tvAddress.text = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
-            row.tvAgo.text = ccAgo(now - r.timestamp)
+            row.tvAgo.text = r.ccAge(now)
             row.root.setOnClickListener { startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r)) }
             b.requestList.addView(row.root)
         }
@@ -178,12 +181,12 @@ class CommandCenterActivity : AppCompatActivity() {
     private fun showBell() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
-        val open = (allSos + allReports).filter { !it.isExpired(now) && it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
+        val open = (allSos + allReports).filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
         val admins = pendingAdmins.map { a -> Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { adminActions(a) } }
         NotificationSheet.show(this, "Notifications", admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
                 if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel,
-                PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), ccAgo(now - r.timestamp), r.isSos) {
+                PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), r.ccAge(now), r.isSos || r.isExpired(now)) {
                 startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r))
             }
         })

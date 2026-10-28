@@ -99,7 +99,6 @@ class CcReportsActivity : AppCompatActivity() {
 
     private fun inTab(r: Report, now: Long): Boolean {
         if (r.statusOrPending == ReportStatus.COMPLETED) return tab == Tab.COMPLETED
-        if (r.isExpired(now)) return false
         return when (tab) {
             Tab.NEW -> !r.isRouted && !r.verification.isVerified
             Tab.VERIFYING -> r.assignedTo != null && !r.verification.isVerified
@@ -124,7 +123,7 @@ class CcReportsActivity : AppCompatActivity() {
             c.tvAddress.text = if (tab == Tab.COMPLETED)
                 "${r.victimName?.takeIf { it.isNotBlank() } ?: r.userName?.takeIf { it.isNotBlank() } ?: "—"} · ${r.barangay?.let { "Brgy. $it" } ?: place}"
             else place
-            val ago = ccAgo(now - r.timestamp)
+            val ago = r.ccAge(now)
             c.tvMeta.text = when (tab) {
                 Tab.NEW -> "Unassigned · $ago"
                 Tab.VERIFYING -> "${r.assignedName ?: "Admin"} · verifying"

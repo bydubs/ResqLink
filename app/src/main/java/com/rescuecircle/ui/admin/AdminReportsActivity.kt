@@ -91,7 +91,7 @@ class AdminReportsActivity : AppCompatActivity() {
         adapter = ReportCardAdapter(reports, selection,
             adminDepartment = { getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", "") ?: "" },
             onClick     = { report -> onCardClick(report) },
-            onLongClick = { report -> enterSelectionMode(report) }
+            onLongClick = { report -> if (AdminScope.isCommandCenter(this)) enterSelectionMode(report) }   // only the Command Center may delete
         )
         b.rvReports.layoutManager = LinearLayoutManager(this)
         b.rvReports.adapter = adapter
