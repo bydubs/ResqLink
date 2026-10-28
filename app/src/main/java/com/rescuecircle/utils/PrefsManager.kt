@@ -44,17 +44,12 @@ class PrefsManager(context: Context) {
     fun setEmergencyMode(on: Boolean) = p.edit().putBoolean("emergency_mode", on).apply()
 
     // ── Personal Details ──────────────────────────────────────
-    fun saveAge(age: String)           = p.edit().putString("age", age).apply()
     fun getAge(): String              = p.getString("age", "") ?: ""
 
-    fun saveGender(gender: String)     = p.edit().putString("gender", gender).apply()
-    fun getGender(): String            = p.getString("gender", "") ?: ""
 
     fun saveHomeAddress(addr: String)  = p.edit().putString("home_addr", addr).apply()
     fun getHomeAddress(): String       = p.getString("home_addr", "") ?: ""
 
-    fun saveWorkAddress(addr: String)  = p.edit().putString("work_addr", addr).apply()
-    fun getWorkAddress(): String       = p.getString("work_addr", "") ?: ""
 
     fun saveBloodType(type: String)    = p.edit().putString("blood_type", type).apply()
     fun getBloodType(): String         = p.getString("blood_type", "") ?: ""
