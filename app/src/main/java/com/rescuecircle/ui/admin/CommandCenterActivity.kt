@@ -1,7 +1,7 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.ui.showTopMessage
 import com.rescuecircle.utils.ErrorText
-import android.app.AlertDialog
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -56,6 +56,10 @@ class CommandCenterActivity : AppCompatActivity() {
     private val accounts by lazy { FirestoreAccountRepository() }
     private var sosSubscription: Subscription? = null
     private var reportsSubscription: Subscription? = null
+    private var adminsSubscription: Subscription? = null
+    /** Admins waiting for approval, and the ids already announced so only a new sign-up raises the top message. */
+    private var pendingAdmins: List<AdminSummary> = emptyList()
+    private var announcedAdmins: Set<String>? = null
     private var loadJob: Job? = null
 
     private var showSos = true
@@ -95,12 +99,23 @@ class CommandCenterActivity : AppCompatActivity() {
         reportsSubscription = repository.observeActiveReports(
             onError = { e -> Log.e("CommandCenter", "Reports listener error: ${e.message}") }
         ) { load() }
+        adminsSubscription = accounts.observePendingAdmins(
+            onError = { e -> Log.e("CommandCenter", "Admins listener error: ${e.message}") }
+        ) { list ->
+            val known = announcedAdmins
+            val fresh = if (known == null) emptyList() else list.filter { it.id !in known }
+            announcedAdmins = list.map { it.id }.toSet()
+            pendingAdmins = list
+            if (fresh.isNotEmpty()) showTopMessage("New admin waiting for approval: ${fresh.joinToString { it.name }}", long = true)
+            render()
+        }
     }
 
     override fun onPause() {
         super.onPause()
         sosSubscription?.cancel()
         reportsSubscription?.cancel()
+        adminsSubscription?.cancel()
     }
 
     private fun load() {
@@ -144,7 +159,7 @@ class CommandCenterActivity : AppCompatActivity() {
             .filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }
             .sortedByDescending { it.timestamp }
         b.tvUnassigned.text = if (open.size == 1) "1 unassigned request" else "${open.size} unassigned requests"
-        b.bellDot.visibility = if (open.isNotEmpty()) View.VISIBLE else View.GONE
+        b.bellDot.visibility = if (open.isNotEmpty() || pendingAdmins.isNotEmpty()) View.VISIBLE else View.GONE
 
         b.requestList.removeAllViews()
         val me = FirebaseRepository.currentUser?.uid
@@ -164,7 +179,8 @@ class CommandCenterActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
         val open = (allSos + allReports).filter { !it.isExpired(now) && it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
-        NotificationSheet.show(this, "Notifications", open.map { r ->
+        val admins = pendingAdmins.map { a -> Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { adminActions(a) } }
+        NotificationSheet.show(this, "Notifications", admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
                 if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel,
                 PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), ccAgo(now - r.timestamp), r.isSos) {
@@ -186,18 +202,15 @@ class CommandCenterActivity : AppCompatActivity() {
             val admins = try { accounts.admins() } catch (e: Exception) {
                 Toast.makeText(this@CommandCenterActivity, ErrorText.of(e), Toast.LENGTH_LONG).show(); return@launch
             }
-            AlertDialog.Builder(this@CommandCenterActivity).setTitle("Admins")
-                .setItems(admins.map { "${it.name}\n${it.status}" }.toTypedArray()) { _, i -> adminActions(admins[i]) }
-                .setNegativeButton("Close", null).show()
+            NotificationSheet.show(this@CommandCenterActivity, "Admins",
+                admins.map { a -> Notice(if (a.approved) "ADMIN" else "NEW", a.name, a.status, "", !a.approved) { adminActions(a) } },
+                subtitle = admins.count { !it.approved }.let { if (it == 0) "All approved" else "$it waiting for approval" }, emptyText = "No admins yet")
         }
     }
 
     private fun adminActions(a: AdminSummary) {
-        val actions = buildList { if (!a.approved) add("Approve") else add("Assign barangay") }
-        if (actions.isEmpty()) { Toast.makeText(this, "${a.name} is a Command Center: nothing to change", Toast.LENGTH_SHORT).show(); return }
-        AlertDialog.Builder(this).setTitle(a.name).setItems(actions.toTypedArray()) { _, i ->
-            if (actions[i] == "Approve") approve(a) else pickBarangayFor(a)
-        }.setNegativeButton("Back") { _, _ -> showAdmins() }.show()
+        val label = if (!a.approved) "Approve" else "Assign barangay"
+        NotificationSheet.show(this, a.name, listOf(Notice("", label, a.email, "", false) { if (!a.approved) approve(a) else pickBarangayFor(a) }), subtitle = a.status)
     }
 
     private fun approve(a: AdminSummary) {
@@ -218,10 +231,9 @@ class CommandCenterActivity : AppCompatActivity() {
         if (areas.isEmpty()) { Toast.makeText(this, "Barangay map missing", Toast.LENGTH_LONG).show(); return }
         val names = listOf("No barangay (sees every report)") + areas.map { it.name }
         var picked = areas.indexOfFirst { it.name == a.barangay } + 1   // 0 = none
-        AlertDialog.Builder(this).setTitle("Barangay for ${a.name}")
-            .setSingleChoiceItems(names.toTypedArray(), picked) { _, which -> picked = which }
-            .setPositiveButton("Save") { _, _ -> assign(a, areas.getOrNull(picked - 1)) }
-            .setNegativeButton("Cancel", null).show()
+        NotificationSheet.show(this, "Barangay for ${a.name}", names.mapIndexed { i, n ->
+            Notice("", n, if (i == picked) "Current" else "", "", false) { assign(a, areas.getOrNull(i - 1)) }
+        }, subtitle = "Pick the barangay this admin answers for")
     }
 
     /** Sets the barangay on the admin's account and keeps its station (used for "nearest station") in step. */

@@ -168,7 +168,7 @@
                     <TextView android:id="@+id/tvDescription" android:layout_width="match_parent" android:layout_height="wrap_content" android:fontFamily="@font/arya" android:textColor="@color/ccc_text" android:textSize="14sp" android:lineSpacingMultiplier="1.15" />
                 </LinearLayout>
             </LinearLayout>
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:fontFamily="@font/arya" android:textColor="@color/ccc_muted" android:textSize="13sp" android:text="Assign to barangay admin" android:textAllCaps="true" android:letterSpacing="0.115" />
+            <TextView android:id="@+id/tvAssignHeading" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:fontFamily="@font/arya" android:textColor="@color/ccc_muted" android:textSize="13sp" android:text="Assign to barangay admin" android:textAllCaps="true" android:letterSpacing="0.115" />
 
             <TextView android:id="@+id/tvNoAdmins" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="10dp" android:fontFamily="@font/arya" android:textColor="@color/ccc_muted" android:textSize="13sp" android:text="No approved admin has a barangay yet. Assign barangays from Admins first." android:visibility="gone" />
 

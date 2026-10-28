@@ -15,6 +15,7 @@ import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.AdminSummary
 import com.rescuecircle.model.Areas
 import com.rescuecircle.model.Report
+import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.ui.admin.reports.ReportCardFormat
@@ -70,6 +71,11 @@ class CcRequestActivity : AppCompatActivity() {
         b.tvStatus.text = if (r.verification.isVerified) r.verification.displayName else "Unverified"
         b.tvReported.text = card.reported; b.tvElapsed.text = card.elapsed
         b.tvPlace.text = card.place; b.tvDescription.text = card.description
+        // A completed request is a record: nothing on this page changes it any more
+        val open = r.statusOrPending != ReportStatus.COMPLETED
+        val editing = if (open) View.VISIBLE else View.GONE
+        listOf(b.tvAssignHeading, b.adminList, b.btnMore, b.btnActions, b.btnAssign, b.btnAssign.parent as View).forEach { it.visibility = editing }
+        if (!open) b.tvNoAdmins.visibility = View.GONE
 
         val lat = r.latitude; val lon = r.longitude
         if (!r.hasLocation || lat == null || lon == null) { b.mapBox.visibility = View.GONE; b.tvGps.visibility = View.GONE; return }
@@ -95,6 +101,7 @@ class CcRequestActivity : AppCompatActivity() {
 
     /** Approved barangay admins, nearest to the report first. */
     private fun loadAdmins(r: Report) {
+        if (r.statusOrPending == ReportStatus.COMPLETED) return
         lifecycleScope.launch {
             val admins = try { accounts.admins() } catch (e: Exception) {
                 Toast.makeText(this@CcRequestActivity, "Couldn't load the admins. ${ErrorText.of(e)}", Toast.LENGTH_LONG).show(); return@launch

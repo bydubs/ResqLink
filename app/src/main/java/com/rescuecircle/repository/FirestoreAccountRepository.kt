@@ -37,6 +37,21 @@ class FirestoreAccountRepository(
             )
         }.sortedWith(compareBy<AdminSummary> { it.approved }.thenBy { it.name.lowercase() })
 
+    override fun observePendingAdmins(onError: (Exception) -> Unit, onChange: (List<AdminSummary>) -> Unit): Subscription {
+        val registration = db.collection("admins").whereEqualTo("approved", false)
+            .addSnapshotListener { snap, err ->
+                if (err != null) { onError(err); return@addSnapshotListener }
+                onChange((snap?.documents ?: emptyList()).map { d ->
+                    AdminSummary(
+                        id = d.id,
+                        name = d.getString("displayName")?.takeIf { it.isNotBlank() } ?: d.getString("email") ?: d.id.take(6),
+                        email = d.getString("email").orEmpty(), approved = false, barangay = null
+                    )
+                }.sortedBy { it.name.lowercase() })
+            }
+        return Subscription { registration.remove() }
+    }
+
     override suspend fun approveAdmin(uid: String) {
         db.collection("admins").document(uid).update("approved", true).await()
     }

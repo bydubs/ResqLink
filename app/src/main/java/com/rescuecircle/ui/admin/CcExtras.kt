@@ -1,5 +1,6 @@
 package com.rescuecircle.ui.admin
 
+import com.rescuecircle.model.ReportStatus
 import android.content.Context
 import android.content.Intent
 import com.rescuecircle.model.Report
@@ -27,6 +28,7 @@ object CcExtras {
      * everything else is the Command Center's request page (details and assign).
      */
     fun screenFor(report: Report, myUid: String?): Class<*> = when {
+        report.statusOrPending == ReportStatus.COMPLETED -> CcRequestActivity::class.java   // a closed request is only shown
         report.assignedTo != null && report.assignedTo == myUid && !report.verification.isVerified -> CcVerifyActivity::class.java
         report.verification.isVerified && report.sentTo.isEmpty() -> CcDistributeActivity::class.java
         else -> CcRequestActivity::class.java

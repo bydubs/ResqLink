@@ -17,6 +17,9 @@ interface AccountRepository {
     /** Every admin account, those waiting for approval first (the Command Center's list). */
     suspend fun admins(): List<AdminSummary>
 
+    /** Calls [onChange] with the admins waiting for approval, now and whenever someone signs up or is approved. */
+    fun observePendingAdmins(onError: (Exception) -> Unit, onChange: (List<AdminSummary>) -> Unit): Subscription
+
     /** Approves admin [uid]; only the Command Center may (firestore.rules). */
     suspend fun approveAdmin(uid: String)
 
