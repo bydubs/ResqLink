@@ -145,14 +145,12 @@ class FirestoreReportRepository(
 
     override suspend fun markResponding(
         report: Report, responderName: String, responderLat: Double, responderLon: Double
-    ) {
-        db.collection(report.collection).document(report.id).update(mapOf(
-            "status"        to ReportStatus.RESPONDING.raw,
-            "responderName" to responderName,
-            "responderLat"  to responderLat,
-            "responderLon"  to responderLon
-        )).await()
-    }
+    ) = updateWithRepeats(report, mapOf(
+        "status"        to ReportStatus.RESPONDING.raw,
+        "responderName" to responderName,
+        "responderLat"  to responderLat,
+        "responderLon"  to responderLon
+    ))
 
     override suspend fun updateResponderPosition(report: Report, lat: Double, lon: Double) {
         db.collection(report.collection).document(report.id)
@@ -184,31 +182,37 @@ class FirestoreReportRepository(
             .whereEqualTo("timestamp", timestamp)
             .get().await().isEmpty
 
-    override suspend fun setVerification(report: Report, verification: Verification, note: String?, adminUid: String) {
-        db.collection(report.collection).document(report.id).update(mapOf(
-            "verification"     to verification.raw,
-            "verificationNote" to (note?.trim()?.takeIf { it.isNotEmpty() } ?: FieldValue.delete()),
-            "verifiedBy"       to adminUid,
-            "verifiedAt"       to System.currentTimeMillis()
-        )).await()
-    }
+    override suspend fun setVerification(report: Report, verification: Verification, note: String?, adminUid: String) = updateWithRepeats(report, mapOf(
+        "verification"     to verification.raw,
+        "verificationNote" to (note?.trim()?.takeIf { it.isNotEmpty() } ?: FieldValue.delete()),
+        "verifiedBy"       to adminUid,
+        "verifiedAt"       to System.currentTimeMillis()
+    ))
 
-    override suspend fun assignTo(report: Report, adminUid: String?, adminName: String?) {
-        db.collection(report.collection).document(report.id).update(mapOf(
-            "assignedTo" to (adminUid ?: FieldValue.delete()), "assignedName" to (adminName ?: FieldValue.delete()))).await()
-    }
+    override suspend fun assignTo(report: Report, adminUid: String?, adminName: String?) = updateWithRepeats(report, mapOf(
+        "assignedTo" to (adminUid ?: FieldValue.delete()), "assignedName" to (adminName ?: FieldValue.delete())))
 
-    override suspend fun sendTo(report: Report, barangays: List<String>) {
-        db.collection(report.collection).document(report.id).update("sentTo", barangays).await()
-    }
+    override suspend fun sendTo(report: Report, barangays: List<String>) = updateWithRepeats(report, mapOf("sentTo" to barangays))
 
-    override suspend fun setLabel(report: Report, label: String?) {
-        db.collection(report.collection).document(report.id).update("label", label ?: FieldValue.delete()).await()
-    }
+    override suspend fun setLabel(report: Report, label: String?) = updateWithRepeats(report, mapOf("label" to (label ?: FieldValue.delete())))
 
-    override suspend fun setBarangay(report: Report, barangay: String?) {
-        db.collection(report.collection).document(report.id)
-            .update("barangay", barangay ?: FieldValue.delete()).await()
+    override suspend fun setBarangay(report: Report, barangay: String?) = updateWithRepeats(report, mapOf("barangay" to (barangay ?: FieldValue.delete())))
+
+    /**
+     * Writes [fields] to [report] and to every other open request of the same sender and kind. The list shows one
+     * row per sender, so what the Command Center does to it must hold for the repeats hidden behind it, newer or older. The
+     * report may be only an id (Navigation), so the sender is read from its document. One batch, or a few for a very long list.
+     */
+    private suspend fun updateWithRepeats(report: Report, fields: Map<String, Any>) {
+        val self = db.collection(report.collection).document(report.id)
+        val doc = self.get().await()
+        val uid = doc.getString("userId")
+        val older = if (uid == null) emptyList() else
+            db.collection(report.collection).whereEqualTo("userId", uid).get().await().documents
+                .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw }
+        (older.map { it.reference } + self).chunked(500).forEach { refs ->
+            db.batch().also { batch -> refs.forEach { batch.update(it, fields) } }.commit().await()
+        }
     }
 
     override suspend fun getUserPhone(userId: String): String? =
@@ -216,28 +220,12 @@ class FirestoreReportRepository(
             .let { it.getString("phone") ?: it.getString("contact") }
             ?.takeIf { it.isNotBlank() }
 
-    override suspend fun markCompleted(report: Report) {
-        // A sender's repeats are one emergency: closing the newest closes their older open requests of this kind too
-        // (the list shows only the newest). The report may be only an id (Navigation), so it is read here.
-        val doc = db.collection(report.collection).document(report.id).get().await()
-        val uid = doc.getString("userId")
-        if (uid != null) {
-            val at = doc.getLong("timestamp") ?: Long.MAX_VALUE
-            db.collection(report.collection).whereEqualTo("userId", uid).get().await().documents
-                .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw && (it.getLong("timestamp") ?: 0L) <= at }
-                .forEach { complete(it.reference) }
-        }
-        complete(db.collection(report.collection).document(report.id))
-    }
-
-    private suspend fun complete(ref: com.google.firebase.firestore.DocumentReference) {
-        ref.update(mapOf(
-            "status"        to ReportStatus.COMPLETED.raw,
-            "responderName" to FieldValue.delete(),
-            "responderLat"  to FieldValue.delete(),
-            "responderLon"  to FieldValue.delete()
-        )).await()
-    }
+    override suspend fun markCompleted(report: Report) = updateWithRepeats(report, mapOf(
+        "status"        to ReportStatus.COMPLETED.raw,
+        "responderName" to FieldValue.delete(),
+        "responderLat"  to FieldValue.delete(),
+        "responderLon"  to FieldValue.delete()
+    ))
 
     override suspend fun delete(report: Report) {
         db.collection(report.collection).document(report.id).delete().await()

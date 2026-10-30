@@ -22,16 +22,18 @@ sealed class SosStatus {
 
     companion object {
         /**
-         * Uses the most recent request that isn't completed; anything but pending/responding is all
+         * Uses the most recent request that isn't completed (one with a responder on the way first); anything but pending/responding is all
          * clear. With [nowMs], a request nobody picked up within [Report.EXPIRY_MS] is ignored, as
          * the admin screens ignore it: the admin can no longer see it to close it, so it must not
          * keep this screen red forever.
          */
         fun from(requests: List<Report>, nowMs: Long? = null): SosStatus {
-            val latest = requests
+            val open = requests
                 .filter { it.status != ReportStatus.COMPLETED }
                 .filter { nowMs == null || !it.isExpired(nowMs) }
-                .maxByOrNull { it.timestamp }
+            // A responder already on the way for one of the sender's requests counts for all of them
+            val latest = open.filter { it.status == ReportStatus.RESPONDING }.maxByOrNull { it.timestamp }
+                ?: open.maxByOrNull { it.timestamp }
             return when (latest?.status) {
                 ReportStatus.RESPONDING -> Responding(
                     responderName = latest.responderName ?: "Responder",

@@ -29,7 +29,7 @@ data class TrackingIncident(
     val pickerSubtitle: String get() = "$type · $address"
 
     /** Title of the detail card. */
-    val title: String get() = if (isSos) "SOS — $userName" + (if (report.repeats > 1) " ×${report.repeats}" else "") else userName + (if (report.repeats > 1) " ×${report.repeats}" else "")
+    val title: String get() = if (isSos) "SOS — $userName" else userName
 
     /** Short name for the "SELECTED: …" label. */
     fun selectedLabel(): String = "SELECTED: ${userName.uppercase(java.util.Locale.getDefault()).take(20)}"
@@ -137,7 +137,7 @@ class IncidentLoader(
     private val clock: () -> Long = System::currentTimeMillis
 ) {
     /**
-     * Pending SOS plus active reports, newest first, without unattended ones older than
+     * Pending and responding SOS plus active reports, newest first, without unattended ones older than
      * [Report.EXPIRY_MS]. A failing query only drops its own part.
      * [forcedId] (an incident opened from the dashboard) is put first, looked up directly if it
      * isn't in the list — except an incident that is already completed or has expired.
@@ -146,7 +146,7 @@ class IncidentLoader(
         val visible = visibleNow()
         // 1. SOS first — no orderBy to avoid a composite-index requirement
         val sos = try {
-            repository.getPendingSos(limit = queryLimit)
+            repository.getActiveSos()   // responding too, so the incident being answered stays selected
         } catch (e: Exception) {
             Log.w(TAG, "SOS query failed: ${e.message}"); emptyList()
         }

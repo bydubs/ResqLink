@@ -55,9 +55,7 @@ data class Report(
     /** The agency the verifier labelled it for (an [Agency.department] such as "Medical"); beats its type and SOS-ness. */
     val label: String? = null,
     /** Base64 JPEG the reporter attached (see PhotoCodec); only on incident reports. */
-    val photo: String? = null,
-    /** How many identical open SOS from this sender this one stands for (see [latestOpenPerSender]). */
-    val repeats: Int = 1
+    val photo: String? = null
 ) {
     /** Handed to an admin or sent to a barangay: the Command Center is done with it. */
     val isRouted: Boolean get() = assignedTo != null || sentTo.isNotEmpty()
@@ -157,13 +155,11 @@ data class Report(
 
 /**
  * One row per sender and kind: a person who sends SOS, or files incident reports, again and again leaves
- * several open requests, so only the newest is kept,
- * with [Report.repeats] saying how many there were. Completed ones, and ones with no sender id, are left as they are.
+ * several open requests, so only the newest is listed. Completed ones, and ones with no sender id, are left as they are.
+ * What the Command Center does to it reaches the sender's other open requests too (see the repository's writes).
  */
 fun List<Report>.latestOpenPerSender(): List<Report> {
-    fun repeated(r: Report) = r.userId != null && r.status != ReportStatus.COMPLETED
-    fun key(r: Report) = listOf(r.isSos, r.userId)
-    val groups = filter(::repeated).groupBy(::key)
-    return filter { !repeated(it) || groups.getValue(key(it)).maxBy { g -> g.timestamp } === it }
-        .map { r -> if (repeated(r)) r.copy(repeats = groups.getValue(key(r)).size) else r }
+    fun open(r: Report) = r.userId != null && r.status != ReportStatus.COMPLETED
+    val newest = filter(::open).groupBy { listOf(it.isSos, it.userId) }.mapValues { (_, v) -> v.maxBy { it.timestamp } }
+    return filter { !open(it) || newest.getValue(listOf(it.isSos, it.userId)) === it }
 }

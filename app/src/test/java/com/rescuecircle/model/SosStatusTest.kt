@@ -39,8 +39,10 @@ class SosStatusTest {
         assertEquals(false, responding.hasPosition)
     }
 
-    @Test fun theMostRecentOpenRequestWins() {
-        assertEquals(SosStatus.Pending, SosStatus.from(listOf(sos("responding", 1), sos("pending", 9))))
+    @Test fun theMostRecentOpenRequestWinsUnlessAResponderIsAlreadyOnTheWay() {
+        assertEquals(SosStatus.Pending, SosStatus.from(listOf(sos("pending", 1), sos("pending", 9))))
+        // A newer repeat still waiting must not hide the responder already coming for the sender
+        assertEquals(SosStatus.Responding("Responder", null, null), SosStatus.from(listOf(sos("responding", 1), sos("pending", 9))))
     }
 
     @Test fun acknowledgedOrUnknownStatusIsAllClear() {

@@ -143,7 +143,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
      * captured when "Respond Now" was tapped.
      */
     private fun startLiveDestinationListener() {
-        if (reporterUserId.isBlank()) return
+        // An SOS follows the person; an incident report stays at the spot it was reported from, not where the reporter is now
+        if (reporterUserId.isBlank() || !incidentIsSos) return
         liveDestSubscription = repository.observeLiveLocation(
             reporterUserId,
             onError = { e -> Log.w("AdminNav", "Live destination error: ${e.message}") }
@@ -218,10 +219,11 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                     // Direct-line emergency route: nothing further to follow, stop as before
                     b.tvNavInstruction.text = "Arrived at incident!"
                     b.tvNavStatus.text = "On scene"
+                    navMap.clearLines()
                     updateDistanceEta(0.0, 0.0)
                     stopLocationUpdates()
                 } else {
-                    step.walking?.let { showWalkingLine(it) }
+                    navMap.clearLines()   // the trail from where the trip began is of no use at the incident
                     b.tvNavInstruction.text = "Arrived at incident!"
                     b.tvNavStatus.text = "Walking mode — on scene"
                     updateDistanceEta(0.0, 0.0)

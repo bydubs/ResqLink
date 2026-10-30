@@ -13,12 +13,14 @@ import com.rescuecircle.databinding.ActivityCcReportsBinding
 import com.rescuecircle.databinding.ItemCcaReportBinding
 import com.rescuecircle.model.Agency
 import com.rescuecircle.model.Report
+import com.rescuecircle.model.latestOpenPerSender
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.utils.FirebaseRepository
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -38,6 +40,9 @@ class CcReportsActivity : AppCompatActivity() {
     }
 
     private var tab = Tab.NEW
+    /** How many cards are drawn; the rest wait behind "Show more", so a long archive does not freeze the tab. */
+    private var limit = PAGE
+    private val dateFormat = SimpleDateFormat("MMMM d, yyyy", Locale.getDefault())
     private var all: List<Report> = emptyList()
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -58,7 +63,7 @@ class CcReportsActivity : AppCompatActivity() {
         super.onResume()
         val onError = { e: Exception -> Log.e("CcReports", "Listener error: ${e.message}"); Unit }
         subscriptions = listOf(
-            repository.observePendingSos(onError) { load() },
+            repository.observeActiveSos(onError) { load() },
             repository.observeActiveReports(onError) { load() }
         )
     }
@@ -71,8 +76,9 @@ class CcReportsActivity : AppCompatActivity() {
     private fun load() {
         loadJob?.cancel()
         loadJob = lifecycleScope.launch {
+            delay(RELOAD_DEBOUNCE_MS)   // the listeners fire together on subscribe; only the last one loads
             try {
-                all = repository.getAllSos() + repository.getAllReports()
+                all = (repository.getAllSos() + repository.getAllReports()).latestOpenPerSender()   // one row per sender while open
                 render()
             } catch (e: Exception) {
                 Log.e("CcReports", "Error loading: ${e.message}")
@@ -89,7 +95,7 @@ class CcReportsActivity : AppCompatActivity() {
                 text = t.label; textSize = 14f; gravity = android.view.Gravity.CENTER; maxLines = 1
                 typeface = ResourcesCompat.getFont(this@CcReportsActivity, R.font.arya)
                 setPadding(dp(14), 0, dp(14), 0); minHeight = dp(44); isClickable = true
-                setOnClickListener { tab = t; buildTabs(); render() }
+                setOnClickListener { tab = t; limit = PAGE; buildTabs(); render() }
                 val on = t == tab
                 setBackgroundResource(if (on) R.drawable.bg_cca_tab_on else R.drawable.bg_cca_tab)
                 setTextColor(if (on) 0xFF1D2026.toInt() else 0xFFF2F3F5.toInt())
@@ -111,27 +117,36 @@ class CcReportsActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
         b.cardList.removeAllViews()
-        all.filter { inTab(it, now) }.sortedByDescending { it.timestamp }.forEach { r ->
+        val rows = all.filter { inTab(it, now) }.sortedByDescending { it.timestamp }
+        rows.take(limit).forEach { r ->
             val c = ItemCcaReportBinding.inflate(layoutInflater, b.cardList, false)
             val color = getColor(tab.color)
             c.tvStatus.text = tab.label; c.tvStatus.setTextColor(color)
             c.dotStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
             c.tvAgency.text = if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department)
             c.tvTitle.text = if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel
-            val place = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
+            val place = { PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }) }
             // The archive card names who it was for and the barangay; the others show where it happened
             c.tvAddress.text = if (tab == Tab.COMPLETED)
-                "${r.victimName?.takeIf { it.isNotBlank() } ?: r.userName?.takeIf { it.isNotBlank() } ?: "—"} · ${r.barangay?.let { "Brgy. $it" } ?: place}"
-            else place
+                "${r.victimName?.takeIf { it.isNotBlank() } ?: r.userName?.takeIf { it.isNotBlank() } ?: "—"} · ${r.barangay?.let { "Brgy. $it" } ?: place()}"
+            else place()
             val ago = r.ccAge(now)
             c.tvMeta.text = when (tab) {
                 Tab.NEW -> "Unassigned · $ago"
                 Tab.VERIFYING -> "${r.assignedName ?: "Admin"} · verifying"
                 Tab.ASSIGNED -> "Sent to ${r.sentTo.joinToString(", ")}"
-                Tab.COMPLETED -> if (r.timestamp > 0) SimpleDateFormat("MMMM d, yyyy", Locale.getDefault()).format(Date(r.timestamp)) else "—"
+                Tab.COMPLETED -> if (r.timestamp > 0) dateFormat.format(Date(r.timestamp)) else "—"
             }
             c.root.setOnClickListener { startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r)) }
             b.cardList.addView(c.root)
         }
+        if (rows.size > limit) b.cardList.addView(TextView(this).apply {
+            text = "Show more (${rows.size - limit})"; textSize = 14f; gravity = android.view.Gravity.CENTER
+            typeface = ResourcesCompat.getFont(this@CcReportsActivity, R.font.arya)
+            setTextColor(0xFFF2F3F5.toInt()); minHeight = dp(48); isClickable = true
+            setOnClickListener { limit += PAGE; render() }
+        })
     }
+
+    private companion object { const val PAGE = 25 }
 }

@@ -34,3 +34,6 @@ object CcExtras {
         else -> CcRequestActivity::class.java
     }
 }
+
+/** The request listeners of one screen all fire as it opens; it waits this long and loads once. */
+internal const val RELOAD_DEBOUNCE_MS = 250L

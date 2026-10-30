@@ -35,6 +35,7 @@ import com.rescuecircle.repository.Subscription
 import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.util.Calendar
 
@@ -98,9 +99,6 @@ class CommandCenterActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         // Both listeners fire once on subscribe, which loads the first time
-        sosSubscription = repository.observePendingSos(
-            onError = { e -> Log.e("CommandCenter", "SOS listener error: ${e.message}") }
-        ) { load() }
         activeSosSubscription = repository.observeActiveSos(
             onError = { e -> Log.e("CommandCenter", "Active SOS listener error: ${e.message}") }
         ) { load() }
@@ -130,6 +128,7 @@ class CommandCenterActivity : AppCompatActivity() {
     private fun load() {
         loadJob?.cancel()
         loadJob = lifecycleScope.launch {
+            delay(RELOAD_DEBOUNCE_MS)   // the listeners fire together on subscribe; only the last one loads
             try {
                 allSos = repository.getAllSos()
                 allReports = repository.getAllReports()
@@ -159,25 +158,31 @@ class CommandCenterActivity : AppCompatActivity() {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
         // The three tiles count today's requests, as their "Today" caption says
-        val today = (sos + reports).filter { it.timestamp >= startOfToday }
+        val today = (sos.latestOpenPerSender() + reports.latestOpenPerSender()).filter { it.timestamp >= startOfToday }
         b.tvUrgent.text = "%02d".format(today.count { it.statusOrPending == ReportStatus.PENDING || it.statusOrPending == ReportStatus.IMMEDIATE })
         b.tvActive.text = "%02d".format(today.count { it.statusOrPending != ReportStatus.COMPLETED })
+        b.tvAssigned.text = "%02d".format(today.count { it.statusOrPending != ReportStatus.COMPLETED && it.isRouted })   // handed to an admin or sent to barangays
         b.tvClosed.text = "%02d".format(today.count { it.statusOrPending == ReportStatus.COMPLETED })
 
-        val unassigned = { l: List<Report> -> l.filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp } }
-        val open = unassigned((if (showSos) sos else reports).latestOpenPerSender())
-        b.tvUnassigned.text = if (open.size == 1) "1 unassigned request" else "${open.size} unassigned requests"
-        // The bell is about both kinds, so it doesn't change with the tab
-        b.bellDot.visibility = if (unassigned(sos).isNotEmpty() || unassigned(reports).isNotEmpty() || pendingAdmins.isNotEmpty()) View.VISIBLE else View.GONE
+        // One row per sender, as the tiles count them; unassigned ones first, then those already handed on (so a tile's 1 is always a row)
+        val openOf = { l: List<Report> -> l.latestOpenPerSender().filter { it.statusOrPending != ReportStatus.COMPLETED } }
+        val open = openOf(if (showSos) sos else reports).sortedWith(compareBy<Report> { it.isRouted }.thenByDescending { it.timestamp })
+        val waiting = open.count { !it.isRouted }
+        b.tvUnassigned.text = when {
+            waiting == open.size -> if (open.size == 1) "1 unassigned request" else "${open.size} unassigned requests"
+            else -> "${open.size} open requests · $waiting unassigned"
+        }
+        // The bell dot is for requests nobody has been given yet, of either kind, so it doesn't change with the tab
+        b.bellDot.visibility = if ((openOf(sos) + openOf(reports)).any { !it.isRouted }) View.VISIBLE else View.GONE
 
         b.requestList.removeAllViews()
         val me = FirebaseRepository.currentUser?.uid
         open.forEach { r ->
             val row = ItemCcaRequestBinding.inflate(layoutInflater, b.requestList, false)
             row.tvAgency.text = if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department)
-            row.tvTitle.text = if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") + (if (r.repeats > 1) " ×${r.repeats}" else "") else r.typeLabel + (if (r.repeats > 1) " ×${r.repeats}" else "")
+            row.tvTitle.text = if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") else r.typeLabel
             row.tvAddress.text = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
-            row.tvAgo.text = r.ccAge(now)
+            row.tvAgo.text = r.ccAge(now) + if (r.isRouted) (if (r.sentTo.isNotEmpty()) " · Sent" else " · Assigned") else ""
             row.root.setOnClickListener { startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r)) }
             b.requestList.addView(row.root)
         }
@@ -191,7 +196,7 @@ class CommandCenterActivity : AppCompatActivity() {
         val admins = pendingAdmins.map { a -> Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { adminActions(a) } }
         NotificationSheet.show(this, "Notifications", admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
-                if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") + (if (r.repeats > 1) " ×${r.repeats}" else "") else r.typeLabel + (if (r.repeats > 1) " ×${r.repeats}" else ""),
+                if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") else r.typeLabel,
                 PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), r.ccAge(now), r.isSos || r.isExpired(now)) {
                 startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r))
             }

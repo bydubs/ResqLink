@@ -3,6 +3,7 @@ package com.rescuecircle.ui.admin
 import com.rescuecircle.utils.ErrorText
 import android.os.Bundle
 import android.view.View
+import android.widget.LinearLayout
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
@@ -37,8 +38,8 @@ class CcRequestActivity : AppCompatActivity() {
     private val repository = FirestoreReportRepository()
     private val accounts = FirestoreAccountRepository()
     private var report: Report? = null
-    private var picked: AdminSummary? = null
-    private val rows = mutableListOf<Pair<AdminSummary, ItemCccChoiceBinding>>()
+    private val selected = mutableSetOf<String>()   // barangay names ticked for assigning
+    private val rows = mutableListOf<Pair<String, ItemCccChoiceBinding>>()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -53,8 +54,9 @@ class CcRequestActivity : AppCompatActivity() {
         b.btnMore.setOnClickListener { report?.let { showActions(it) } }
 
         lifecycleScope.launch {
-            val r = try { CcExtras.load(intent) } catch (e: Exception) { null }
-            if (r == null) { Toast.makeText(this@CcRequestActivity, "Report not found", Toast.LENGTH_SHORT).show(); finish(); return@launch }
+            var failure: Exception? = null
+            val r = try { CcExtras.load(intent) } catch (e: Exception) { failure = e; null }
+            if (r == null) { Toast.makeText(this@CcRequestActivity, failure?.let { ErrorText.of(it) } ?: "That request no longer exists", Toast.LENGTH_LONG).show(); finish(); return@launch }
             report = r
             bind(r)
             loadAdmins(r)
@@ -85,6 +87,7 @@ class CcRequestActivity : AppCompatActivity() {
             setTileSource(MapConfig.tileSource)
             MapConfig.addAttribution(this)
             controller.setZoom(17.0); controller.setCenter(at)
+            overlays.clear(); MapConfig.addAttribution(this)
             overlays.add(Marker(this).apply {
                 position = at; setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
                 icon = ContextCompat.getDrawable(context, R.drawable.ic_ccc_case_req)
@@ -93,47 +96,62 @@ class CcRequestActivity : AppCompatActivity() {
         }
     }
 
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
     /** "2 min ago", as the design words it. */
     private fun ago(ms: Long): String {
         val min = ms / 60_000
         return when { min < 1 -> "just now"; min < 60 -> "$min min ago"; min < 1440 -> "${min / 60} h ago"; else -> "${min / 1440} d ago" }
     }
 
-    /** Approved barangay admins, nearest to the report first. */
+    /**
+     * Every barangay, nearest to the report first, with its representative admin. A barangay with no approved admin
+     * is greyed out and cannot be picked; any number of the others can be ticked.
+     */
     private fun loadAdmins(r: Report) {
         if (r.statusOrPending == ReportStatus.COMPLETED) return
         lifecycleScope.launch {
             val admins = try { accounts.admins() } catch (e: Exception) {
                 Toast.makeText(this@CcRequestActivity, "Couldn't load the admins. ${ErrorText.of(e)}", Toast.LENGTH_LONG).show(); return@launch
-            }
-            val areas = CoverageArea.barangays(this@CcRequestActivity)
+            }.filter { it.approved && it.barangay != null }
             val lat = r.latitude; val lon = r.longitude
-            val ranked = admins.filter { it.approved && it.barangay != null }.map { a ->
-                val c = areas.firstOrNull { it.name.equals(a.barangay, ignoreCase = true) }?.let { Areas.centroid(it) }
-                a to if (c != null && r.hasLocation && lat != null && lon != null) GeoUtils.distanceMeters(lat, lon, c.first, c.second) else null
-            }.sortedBy { it.second ?: Double.MAX_VALUE }
-            b.tvNoAdmins.visibility = if (ranked.isEmpty()) View.VISIBLE else View.GONE
-            ranked.forEach { (a, d) ->
+            val halls = CoverageArea.barangays(this@CcRequestActivity).map { area ->
+                val c = Areas.centroid(area)
+                val meters = if (c != null && r.hasLocation && lat != null && lon != null) GeoUtils.distanceMeters(lat, lon, c.first, c.second) else null
+                val people = admins.filter { it.barangay.equals(area.name, ignoreCase = true) }
+                Triple(area.name, people, meters)
+            }.sortedWith(compareBy({ it.second.isEmpty() }, { it.third ?: Double.MAX_VALUE }))   // barangays with an admin first
+            b.adminList.removeAllViews(); rows.clear()
+            b.tvNoAdmins.visibility = View.GONE
+            halls.forEach { (name, people, meters) ->
                 val row = ItemCccChoiceBinding.inflate(layoutInflater, b.adminList, false)
-                row.tvName.text = a.name
-                row.tvSub.text = "Brgy. ${a.barangay}"
-                row.tvDist.text = d?.let { distanceText(it) }.orEmpty()
-                row.root.setOnClickListener { select(a) }
+                row.ind.layoutParams = (row.ind.layoutParams as LinearLayout.LayoutParams).apply { width = dp(22); height = dp(22); marginEnd = dp(12) }
+                row.tvName.text = "Brgy. $name"
+                row.tvSub.text = people.joinToString(" · ") { it.name }.ifEmpty { "No admin yet" }
+                row.tvDist.text = meters?.let { distanceText(it) }.orEmpty()
+                val enabled = people.isNotEmpty()
+                row.root.alpha = if (enabled) 1f else 0.4f   // no admin there: greyed out like a disabled button
+                if (enabled) row.root.setOnClickListener { if (!selected.remove(name)) selected.add(name); refreshSelection() }
                 b.adminList.addView(row.root)
-                rows += a to row
+                rows += name to row
+                if (enabled && name in r.sentTo) selected.add(name)   // the ones it was already sent to
             }
-            ranked.firstOrNull { it.first.id == r.assignedTo }?.let { select(it.first) }   // the one it is with now
+            refreshSelection()
         }
     }
 
-    /** The radio the design draws: a 16 px ring, filled white with a 5 px red edge when chosen. */
-    private fun select(a: AdminSummary) {
-        picked = a
-        rows.forEach { (admin, row) ->
-            val on = admin.id == a.id
+    /** Ticks the chosen barangays and words the red button for what it will do. */
+    private fun refreshSelection() {
+        rows.forEach { (name, row) ->
+            val on = name in selected
             row.root.setBackgroundResource(if (on) R.drawable.bg_ccc_row_on else R.drawable.bg_ccc_row)
-            row.ind.setBackgroundResource(if (on) R.drawable.bg_ccc_radio_on else R.drawable.bg_ccc_radio_off)
+            row.ind.setBackgroundResource(if (on) R.drawable.bg_ccc_check_on else R.drawable.bg_ccc_check_off)
+            row.ind.text = if (on) "✓" else ""
         }
+        val n = selected.size
+        b.btnAssign.isEnabled = n > 0
+        b.btnAssign.alpha = if (n > 0) 1f else 0.45f
+        b.btnAssign.text = if (n > 1) "Assign and notify $n admins" else "Assign and notify admin"
     }
 
     /** The rarer actions: pin the barangay, or close the request. Verifying has its own button. */
@@ -175,23 +193,29 @@ class CcRequestActivity : AppCompatActivity() {
     }
 
     private fun assign() {
-        val a = picked
         val r = report ?: return
-        if (a == null) { Toast.makeText(this, "Pick a barangay admin first", Toast.LENGTH_SHORT).show(); return }
+        val names = rows.map { it.first }.filter { it in selected }   // nearest first
+        if (names.isEmpty()) { Toast.makeText(this, "Pick a barangay first", Toast.LENGTH_SHORT).show(); return }
         b.btnAssign.isEnabled = false
         lifecycleScope.launch {
             try {
-                repository.assignTo(r, a.id, a.name)
-                Toast.makeText(this@CcRequestActivity, "Assigned to ${a.name}", Toast.LENGTH_SHORT).show()
+                repository.sendTo(r, names)   // each selected barangay's admin sees it in their list
+                Toast.makeText(this@CcRequestActivity, "Assigned to ${names.size} ${if (names.size == 1) "barangay" else "barangays"}", Toast.LENGTH_SHORT).show()
                 finish()
             } catch (e: Exception) {
                 Toast.makeText(this@CcRequestActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
-                b.btnAssign.isEnabled = true
+                refreshSelection()
             }
         }
     }
 
-    override fun onResume() { super.onResume(); if (::b.isInitialized) b.reqMap.onResume() }
+    override fun onResume() {
+        super.onResume()
+        if (!::b.isInitialized) return
+        b.reqMap.onResume()
+        // Coming back from Verify: show the result it just saved
+        if (report != null) lifecycleScope.launch { CcExtras.load(intent)?.let { report = it; bind(it) } }
+    }
     override fun onPause() { super.onPause(); if (::b.isInitialized) b.reqMap.onPause() }
     override fun onDestroy() { super.onDestroy(); if (::b.isInitialized) b.reqMap.onDetach() }
 

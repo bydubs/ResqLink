@@ -58,6 +58,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         const val WALK_MODE_REARM_M = 30.0
         /** Cards visible at once in the incident list; more scroll. */
         const val VISIBLE_PICKER_CARDS = 3
+        /** Within this many metres of the incident a road route only loops around, so the direct line is shown instead. */
+        const val NEAR_ROAD_ROUTE_M = 60.0
         /** Menu entry for Statistics, which is not one of the bottom tabs. */
         const val MENU_STATISTICS = 1000
     }
@@ -557,6 +559,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         }
         if (isFetchingRoute) return
         isFetchingRoute = true
+        val forDoc = selectedDocId   // the incident this route is for; the list can change while it is being found
 
         clearRoutes()
         b.tvRouteInfo.text = "Finding the route…"
@@ -565,6 +568,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         lifecycleScope.launch {
             // Get a fresh fix before routing so Point A is never a stale/default location.
             gps.refresh()
+            // Nothing (or another incident) is selected now: drop this search instead of drawing a route for nothing
+            if (selectedDocId == null || selectedDocId != forDoc) { isFetchingRoute = false; return@launch }
 
             if (!gps.hasFix) {
                 if (!auto) showMessage("Waiting for your GPS fix — try again in a moment.", long = true)
@@ -578,13 +583,18 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             if (preview != null) showPlan(preview, preview = true)
             val wasEmergency = preview != null && selection.mode == RouteMode.EMERGENCY
             val found = routeFetcher.fetch(gps.lat, gps.lon, destLat, destLon)
+            if (selectedDocId == null || selectedDocId != forDoc) { clearRoutes(); isFetchingRoute = false; return@launch }
             if (preview != null) clearRoutes()
             showPlan(found)
             if (wasEmergency) applySelection(selection.selectDirect())
             // Already right there: suggest walking instead of following a road route
             // (measured in a straight line: the emergency route now follows roads and can be longer)
             val straightM = com.rescuecircle.utils.GeoUtils.distanceMeters(gps.lat, gps.lon, destLat, destLon)
-            if (shouldSuggestWalkMode(straightM)) suggestWalkMode(straightM)
+            if (shouldSuggestWalkMode(straightM) || straightM <= NEAR_ROAD_ROUTE_M) {
+                // So close that a road route only loops round the block: show just the direct line
+                map.hideRoadRoutes()
+                suggestWalkMode(straightM)
+            }
             isFetchingRoute = false
         }
     }
@@ -713,7 +723,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             onError = { e -> Log.w("AdminTracking", "Reports listener error: ${e.message}") }
         ) { if (reportsReady || incidents.isEmpty()) loadIncidents(); reportsReady = true }
         var sosReady = false
-        sosSubscription = repository.observePendingSos(
+        sosSubscription = repository.observeActiveSos(
             onError = { e -> Log.w("AdminTracking", "SOS listener error: ${e.message}") }
         ) { if (sosReady || incidents.isEmpty()) loadIncidents(); sosReady = true }
     }

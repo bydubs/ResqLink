@@ -16,6 +16,7 @@ import com.rescuecircle.databinding.ItemCcbCaseBinding
 import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.CommandCenter
 import com.rescuecircle.model.Report
+import com.rescuecircle.model.latestOpenPerSender
 import com.rescuecircle.repository.FirestoreCommandCenterRepository
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
@@ -24,6 +25,7 @@ import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.utils.AgeText
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import org.osmdroid.util.BoundingBox
@@ -88,7 +90,7 @@ class CcMonitorActivity : AppCompatActivity() {
         if (!::b.isInitialized) return
         b.ccbMap.onResume()
         // No direct load(): both listeners fire once on subscribe
-        sosSubscription = repository.observePendingSos(
+        sosSubscription = repository.observeActiveSos(
             onError = { e -> Log.e("CcMonitor", "SOS listener error: ${e.message}") }
         ) { load() }
         reportsSubscription = repository.observeActiveReports(
@@ -110,10 +112,12 @@ class CcMonitorActivity : AppCompatActivity() {
     private fun load() {
         loadJob?.cancel()
         loadJob = lifecycleScope.launch {
+            delay(RELOAD_DEBOUNCE_MS)   // the listeners fire together on subscribe; only the last one loads
             try {
                 val now = System.currentTimeMillis()
                 active = (repository.getActiveSos() + repository.getActiveReports())
-                    .filter { it.status?.isActive == true }
+                    .filter { it.status?.isActive == true && !it.isExpired(now) }   // an unattended request past its time is not an active case
+                    .let { all -> all.filter { it.isSos }.latestOpenPerSender() + all.filter { !it.isSos }.latestOpenPerSender() }
                 lastUpdated = now
                 showUpdated()
                 render()

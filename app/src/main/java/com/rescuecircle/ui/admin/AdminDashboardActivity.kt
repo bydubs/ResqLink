@@ -18,6 +18,7 @@ import com.rescuecircle.databinding.ActivityAdminDashboardBinding
 import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.DashboardSummary
 import com.rescuecircle.model.Report
+import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.model.latestOpenPerSender
 import com.rescuecircle.ui.showTopMessage
 import com.rescuecircle.repository.FirestoreReportRepository
@@ -33,6 +34,7 @@ import com.rescuecircle.ui.admin.dashboard.ResponderLocation
 import com.rescuecircle.ui.admin.dashboard.SosRow
 import com.rescuecircle.utils.FirebaseRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.osmdroid.util.GeoPoint
 import java.util.Calendar
@@ -52,7 +54,6 @@ class AdminDashboardActivity : AppCompatActivity() {
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var sosSubscription: Subscription? = null
     private var reportsSubscription: Subscription? = null
-    private var activeSosSubscription: Subscription? = null
     private var dashboardJob: Job? = null
 
     // Last fetched data, so lists can be redrawn (expiry, responder moved) without refetching.
@@ -154,7 +155,6 @@ class AdminDashboardActivity : AppCompatActivity() {
         super.onDestroy()
         sosSubscription?.cancel()
         reportsSubscription?.cancel()
-        activeSosSubscription?.cancel()
     }
 
     // ─── Ranking and the distance/time shown on each row ──────────────────────
@@ -196,19 +196,15 @@ class AdminDashboardActivity : AppCompatActivity() {
         reportsSubscription = repository.observeActiveReports(
             onError = { e -> Log.e("AdminDashboard", "Reports listener error: ${e.message}") }
         ) { loadDashboardData() }
-        // Pending SOS alone misses an SOS completed while responding, which would leave Active behind Urgent
-        activeSosSubscription?.cancel()
-        activeSosSubscription = repository.observeActiveSos(
-            onError = { e -> Log.e("AdminDashboard", "Active SOS listener error: ${e.message}") }
-        ) { loadDashboardData() }
     }
 
     private fun startSosListener() {
         sosSubscription?.cancel()
-        sosSubscription = repository.observePendingSos(
+        // Watches responding too, so an SOS completed while responding also refreshes the counters
+        sosSubscription = repository.observeActiveSos(
             onError = { e -> Log.e("AdminDashboard", "SOS listener error: ${e.message}") }
         ) { all ->
-            pendingSos = AdminScope.filter(this, all).latestOpenPerSender()
+            pendingSos = AdminScope.filter(this, all.filter { it.status == ReportStatus.PENDING }).latestOpenPerSender()
             // Reload full dashboard so row list + all counters refresh
             loadDashboardData()
             renderSosList()
@@ -246,6 +242,7 @@ class AdminDashboardActivity : AppCompatActivity() {
     private fun loadDashboardData() {
         dashboardJob?.cancel()
         dashboardJob = lifecycleScope.launch {
+            delay(RELOAD_DEBOUNCE_MS)   // the listeners and onResume fire together; only the last one loads
             try {
                 allSos = AdminScope.filter(this@AdminDashboardActivity, repository.getAllSos())
                 allReports = AdminScope.filter(this@AdminDashboardActivity, repository.getAllReports())

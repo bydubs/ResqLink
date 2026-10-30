@@ -28,7 +28,7 @@ class CcVerifyActivity : AppCompatActivity() {
     private val repository = FirestoreReportRepository()
     private var report: Report? = null
     private var number: String? = null
-    private var outcome = Verification.CONFIRMED
+    private var outcome: Verification? = null   // nothing is chosen until the caller's answer is picked
     private var label: Agency? = null
     private val resultViews = mutableListOf<Pair<Verification, ItemCccResultBinding>>()
     private val chips = mutableListOf<Pair<Agency, TextView>>()
@@ -45,8 +45,9 @@ class CcVerifyActivity : AppCompatActivity() {
         b.btnCall.setOnClickListener { call() }
 
         lifecycleScope.launch {
-            val r = try { CcExtras.load(intent) } catch (e: Exception) { null }
-            if (r == null) { Toast.makeText(this@CcVerifyActivity, "Report not found", Toast.LENGTH_SHORT).show(); finish(); return@launch }
+            var failure: Exception? = null
+            val r = try { CcExtras.load(intent) } catch (e: Exception) { failure = e; null }
+            if (r == null) { Toast.makeText(this@CcVerifyActivity, failure?.let { ErrorText.of(it) } ?: "That request no longer exists", Toast.LENGTH_LONG).show(); finish(); return@launch }
             report = r
             bind(r)
         }
@@ -76,7 +77,7 @@ class CcVerifyActivity : AppCompatActivity() {
         }
 
         // Call-back results, two to a row with a 6 px gap
-        outcome = r.verification.takeIf { it.isVerified } ?: Verification.CONFIRMED
+        outcome = r.verification.takeIf { it.isVerified }
         Verification.outcomes.chunked(2).forEach { pair ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -128,11 +129,11 @@ class CcVerifyActivity : AppCompatActivity() {
             chip.setBackgroundResource(if (on) R.drawable.bg_ccc_chip_on else R.drawable.bg_ccc_chip)
             chip.setTextColor(if (on) 0xFF1D2026.toInt() else 0xFFF2F3F5.toInt())
         }
-        b.btnSave.text = when (outcome) {
-            Verification.CONFIRMED -> "Save and choose barangay"
-            Verification.FALSE_ALARM -> "Close as false alarm"
-            else -> "Save and retry later"
-        }
+        // Done once the call-back result and the label are both chosen
+        val ready = outcome != null && label != null
+        b.btnSave.isEnabled = ready
+        b.btnSave.alpha = if (ready) 1f else 0.45f
+        b.btnSave.text = if (ready) "Done" else "Pick a result and a label"
     }
 
     /** Opens the dialer on the reporter's number; the admin dials, then records the outcome here. */
@@ -152,22 +153,17 @@ class CcVerifyActivity : AppCompatActivity() {
 
     private fun save() {
         val r = report ?: return
+        val result = outcome ?: return
+        val chosen = label ?: return
         val uid = FirebaseRepository.currentUser?.uid
         if (uid == null) { Toast.makeText(this, "Please sign in again", Toast.LENGTH_LONG).show(); return }
         b.btnSave.isEnabled = false
         lifecycleScope.launch {
             try {
-                repository.setVerification(r, outcome, null, uid)
-                when (outcome) {
-                    Verification.CONFIRMED -> {
-                        label?.let { repository.setLabel(r, it.department) }
-                        if (AdminScope.isCommandCenter(this@CcVerifyActivity))
-                            startActivity(CcExtras.intent(this@CcVerifyActivity, CcDistributeActivity::class.java, r))
-                    }
-                    Verification.FALSE_ALARM -> repository.markCompleted(r)
-                    else -> {}
-                }
-                finish()
+                repository.setVerification(r, result, null, uid)
+                repository.setLabel(r, chosen.department)
+                if (result == Verification.FALSE_ALARM) repository.markCompleted(r)
+                finish()   // back to the request page, which shows the new status and where the barangays are picked
             } catch (e: Exception) {
                 Toast.makeText(this@CcVerifyActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
                 b.btnSave.isEnabled = true

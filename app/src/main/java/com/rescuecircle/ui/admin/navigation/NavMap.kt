@@ -180,6 +180,13 @@ class NavMap(private val map: MapView) {
         map.invalidate()
     }
 
+    /** Removes the road route and the dashed line: the responder is at the incident, nothing is left to follow. */
+    fun clearLines() {
+        routeLine?.let { map.overlays.remove(it) }
+        routeLine = null
+        clearDirectLine()
+    }
+
     fun clearDirectLine() {
         directLine?.let { map.overlays.remove(it) }
         directLine = null

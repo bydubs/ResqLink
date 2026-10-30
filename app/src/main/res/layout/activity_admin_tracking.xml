@@ -221,6 +221,24 @@
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <!-- Respond sits right under the selected incident, not at the end of the page -->
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnRespondNow"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:layout_marginHorizontal="16dp"
+                android:layout_marginTop="10dp"
+                android:backgroundTint="#B80F0A"
+                android:ellipsize="end"
+                android:letterSpacing="0"
+                android:maxLines="1"
+                android:text="Respond"
+                android:textAllCaps="false"
+                android:textColor="@android:color/white"
+                android:textSize="16sp"
+                android:textStyle="bold"
+                app:cornerRadius="14dp" />
+
             <!-- The map, with the ETA chip and the expand button -->
             <FrameLayout
                 android:id="@+id/mapContainer"
@@ -544,21 +562,7 @@
 
                 </LinearLayout>
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnRespondNow"
-                    android:layout_width="match_parent"
-                    android:layout_height="54dp"
-                    android:layout_marginTop="14dp"
-                    android:backgroundTint="#B80F0A"
-                    android:ellipsize="end"
-                    android:letterSpacing="0"
-                    android:maxLines="1"
-                    android:text="Respond"
-                    android:textAllCaps="false"
-                    android:textColor="@android:color/white"
-                    android:textSize="16sp"
-                    android:textStyle="bold"
-                    app:cornerRadius="14dp" />
+
             </LinearLayout>
         </LinearLayout>
     </ScrollView>

@@ -103,6 +103,12 @@ class TrackingMap(private val map: MapView, private val context: Context) {
         map.invalidate()
     }
 
+    /** Removes the road routes and leaves the direct line (the responder is right next to the incident). */
+    fun hideRoadRoutes() {
+        listOf(RouteMode.MAIN, RouteMode.ALT).forEach { polylines.remove(it)?.let { p -> map.overlays.remove(p) } }
+        map.invalidate()
+    }
+
     fun clearRoutes() {
         polylines.values.forEach { map.overlays.remove(it) }
         polylines.clear()
