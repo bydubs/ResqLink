@@ -69,7 +69,9 @@ class CcRequestActivity : AppCompatActivity() {
         val card = ReportCardFormat.detailCard(r, date, ago(System.currentTimeMillis() - r.timestamp))
         b.tvCaption.text = "${if (r.isSos) "SOS request" else "Incident report"} #${r.id.takeLast(8)}"
         b.tvTitle.text = if (r.isSos) r.label ?: "SOS" else r.typeLabel
-        b.tvVictim.text = card.victim
+        // Who reported it; with no name given, where it is from
+        b.tvVictim.text = if (r.isSos) card.victim
+            else r.victimName?.takeIf { it.isNotBlank() } ?: r.userName?.takeIf { it.isNotBlank() } ?: ReportCardFormat.whereFrom(r)
         b.tvStatus.text = if (r.verification.isVerified) r.verification.displayName else "Unverified"
         b.tvReported.text = card.reported; b.tvElapsed.text = card.elapsed
         b.tvPlace.text = card.place; b.tvDescription.text = card.description

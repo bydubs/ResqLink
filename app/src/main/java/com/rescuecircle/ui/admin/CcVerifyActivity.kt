@@ -66,10 +66,11 @@ class CcVerifyActivity : AppCompatActivity() {
         }
         b.tvTitle.text = if (r.isSos) "Verify SOS" else "Verify report"
 
-        val name = r.userName?.takeIf { it.isNotBlank() } ?: r.victimName?.takeIf { it.isNotBlank() } ?: "Unknown"
+        val given = r.userName?.takeIf { it.isNotBlank() } ?: r.victimName?.takeIf { it.isNotBlank() }
+        val name = given ?: if (r.isSos) "Unknown" else com.rescuecircle.ui.admin.reports.ReportCardFormat.whereFrom(r)   // no name: where it is from
         val kind = if (r.isSos) "SOS" else r.typeLabel
         b.tvName.text = name
-        b.tvInitials.text = name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
+        b.tvInitials.text = if (given == null) "?" else name.split(" ").filter { it.isNotBlank() }.take(2).joinToString("") { it.first().uppercase() }
         b.tvSub.text = kind
         lifecycleScope.launch {
             number = reporterNumber(r)

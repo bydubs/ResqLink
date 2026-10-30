@@ -40,6 +40,10 @@ object ReportCardFormat {
     const val CORAL = 0xFFEE5533.toInt()
     const val GREY = 0xFF888888.toInt()
 
+    /** Where the report is from: its barangay if one was set, otherwise the place its position falls in (the Command Center shows this when nobody gave a name). */
+    fun whereFrom(r: Report): String =
+        r.barangay?.let { "Brgy. $it" } ?: PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
+
     /** "User #abc123" for a report whose reporter left no name. */
     private fun reporterName(r: Report): String =
         r.userName?.takeIf { it.isNotBlank() } ?: "User #${(r.userId ?: r.id).takeLast(6)}"

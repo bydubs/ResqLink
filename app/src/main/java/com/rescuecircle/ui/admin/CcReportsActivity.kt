@@ -128,7 +128,7 @@ class CcReportsActivity : AppCompatActivity() {
             val place = { PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }) }
             // The archive card names who it was for and the barangay; the others show where it happened
             c.tvAddress.text = if (tab == Tab.COMPLETED)
-                "${r.victimName?.takeIf { it.isNotBlank() } ?: r.userName?.takeIf { it.isNotBlank() } ?: "—"} · ${r.barangay?.let { "Brgy. $it" } ?: place()}"
+                listOfNotNull(r.victimName?.takeIf { it.isNotBlank() } ?: r.userName?.takeIf { it.isNotBlank() }, r.barangay?.let { "Brgy. $it" } ?: place()).joinToString(" · ")
             else place()
             val ago = r.ccAge(now)
             c.tvMeta.text = when (tab) {
