@@ -114,7 +114,7 @@
                 android:background="@drawable/bg_cca_tile"
                 android:orientation="vertical"
                 android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp">
+                android:paddingVertical="8dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -127,6 +127,15 @@
                         android:layout_height="9dp"
                         android:background="@drawable/bg_cca_dot"
                         android:backgroundTint="#E0352F" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:fontFamily="@font/arya"
+                        android:text="Urgent"
+                        android:textColor="#F2F3F5"
+                        android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -143,19 +152,12 @@
                     android:id="@+id/tvUrgent"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="2dp"
                     android:fontFamily="@font/arya"
                     android:text="00"
                     android:textColor="#F2F3F5"
-                    android:textSize="34sp" />
+                    android:textSize="28sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/arya"
-                    android:text="Urgent"
-                    android:textColor="#AAB0BB"
-                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -166,7 +168,7 @@
                 android:background="@drawable/bg_cca_tile"
                 android:orientation="vertical"
                 android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp">
+                android:paddingVertical="8dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -179,6 +181,15 @@
                         android:layout_height="9dp"
                         android:background="@drawable/bg_cca_dot"
                         android:backgroundTint="#9FC7FF" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:fontFamily="@font/arya"
+                        android:text="Active"
+                        android:textColor="#F2F3F5"
+                        android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -195,19 +206,12 @@
                     android:id="@+id/tvActive"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="2dp"
                     android:fontFamily="@font/arya"
                     android:text="00"
                     android:textColor="#F2F3F5"
-                    android:textSize="34sp" />
+                    android:textSize="28sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/arya"
-                    android:text="Active"
-                    android:textColor="#AAB0BB"
-                    android:textSize="12sp" />
             </LinearLayout>
 
         </LinearLayout>
@@ -226,7 +230,7 @@
                 android:background="@drawable/bg_cca_tile"
                 android:orientation="vertical"
                 android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp">
+                android:paddingVertical="8dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -239,6 +243,15 @@
                         android:layout_height="9dp"
                         android:background="@drawable/bg_cca_dot"
                         android:backgroundTint="#E9B949" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:fontFamily="@font/arya"
+                        android:text="Assigned"
+                        android:textColor="#F2F3F5"
+                        android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -255,19 +268,12 @@
                     android:id="@+id/tvAssigned"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="2dp"
                     android:fontFamily="@font/arya"
                     android:text="00"
                     android:textColor="#F2F3F5"
-                    android:textSize="34sp" />
+                    android:textSize="28sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/arya"
-                    android:text="Assigned"
-                    android:textColor="#AAB0BB"
-                    android:textSize="12sp" />
             </LinearLayout>
 
             <LinearLayout
@@ -278,7 +284,7 @@
                 android:background="@drawable/bg_cca_tile"
                 android:orientation="vertical"
                 android:paddingHorizontal="12dp"
-                android:paddingVertical="10dp">
+                android:paddingVertical="8dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -291,6 +297,15 @@
                         android:layout_height="9dp"
                         android:background="@drawable/bg_cca_dot"
                         android:backgroundTint="#6FBF2E" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:fontFamily="@font/arya"
+                        android:text="Closed"
+                        android:textColor="#F2F3F5"
+                        android:textSize="13sp" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -307,19 +322,12 @@
                     android:id="@+id/tvClosed"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="8dp"
+                    android:layout_marginTop="2dp"
                     android:fontFamily="@font/arya"
                     android:text="00"
                     android:textColor="#F2F3F5"
-                    android:textSize="34sp" />
+                    android:textSize="28sp" />
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="@font/arya"
-                    android:text="Closed"
-                    android:textColor="#AAB0BB"
-                    android:textSize="12sp" />
             </LinearLayout>
 
         </LinearLayout>
