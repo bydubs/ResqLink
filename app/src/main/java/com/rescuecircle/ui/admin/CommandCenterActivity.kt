@@ -23,6 +23,7 @@ import com.rescuecircle.model.Agency
 import com.rescuecircle.model.AreaBorder
 import com.rescuecircle.model.Areas
 import com.rescuecircle.model.CommandCenter
+import com.rescuecircle.model.CommandCenterSummary
 import com.rescuecircle.model.CommandCenters
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.latestOpenPerSender
@@ -69,6 +70,8 @@ class CommandCenterActivity : AppCompatActivity() {
     private var loadJob: Job? = null
 
     private var showSos = true
+    /** What the Monitor last drew, so the bell lists what the dot is about. */
+    private var current: CommandCenterSummary? = null
     private var allSos: List<Report> = emptyList()
     private var allReports: List<Report> = emptyList()
 
@@ -151,29 +154,17 @@ class CommandCenterActivity : AppCompatActivity() {
 
     private fun render() {
         val now = System.currentTimeMillis()
-        val sos = allSos
-        val reports = allReports
-
         val startOfToday = Calendar.getInstance().apply {
             set(Calendar.HOUR_OF_DAY, 0); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
         }.timeInMillis
-        // The three tiles count today's requests, as their "Today" caption says
-        val today = (sos.latestOpenPerSender() + reports.latestOpenPerSender()).filter { it.timestamp >= startOfToday }
-        b.tvUrgent.text = "%02d".format(today.count { it.statusOrPending == ReportStatus.PENDING || it.statusOrPending == ReportStatus.IMMEDIATE })
-        b.tvActive.text = "%02d".format(today.count { it.statusOrPending != ReportStatus.COMPLETED })
-        b.tvAssigned.text = "%02d".format(today.count { it.statusOrPending != ReportStatus.COMPLETED && it.isRouted })   // handed to an admin or sent to barangays
-        b.tvClosed.text = "%02d".format(today.count { it.statusOrPending == ReportStatus.COMPLETED })
-
-        // One row per sender, as the tiles count them; unassigned ones first, then those already handed on (so a tile's 1 is always a row)
-        val openOf = { l: List<Report> -> l.latestOpenPerSender().filter { it.statusOrPending != ReportStatus.COMPLETED } }
-        val open = openOf(if (showSos) sos else reports).sortedWith(compareBy<Report> { it.isRouted }.thenByDescending { it.timestamp })
-        val waiting = open.count { !it.isRouted }
-        b.tvUnassigned.text = when {
-            waiting == open.size -> if (open.size == 1) "1 unassigned request" else "${open.size} unassigned requests"
-            else -> "${open.size} open requests · $waiting unassigned"
-        }
-        // The bell dot is for requests nobody has been given yet, of either kind, so it doesn't change with the tab
-        b.bellDot.visibility = if ((openOf(sos) + openOf(reports)).any { !it.isRouted }) View.VISIBLE else View.GONE
+        val summary = CommandCenterSummary(allSos, allReports, startOfToday).also { current = it }
+        b.tvUrgent.text = "%02d".format(summary.urgent)
+        b.tvActive.text = "%02d".format(summary.active)
+        b.tvAssigned.text = "%02d".format(summary.assigned)
+        b.tvClosed.text = "%02d".format(summary.closed)
+        b.tvUnassigned.text = summary.heading(showSos)
+        b.bellDot.visibility = if (summary.hasUnassigned) View.VISIBLE else View.GONE
+        val open = summary.openList(showSos)
 
         b.requestList.removeAllViews()
         val me = FirebaseRepository.currentUser?.uid
@@ -192,7 +183,7 @@ class CommandCenterActivity : AppCompatActivity() {
     private fun showBell() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
-        val open = (allSos + allReports).latestOpenPerSender().filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
+        val open = (current ?: CommandCenterSummary(allSos, allReports, 0L)).unassigned
         val admins = pendingAdmins.map { a -> Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { adminActions(a) } }
         NotificationSheet.show(this, "Notifications", admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),

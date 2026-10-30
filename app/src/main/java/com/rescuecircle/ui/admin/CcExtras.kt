@@ -35,5 +35,19 @@ object CcExtras {
     }
 }
 
+/**
+ * Loads the request this Command Center screen was opened for. When it can't, says why (the request is gone, or the
+ * read failed and with what) and closes the screen, so each one needs a single line instead of its own copy.
+ */
+internal suspend fun androidx.appcompat.app.AppCompatActivity.loadRequestOrClose(): Report? {
+    var failure: Exception? = null
+    val r = try { CcExtras.load(intent) } catch (e: Exception) { failure = e; null }
+    if (r == null) {
+        android.widget.Toast.makeText(this, failure?.let { com.rescuecircle.utils.ErrorText.of(it) } ?: "That request no longer exists", android.widget.Toast.LENGTH_LONG).show()
+        finish()
+    }
+    return r
+}
+
 /** The request listeners of one screen all fire as it opens; it waits this long and loads once. */
 internal const val RELOAD_DEBOUNCE_MS = 250L

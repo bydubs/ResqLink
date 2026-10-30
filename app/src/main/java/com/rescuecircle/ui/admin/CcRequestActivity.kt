@@ -54,9 +54,7 @@ class CcRequestActivity : AppCompatActivity() {
         b.btnMore.setOnClickListener { report?.let { showActions(it) } }
 
         lifecycleScope.launch {
-            var failure: Exception? = null
-            val r = try { CcExtras.load(intent) } catch (e: Exception) { failure = e; null }
-            if (r == null) { Toast.makeText(this@CcRequestActivity, failure?.let { ErrorText.of(it) } ?: "That request no longer exists", Toast.LENGTH_LONG).show(); finish(); return@launch }
+            val r = loadRequestOrClose() ?: return@launch
             report = r
             bind(r)
             loadAdmins(r)

@@ -62,9 +62,7 @@ class CcDistributeActivity : AppCompatActivity() {
         b.btnSend.setOnClickListener { send() }
 
         lifecycleScope.launch {
-            var failure: Exception? = null
-            val r = try { CcExtras.load(intent) } catch (e: Exception) { failure = e; null }
-            if (r == null) { Toast.makeText(this@CcDistributeActivity, failure?.let { ErrorText.of(it) } ?: "That request no longer exists", Toast.LENGTH_LONG).show(); finish(); return@launch }
+            val r = loadRequestOrClose() ?: return@launch
             val lat = r.latitude; val lon = r.longitude
             if (!r.hasLocation || lat == null || lon == null) {
                 Toast.makeText(this@CcDistributeActivity, "This report has no location to rank barangays by", Toast.LENGTH_LONG).show(); finish(); return@launch
