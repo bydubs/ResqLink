@@ -503,7 +503,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 userId = live.userId ?: "",
                 // Walk mode (< 15 m) uses the direct line but not the emergency-drive behaviour;
                 // Navigation then switches to walking on its own
-                isEmergencyDirect = selection.mode == RouteMode.EMERGENCY && !walkSuggested
+                isEmergencyDirect = selection.mode == RouteMode.EMERGENCY && !walkSuggested,
+                sinceMs = item.timestamp
             ))
         })
     }

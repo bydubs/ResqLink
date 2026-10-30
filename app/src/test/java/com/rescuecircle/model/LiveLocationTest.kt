@@ -28,4 +28,11 @@ class LiveLocationTest {
     @Test fun integerCoordinatesAreAccepted() {
         assertEquals(14.0, LiveLocation.fromMap(mapOf("latitude" to 14, "longitude" to 121))!!.latitude, 0.0)
     }
+
+    @Test fun aPositionFromBeforeTheSosIsStaleButOneWithoutATimeIsKept() {
+        val at = { t: Any? -> LiveLocation.fromMap(mapOf("latitude" to 14.0, "longitude" to 121.0) + (t?.let { mapOf("timestamp" to it) } ?: emptyMap()))!! }
+        assertEquals(false, at(900L).notOlderThan(1_000L))
+        assertEquals(true, at(1_000L).notOlderThan(1_000L))
+        assertEquals(true, at(null).notOlderThan(1_000L))
+    }
 }

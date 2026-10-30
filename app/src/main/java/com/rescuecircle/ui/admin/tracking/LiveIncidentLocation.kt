@@ -33,8 +33,9 @@ class LiveIncidentLocation(
 
         // For reports, userId is stored in the doc; for SOS we track the report doc itself
         scope.launch {
-            val uid = try { repository.getReport(docId, isSos)?.userId } catch (e: Exception) { null }
-                ?: return@launch
+            val report = try { repository.getReport(docId, isSos) } catch (e: Exception) { null }
+            val uid = report?.userId ?: return@launch
+            val since = report.timestamp
             // Selection may have changed while this lookup was in flight — bail out.
             if (currentDocId != docId) return@launch
             userId = uid
@@ -43,7 +44,7 @@ class LiveIncidentLocation(
                 onError = { e -> Log.w("AdminTracking", "Live location error: ${e.message}") }
             ) { loc ->
                 // Ignore a callback that arrives after another incident was picked
-                if (currentDocId == docId) onLocation(loc)
+                if (currentDocId == docId && loc.notOlderThan(since)) onLocation(loc)
             }
         }
     }

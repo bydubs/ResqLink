@@ -63,6 +63,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     // Reporter (Point B) — followed live so the route keeps ending on their real position
     private var reporterUserId = ""
+    private var sinceMs = 0L
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var liveDestSubscription: Subscription? = null
     private val incidentRef get() = Report.reference(incidentDocId, incidentIsSos)
@@ -92,6 +93,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         incidentDocId = request.docId
         incidentIsSos = request.isSos
         reporterUserId = request.userId
+        sinceMs = request.sinceMs
         val isEmergencyDirect = request.isEmergencyDirect
         roadEmergency = isEmergencyDirect && request.routePoints.size > 2
 
@@ -146,6 +148,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
             reporterUserId,
             onError = { e -> Log.w("AdminNav", "Live destination error: ${e.message}") }
         ) { loc ->
+            if (!loc.notOlderThan(sinceMs)) return@observeLiveLocation   // stale: keep the location the request came from
             val reroute = engine.onDestinationMoved(loc.latitude, loc.longitude, System.currentTimeMillis())
             navMap.moveDestination(engine.destLat, engine.destLon)
             b.tvNavDestination.text = destinationText()

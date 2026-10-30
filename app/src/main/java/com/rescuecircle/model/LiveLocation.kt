@@ -9,8 +9,16 @@ data class LiveLocation(
     val longitude: Double,
     /** Horizontal accuracy in metres; [UNKNOWN_ACCURACY] when the document has none. */
     val accuracy: Double,
-    val userName: String
+    val userName: String,
+    /** When the phone took this fix (0 when the document has none). */
+    val timestamp: Long = 0L
 ) {
+    /**
+     * False for a position older than [sinceMs]: a phone that went offline stops updating this document, so its
+     * position can predate the SOS and must not replace the location the SOS was sent from.
+     */
+    fun notOlderThan(sinceMs: Long) = timestamp == 0L || timestamp >= sinceMs
+
     companion object {
         const val UNKNOWN_ACCURACY = 999.0
 
@@ -22,7 +30,8 @@ data class LiveLocation(
                 latitude  = lat,
                 longitude = lon,
                 accuracy  = (data["accuracy"] as? Number)?.toDouble() ?: UNKNOWN_ACCURACY,
-                userName  = data["userName"] as? String ?: "User"
+                userName  = data["userName"] as? String ?: "User",
+                timestamp = (data["timestamp"] as? Number)?.toLong() ?: 0L
             )
         }
     }

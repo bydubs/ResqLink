@@ -30,7 +30,9 @@ data class NavigationRequest(
      * Emergency route = direct line, not a road route — Navigation must not try to follow it
      * as one (no road-based reroute/off-route logic applies).
      */
-    val isEmergencyDirect: Boolean
+    val isEmergencyDirect: Boolean,
+    /** When the incident was filed; the reporter's live positions older than this are ignored. */
+    val sinceMs: Long = 0L
 ) : Parcelable {
     companion object {
         const val EXTRA_KEY = "navigation_request"
