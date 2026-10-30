@@ -72,7 +72,7 @@ class LocationUploader(
     companion object {
         private const val TAG = "LocationUploader"
         const val LIVE_MIN_MOVE_M = 10.0
-        const val LIVE_MAX_INTERVAL_MS = 60_000L
+        const val LIVE_MAX_INTERVAL_MS = 15_000L
         const val HISTORY_MIN_MOVE_M = 25.0
         const val HISTORY_MAX_INTERVAL_MS = 5 * 60_000L
         const val HISTORY_MAX_ACCURACY_M = 50f

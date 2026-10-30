@@ -74,6 +74,19 @@ class FirestoreReportRepository(
         return Subscription { registration.remove() }
     }
 
+    override fun observeActiveSos(
+        onError: (Exception) -> Unit,
+        onChange: (List<Report>) -> Unit
+    ): Subscription {
+        val registration = db.collection(Report.SOS_COLLECTION)
+            .whereIn("status", ReportStatus.activeStatuses.map { it.raw })
+            .addSnapshotListener { snap, err ->
+                if (err != null) { onError(err); return@addSnapshotListener }
+                onChange((snap?.documents ?: emptyList()).map { Report.fromDocument(it, isSos = true) }.newestFirst())
+            }
+        return Subscription { registration.remove() }
+    }
+
     override fun observeActiveReports(
         onError: (Exception) -> Unit,
         onChange: (List<Report>) -> Unit
@@ -204,7 +217,18 @@ class FirestoreReportRepository(
             ?.takeIf { it.isNotBlank() }
 
     override suspend fun markCompleted(report: Report) {
-        db.collection(report.collection).document(report.id).update(mapOf(
+        // Repeats of one SOS (same sender, same reason) are one emergency: closing it closes the others too
+        val uid = report.userId
+        if (report.isSos && uid != null) {
+            db.collection(Report.SOS_COLLECTION).whereEqualTo("userId", uid).get().await().documents
+                .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw && it.getString("reason") == report.description }
+                .forEach { complete(it.reference) }
+        }
+        complete(db.collection(report.collection).document(report.id))
+    }
+
+    private suspend fun complete(ref: com.google.firebase.firestore.DocumentReference) {
+        ref.update(mapOf(
             "status"        to ReportStatus.COMPLETED.raw,
             "responderName" to FieldValue.delete(),
             "responderLat"  to FieldValue.delete(),

@@ -55,7 +55,9 @@ data class Report(
     /** The agency the verifier labelled it for (an [Agency.department] such as "Medical"); beats its type and SOS-ness. */
     val label: String? = null,
     /** Base64 JPEG the reporter attached (see PhotoCodec); only on incident reports. */
-    val photo: String? = null
+    val photo: String? = null,
+    /** How many identical open SOS from this sender this one stands for (see [latestOpenSosPerSender]). */
+    val repeats: Int = 1
 ) {
     /** Handed to an admin or sent to a barangay: the Command Center is done with it. */
     val isRouted: Boolean get() = assignedTo != null || sentTo.isNotEmpty()
@@ -151,4 +153,16 @@ data class Report(
         fun fromDocument(doc: DocumentSnapshot, isSos: Boolean): Report =
             fromMap(doc.id, isSos, doc.data ?: emptyMap())
     }
+}
+
+/**
+ * One row per sender and reason: a person who triggers the same SOS again and again (shake, shake...) leaves
+ * several open SOS, so only the newest is kept, with [Report.repeats] saying how many there were.
+ * Completed ones, and ones with no sender id, are left as they are.
+ */
+fun List<Report>.latestOpenSosPerSender(): List<Report> {
+    fun repeated(r: Report) = r.isSos && r.userId != null && r.status != ReportStatus.COMPLETED
+    val groups = filter(::repeated).groupBy { it.userId to it.description }
+    return filter { !repeated(it) || groups.getValue(it.userId to it.description).maxBy { g -> g.timestamp } === it }
+        .map { r -> if (repeated(r)) r.copy(repeats = groups.getValue(r.userId to r.description).size) else r }
 }

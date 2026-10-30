@@ -38,8 +38,10 @@ class LocationService : Service() {
 
     companion object {
         private const val TAG              = "LocationService"
-        private const val UPDATE_MS        = 10_000L
-        private const val FASTEST_MS       = 5_000L
+        private const val UPDATE_MS        = 15_000L
+        private const val SHARP_M          = 15f
+        private const val SHARP_HOLD_MS    = 30_000L
+        private const val FASTEST_MS       = 15_000L
         const val  ACTION_LOCATION_UPDATE  = "com.rescuecircle.MY_LOCATION"
         /** Sent (to this app only) whenever the offline queue or its upload state changes. */
         const val  ACTION_SYNC_CHANGED     = "com.rescuecircle.SYNC_CHANGED"
@@ -244,6 +246,10 @@ class LocationService : Service() {
 
     private fun onNewLocation(loc: Location, fromDirectGps: Boolean) {
         if (!fromDirectGps) lastFusedFixAt = System.currentTimeMillis()
+        // Once the position is very close, a much worse fix (a network jump) must not replace it
+        currentFix?.let { prev ->
+            if (prev.accuracy <= SHARP_M && loc.accuracy > prev.accuracy * 2 && System.currentTimeMillis() - prev.timestamp < SHARP_HOLD_MS) return
+        }
         val fix = LocationModel(loc.latitude, loc.longitude, loc.accuracy, System.currentTimeMillis())
         currentFix = fix
         prefs.saveLastLocation(fix)

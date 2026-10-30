@@ -18,6 +18,7 @@ import com.rescuecircle.databinding.ActivityAdminDashboardBinding
 import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.DashboardSummary
 import com.rescuecircle.model.Report
+import com.rescuecircle.model.latestOpenSosPerSender
 import com.rescuecircle.ui.showTopMessage
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
@@ -51,6 +52,7 @@ class AdminDashboardActivity : AppCompatActivity() {
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var sosSubscription: Subscription? = null
     private var reportsSubscription: Subscription? = null
+    private var activeSosSubscription: Subscription? = null
     private var dashboardJob: Job? = null
 
     // Last fetched data, so lists can be redrawn (expiry, responder moved) without refetching.
@@ -152,6 +154,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         super.onDestroy()
         sosSubscription?.cancel()
         reportsSubscription?.cancel()
+        activeSosSubscription?.cancel()
     }
 
     // ─── Ranking and the distance/time shown on each row ──────────────────────
@@ -193,6 +196,11 @@ class AdminDashboardActivity : AppCompatActivity() {
         reportsSubscription = repository.observeActiveReports(
             onError = { e -> Log.e("AdminDashboard", "Reports listener error: ${e.message}") }
         ) { loadDashboardData() }
+        // Pending SOS alone misses an SOS completed while responding, which would leave Active behind Urgent
+        activeSosSubscription?.cancel()
+        activeSosSubscription = repository.observeActiveSos(
+            onError = { e -> Log.e("AdminDashboard", "Active SOS listener error: ${e.message}") }
+        ) { loadDashboardData() }
     }
 
     private fun startSosListener() {
@@ -200,7 +208,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         sosSubscription = repository.observePendingSos(
             onError = { e -> Log.e("AdminDashboard", "SOS listener error: ${e.message}") }
         ) { all ->
-            pendingSos = AdminScope.filter(this, all)
+            pendingSos = AdminScope.filter(this, all).latestOpenSosPerSender()
             // Reload full dashboard so row list + all counters refresh
             loadDashboardData()
             renderSosList()

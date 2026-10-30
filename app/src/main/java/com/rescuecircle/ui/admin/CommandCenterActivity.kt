@@ -25,6 +25,7 @@ import com.rescuecircle.model.Areas
 import com.rescuecircle.model.CommandCenter
 import com.rescuecircle.model.CommandCenters
 import com.rescuecircle.model.Report
+import com.rescuecircle.model.latestOpenSosPerSender
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.repository.FirestoreCommandCenterRepository
@@ -59,6 +60,7 @@ class CommandCenterActivity : AppCompatActivity() {
     private val accounts by lazy { FirestoreAccountRepository() }
     private var sosSubscription: Subscription? = null
     private var reportsSubscription: Subscription? = null
+    private var activeSosSubscription: Subscription? = null
     private var adminsSubscription: Subscription? = null
     /** Admins waiting for approval, and the ids already announced so only a new sign-up raises the top message. */
     private var pendingAdmins: List<AdminSummary> = emptyList()
@@ -99,6 +101,9 @@ class CommandCenterActivity : AppCompatActivity() {
         sosSubscription = repository.observePendingSos(
             onError = { e -> Log.e("CommandCenter", "SOS listener error: ${e.message}") }
         ) { load() }
+        activeSosSubscription = repository.observeActiveSos(
+            onError = { e -> Log.e("CommandCenter", "Active SOS listener error: ${e.message}") }
+        ) { load() }
         reportsSubscription = repository.observeActiveReports(
             onError = { e -> Log.e("CommandCenter", "Reports listener error: ${e.message}") }
         ) { load() }
@@ -118,6 +123,7 @@ class CommandCenterActivity : AppCompatActivity() {
         super.onPause()
         sosSubscription?.cancel()
         reportsSubscription?.cancel()
+        activeSosSubscription?.cancel()
         adminsSubscription?.cancel()
     }
 
@@ -158,18 +164,18 @@ class CommandCenterActivity : AppCompatActivity() {
         b.tvActive.text = "%02d".format(today.count { it.statusOrPending != ReportStatus.COMPLETED })
         b.tvClosed.text = "%02d".format(today.count { it.statusOrPending == ReportStatus.COMPLETED })
 
-        val open = (if (showSos) sos else reports)
-            .filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }
-            .sortedByDescending { it.timestamp }
+        val unassigned = { l: List<Report> -> l.filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp } }
+        val open = unassigned(if (showSos) sos.latestOpenSosPerSender() else reports)
         b.tvUnassigned.text = if (open.size == 1) "1 unassigned request" else "${open.size} unassigned requests"
-        b.bellDot.visibility = if (open.isNotEmpty() || pendingAdmins.isNotEmpty()) View.VISIBLE else View.GONE
+        // The bell is about both kinds, so it doesn't change with the tab
+        b.bellDot.visibility = if (unassigned(sos).isNotEmpty() || unassigned(reports).isNotEmpty() || pendingAdmins.isNotEmpty()) View.VISIBLE else View.GONE
 
         b.requestList.removeAllViews()
         val me = FirebaseRepository.currentUser?.uid
         open.forEach { r ->
             val row = ItemCcaRequestBinding.inflate(layoutInflater, b.requestList, false)
             row.tvAgency.text = if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department)
-            row.tvTitle.text = if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel
+            row.tvTitle.text = if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") + (if (r.repeats > 1) " ×${r.repeats}" else "") else r.typeLabel
             row.tvAddress.text = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
             row.tvAgo.text = r.ccAge(now)
             row.root.setOnClickListener { startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r)) }
@@ -181,11 +187,11 @@ class CommandCenterActivity : AppCompatActivity() {
     private fun showBell() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
-        val open = (allSos + allReports).filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
+        val open = (allSos.latestOpenSosPerSender() + allReports).filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
         val admins = pendingAdmins.map { a -> Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { adminActions(a) } }
         NotificationSheet.show(this, "Notifications", admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
-                if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel,
+                if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") + (if (r.repeats > 1) " ×${r.repeats}" else "") else r.typeLabel,
                 PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), r.ccAge(now), r.isSos || r.isExpired(now)) {
                 startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r))
             }

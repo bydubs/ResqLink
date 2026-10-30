@@ -33,6 +33,10 @@ interface ReportRepository {
      */
     fun observePendingSos(onError: (Exception) -> Unit, onChange: (List<Report>) -> Unit): Subscription
 
+    /** Like [observePendingSos] but also while `responding`, so a completion from either state is seen at once. */
+    fun observeActiveSos(onError: (Exception) -> Unit, onChange: (List<Report>) -> Unit): Subscription =
+        observePendingSos(onError, onChange)
+
     /**
      * Live list of incident reports that are still active (pending, immediate or responding):
      * [onChange] runs now and whenever a report is filed, taken, or completed, until the returned

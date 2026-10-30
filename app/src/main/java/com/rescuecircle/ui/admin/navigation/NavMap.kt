@@ -129,12 +129,20 @@ class NavMap(private val map: MapView) {
         map.invalidate()
     }
 
+    /** [points] plus the pin's own position when the road ends short of it, so the line never dead-ends away from the pin. */
+    private fun reachingPin(points: List<Pair<Double, Double>>): List<GeoPoint> {
+        val geo = points.map { GeoPoint(it.first, it.second) }
+        val pin = destMarker?.position ?: return geo
+        val last = geo.lastOrNull() ?: return geo
+        return if (last.distanceToAsDouble(pin) > 5.0) geo + pin else geo
+    }
+
     /** Draws (replacing any earlier one) the road route, under the pins. */
     fun drawRoute(points: List<Pair<Double, Double>>) {
         routeLine?.let { map.overlays.remove(it) }
         if (points.isEmpty()) return
         val line = Polyline(map).apply {
-            setPoints(points.map { GeoPoint(it.first, it.second) })
+            setPoints(reachingPin(points))
             outlinePaint.color       = Color.parseColor("#FF1744")
             outlinePaint.strokeWidth = 12f
             outlinePaint.alpha       = 220
@@ -148,7 +156,7 @@ class NavMap(private val map: MapView) {
     fun trimRoute(remaining: List<Pair<Double, Double>>) {
         val line = routeLine ?: return
         if (remaining.size < 2) return
-        line.setPoints(remaining.map { GeoPoint(it.first, it.second) })
+        line.setPoints(reachingPin(remaining))
         map.invalidate()
     }
 
@@ -168,7 +176,7 @@ class NavMap(private val map: MapView) {
             outlinePaint.pathEffect = DashPathEffect(dash, 0f)
         }
         directLine = line
-        map.overlays.add(line)
+        map.overlays.add(0, line)   // under the pins, so it never covers the incident pin
         map.invalidate()
     }
 

@@ -3,6 +3,7 @@ package com.rescuecircle.ui.admin.tracking
 import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.latestOpenSosPerSender
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.utils.AgeText
 import android.util.Log
@@ -28,7 +29,7 @@ data class TrackingIncident(
     val pickerSubtitle: String get() = "$type · $address"
 
     /** Title of the detail card. */
-    val title: String get() = if (isSos) "SOS — $userName" else userName
+    val title: String get() = if (isSos) "SOS — $userName" + (if (report.repeats > 1) " ×${report.repeats}" else "") else userName
 
     /** Short name for the "SELECTED: …" label. */
     fun selectedLabel(): String = "SELECTED: ${userName.uppercase(java.util.Locale.getDefault()).take(20)}"
@@ -86,7 +87,7 @@ object IncidentList {
      */
     fun assemble(sos: List<Report>, reports: List<Report>, max: Int): List<TrackingIncident> {
         val list = mutableListOf<TrackingIncident>()
-        sos.forEach { list.add(TrackingIncident.from(it)) }
+        sos.latestOpenSosPerSender().forEach { list.add(TrackingIncident.from(it)) }
         reports.forEach { r -> if (list.none { it.docId == r.id }) list.add(TrackingIncident.from(r)) }
         list.sortByDescending { it.timestamp }
         return list.take(max)

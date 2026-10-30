@@ -37,7 +37,7 @@ data class DashboardSummary(
             responderLon: Double? = null,
             etaSecByKey: Map<String, Double> = emptyMap()
         ): DashboardSummary {
-            val sos = allSos.filterNot { it.isExpired(now) }
+            val sos = allSos.filterNot { it.isExpired(now) }.latestOpenSosPerSender()
             val reports = allReports.filterNot { it.isExpired(now) }
             var immediate = 0
             var responding = 0
