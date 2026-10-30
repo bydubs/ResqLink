@@ -217,12 +217,16 @@ class FirestoreReportRepository(
             ?.takeIf { it.isNotBlank() }
 
     override suspend fun markCompleted(report: Report) {
-        // Repeats of one SOS (same sender, same reason) are one emergency: closing it closes the others too
-        val uid = report.userId
-        if (report.isSos && uid != null) {
-            db.collection(Report.SOS_COLLECTION).whereEqualTo("userId", uid).get().await().documents
-                .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw && it.getString("reason") == report.description }
-                .forEach { complete(it.reference) }
+        // Repeats of one SOS (same sender, same reason) are one emergency: closing it closes the others too.
+        // The report may be only an id (Navigation), so the sender and reason are read from the document.
+        if (report.isSos) {
+            val doc = db.collection(Report.SOS_COLLECTION).document(report.id).get().await()
+            val uid = doc.getString("userId")
+            if (uid != null) {
+                db.collection(Report.SOS_COLLECTION).whereEqualTo("userId", uid).get().await().documents
+                    .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw && it.getString("reason") == doc.getString("reason") }
+                    .forEach { complete(it.reference) }
+            }
         }
         complete(db.collection(report.collection).document(report.id))
     }
