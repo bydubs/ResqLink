@@ -349,7 +349,6 @@ class AdminDashboardActivity : AppCompatActivity() {
         buildList {
             add("Live tracking" to R.drawable.ic_map); add("Reports" to R.drawable.ic_menu_report)
             add("Statistics" to R.drawable.ic_stats); add("Settings" to R.drawable.ic_settings)
-            add("Paste SOS code" to R.drawable.ic_sos)
             if (AdminScope.isCommandCenter(this@AdminDashboardActivity)) add("Command Center" to R.drawable.ic_profile)
         }.forEachIndexed { i, (title, icon) ->
             val white = androidx.core.graphics.drawable.DrawableCompat.wrap(
@@ -359,15 +358,11 @@ class AdminDashboardActivity : AppCompatActivity() {
         }
         menu.setForceShowIcon(true)
         menu.setOnMenuItemClickListener {
-            if (it.title == "Paste SOS code") {
-                startActivity(Intent(this, AdminReportsActivity::class.java).putExtra(AdminReportsActivity.EXTRA_PASTE_SOS, true))
-                return@setOnMenuItemClickListener true
-            }
             val screen = when (it.itemId) {
                 0 -> AdminTrackingActivity::class.java
                 1 -> AdminReportsActivity::class.java
                 2 -> AdminStatisticsActivity::class.java
-                5 -> CommandCenterActivity::class.java
+                4 -> CommandCenterActivity::class.java
                 else -> AdminSettingsActivity::class.java
             }
             startActivity(Intent(this, screen))

@@ -19,10 +19,11 @@ import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.NotificationHelper
 import com.rescuecircle.utils.RelayGuard
 import com.rescuecircle.utils.SmsHelper
+import com.rescuecircle.utils.SosCode
 
 /**
- * Intercepts all incoming SMS and looks for the RESCUE protocol:
- *   RESCUE|displayName|latitude|longitude
+ * Intercepts all incoming SMS and looks for the RESCUE protocol (RESCUE|displayName|latitude|longitude)
+ * or the "Ref ..." code every SOS text carries.
  *
  * On match:
  *   1. If this device has internet (admin phone) → write SOS to Firestore
@@ -57,13 +58,16 @@ class SmsReceiver : BroadcastReceiver() {
 
         if (BuildConfig.DEBUG) Log.d(TAG, "SMS from $phone: $body")
 
-        // Try to parse RESCUE protocol
-        val parts = SmsHelper.parseRescueSms(body.toString()) ?: return
+        // The RESCUE protocol, or the "Ref ..." code every SOS text carries (see SosCode)
+        val parts = SmsHelper.parseRescueSms(body.toString())
+        val code = if (parts == null) SosCode.decode(body.toString()) else null
+        if (parts == null && code == null) return
 
         try {
-            val name = parts[1].trim()
-            val lat  = parts[2].trim().toDouble()
-            val lon  = parts[3].trim().toDouble()
+            val name = (parts?.get(1) ?: code!!.name).trim()
+            val lat  = parts?.get(2)?.trim()?.toDouble() ?: code!!.latitude
+            val lon  = parts?.get(3)?.trim()?.toDouble() ?: code!!.longitude
+            val sentAt = code?.atMs ?: System.currentTimeMillis()
 
             if (BuildConfig.DEBUG) Log.i(TAG, "RESCUE from $name at $lat,$lon")
 
@@ -78,6 +82,8 @@ class SmsReceiver : BroadcastReceiver() {
                         // Only an approved admin's phone may save a relayed SOS (firestore.rules)
                         if (!FirebaseRepository.isAdmin()) return@launch
                         // RelayGuard drops repeats and per-sender floods (a text can claim to be from anyone)
+                        // The barangay's phone and the Command Center's get the same text: the one that is first saves it
+                        if (code != null && repository.relayedSosExists(phone.take(128), sentAt)) return@launch
                         if (!RelayGuard.shared.tryRelay(phone, RelayGuard.fingerprint(lat, lon), System.currentTimeMillis())) return@launch
                         repository.saveRelayedSos(RelayedSos(
                             userId    = phone.take(128),        // use sender phone as id
@@ -85,7 +91,7 @@ class SmsReceiver : BroadcastReceiver() {
                             latitude  = lat,
                             longitude = lon,
                             reason    = "SMS SOS (offline sender)",
-                            timestamp = System.currentTimeMillis(),
+                            timestamp = sentAt,
                             source    = SosSource.SMS,
                             relayedBy = relayer
                         ))

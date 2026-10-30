@@ -34,7 +34,9 @@ class SosDispatcher(
         val place: String?,
         val nowMs: Long,
         /** (barangay name, saved number) of the barangay [fix] is in, or null; texted when the SOS can't reach the server. */
-        val barangay: Pair<String, String>? = null
+        val barangay: Pair<String, String>? = null,
+        /** The Command Center's one SMS number (blank or invalid = not texted); also texted when the SOS can't reach the server. */
+        val commandCenter: String? = null
     )
 
     enum class Outcome {
@@ -50,22 +52,32 @@ class SosDispatcher(
         val outcome = textContactsAndStore(r)
         // A countermeasure for being offline: when the SOS had to be queued (no internet, or the write
         // failed), the barangay is told by text as well. Online, the admins already see it.
-        if (outcome == Outcome.QUEUED) textBarangay(r)
+        if (outcome == Outcome.QUEUED) textFallbacks(r)
         return outcome
     }
 
-    /** Texts the saved barangay number unless it is already one of the emergency contacts. A failure is only logged. */
-    private fun textBarangay(r: Request) {
-        val (barangay, number) = r.barangay ?: return
+    /**
+     * The fallback for an SOS that can't reach the server: texts the barangay's saved number and the Command Center's
+     * one number, each once, skipping an invalid number and any already texted as an emergency contact. A failure is only logged.
+     */
+    private fun textFallbacks(r: Request) {
         val fix = r.fix ?: return
         fun digits(s: String) = s.filter { it.isDigit() }
-        if (r.contacts.any { digits(it.second) == digits(number) }) return
+        val targets = listOfNotNull(r.barangay, r.commandCenter?.let { "Command Center" to it }).filter { isValidNumber(it.second) }
+        if (targets.isEmpty()) return
         val location = SmsHelper.formatSosLocation(r.place, r.nowMs - fix.timestamp)
         val msg = SmsHelper.buildSosMessage(r.displayName, fix.latitude, fix.longitude, r.reason, locationLink = location) +
             r.countSuffix + " " + SosCode.encode(r.displayName, fix.latitude, fix.longitude, r.nowMs)
-        try { sendSms(number, msg) }
-        catch (e: Exception) { Log.e(TAG, "SMS to barangay $barangay failed: ${e.message}") }
+        val done = r.contacts.map { digits(it.second) }.toMutableSet()
+        targets.forEach { (who, number) ->
+            if (!done.add(digits(number))) return@forEach
+            try { sendSms(number, msg) }
+            catch (e: Exception) { Log.e(TAG, "SMS to $who failed: ${e.message}") }
+        }
     }
+
+    /** 10 to 13 digits, with an optional leading + and the usual spaces, dashes and brackets. */
+    private fun isValidNumber(n: String) = Regex("""\+?[0-9][0-9 ()-]*""").matches(n.trim()) && n.count { it.isDigit() } in 10..13
 
     private suspend fun textContactsAndStore(r: Request): Outcome {
         val lat = r.fix?.latitude ?: 0.0

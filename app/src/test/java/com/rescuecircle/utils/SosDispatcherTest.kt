@@ -48,10 +48,11 @@ class SosDispatcherTest {
         place: String? = this.place,
         reason: String = "SOS",
         suffix: String = "",
-        barangay: Pair<String, String>? = null
+        barangay: Pair<String, String>? = null,
+        commandCenter: String? = null
     ) = SosDispatcher.Request(
         displayName = "Juan Dela Cruz", reason = reason, countSuffix = suffix,
-        contacts = contacts, uid = uid, fix = fix, place = place, nowMs = now, barangay = barangay
+        contacts = contacts, uid = uid, fix = fix, place = place, nowMs = now, barangay = barangay, commandCenter = commandCenter
     )
 
     private fun run(h: Harness, r: SosDispatcher.Request) = runBlocking { h.dispatcher.dispatch(r) }
@@ -106,6 +107,26 @@ class SosDispatcherTest {
         val h2 = Harness().apply { online = false }
         run(h2, request(contacts = listOf("Official" to "+63 917 000 0001"), barangay = brgy))
         assertEquals(1, h2.texts.size)
+    }
+
+    @Test fun commandCenterIsTextedOnceWithTheBarangayWhenTheSosCannotReachTheServer() {
+        val h = Harness().apply { online = false }
+        run(h, request(barangay = brgy, commandCenter = "+63 917 000 0002"))
+        assertEquals(listOf("+639170000001", "+63 917 000 0002"), h.texts.drop(1).map { it.first })
+        val same = Harness().apply { online = false }
+        run(same, request(barangay = brgy, commandCenter = "+639170000001"))   // the same number is not texted twice
+        assertEquals(1, same.texts.count { it.first == "+639170000001" })
+    }
+
+    @Test fun commandCenterIsNotTextedWhenSubmittedOrWhenItsNumberIsBlankOrInvalid() {
+        val ok = Harness()
+        run(ok, request(commandCenter = "+639170000002"))
+        assertTrue(ok.texts.none { it.first == "+639170000002" })
+        listOf("", "  ", "12345", "call me", "+63 917 abc 0002").forEach { bad ->
+            val h = Harness().apply { online = false }
+            run(h, request(commandCenter = bad))
+            assertEquals("$bad must not be texted", 1, h.texts.size)   // only the emergency contact
+        }
     }
 
     @Test fun aFailedBarangayTextDoesNotChangeTheOutcome() {

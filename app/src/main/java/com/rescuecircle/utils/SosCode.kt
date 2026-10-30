@@ -7,8 +7,7 @@ import kotlin.random.Random
 
 /**
  * A short code that carries an SOS (first name, position, time) inside ordinary-looking text, e.g.
- * `Ref 7K2X-9QMD-04PA-...`. An admin pastes the text into the admin app, which finds the code,
- * strips the filler and saves the SOS.
+ * `Ref 7K2X-9QMD-04PA-...`. An admin phone that receives the text finds the code and saves the SOS by itself.
  *
  * The code is base 36 (0-9, A-Z): latitude, longitude and the minute (5 characters each, to about
  * 1 m), then the first name (up to [MAX_NAME] letters or digits), then a 2-character checksum.
