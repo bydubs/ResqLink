@@ -397,6 +397,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.btnMainRoute.setOnClickListener { applySelection(selection.toggleRoad()) }
         b.tvRouteSteps.setOnClickListener { showDirections() }
         b.btnEmergencyRoute.setOnClickListener {
+            if (emergencyOutOfCoverage()) {
+                showMessage("Outside the built-in road map: the emergency route isn't available here, use the road route.", long = true)
+                return@setOnClickListener
+            }
             applySelection(selection.toggleDirect(), warnIfDirect = true)
         }
 
@@ -660,6 +664,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         showMessage(msg, long = true)
     }
 
+    /** True when there is a road route but the emergency route is only a straight line (the trip is outside the built-in map). */
+    private fun emergencyOutOfCoverage() = plan?.let { it.main != null && !it.emergencyOnRoads } == true
+
     /** Labels and colours for the two route buttons, from the current selection. */
     private fun updateRouteButtons() {
         val direct = selection.mode == RouteMode.EMERGENCY
@@ -668,6 +675,12 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.btnMainRoute.text = label + if (selection.roadButtonRecommended) " ★" else ""
         if (direct) setRouteButtonUnselected(b.btnMainRoute, color) else setRouteButtonSelected(b.btnMainRoute, color)
         if (direct) setRouteButtonSelected(b.btnEmergencyRoute, "#FF6D00") else setRouteButtonUnselected(b.btnEmergencyRoute, "#FF6D00")
+        if (emergencyOutOfCoverage()) {
+            // Greyed out like a disabled button: tapping it only says why
+            b.btnEmergencyRoute.backgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#30343C"))
+            b.btnEmergencyRoute.setTextColor(Color.parseColor("#6B7280"))
+            b.btnEmergencyRoute.alpha = 0.6f
+        } else b.btnEmergencyRoute.alpha = 1f
     }
 
     /** ETA and distance for the route that is currently shown. */

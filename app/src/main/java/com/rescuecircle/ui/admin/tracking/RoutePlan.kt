@@ -23,6 +23,12 @@ class RoutePlan(
     /** The road route to show first: the alternative only when it is the recommended, faster one. */
     val preferAlt: Boolean get() = recommendation?.best == RoadChoice.ALT && alt != null
 
+    /**
+     * False when the trip is outside the built-in road map: the emergency route is then only a straight line
+     * over whatever lies between, not a way a vehicle can go.
+     */
+    val emergencyOnRoads: Boolean get() = direct.source == LocalGraphRouteProvider.RULE_FREE_SOURCE
+
     /** The route whose figures lead the info line, or null when no road route was found. */
     val headline: RouteResult? get() = if (preferAlt) alt else main
 
