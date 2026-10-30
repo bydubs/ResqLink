@@ -56,7 +56,7 @@ data class Report(
     val label: String? = null,
     /** Base64 JPEG the reporter attached (see PhotoCodec); only on incident reports. */
     val photo: String? = null,
-    /** How many identical open SOS from this sender this one stands for (see [latestOpenSosPerSender]). */
+    /** How many identical open SOS from this sender this one stands for (see [latestOpenPerSender]). */
     val repeats: Int = 1
 ) {
     /** Handed to an admin or sent to a barangay: the Command Center is done with it. */
@@ -156,13 +156,14 @@ data class Report(
 }
 
 /**
- * One row per sender and reason: a person who triggers the same SOS again and again (shake, shake...) leaves
- * several open SOS, so only the newest is kept, with [Report.repeats] saying how many there were.
- * Completed ones, and ones with no sender id, are left as they are.
+ * One row per sender and kind: a person who files the same SOS (same reason) or the same incident report
+ * (same type and description) again and again leaves several open requests, so only the newest is kept,
+ * with [Report.repeats] saying how many there were. Completed ones, and ones with no sender id, are left as they are.
  */
-fun List<Report>.latestOpenSosPerSender(): List<Report> {
-    fun repeated(r: Report) = r.isSos && r.userId != null && r.status != ReportStatus.COMPLETED
-    val groups = filter(::repeated).groupBy { it.userId to it.description }
-    return filter { !repeated(it) || groups.getValue(it.userId to it.description).maxBy { g -> g.timestamp } === it }
-        .map { r -> if (repeated(r)) r.copy(repeats = groups.getValue(r.userId to r.description).size) else r }
+fun List<Report>.latestOpenPerSender(): List<Report> {
+    fun repeated(r: Report) = r.userId != null && r.status != ReportStatus.COMPLETED
+    fun key(r: Report) = listOf(r.isSos, r.userId, r.type, r.description)
+    val groups = filter(::repeated).groupBy(::key)
+    return filter { !repeated(it) || groups.getValue(key(it)).maxBy { g -> g.timestamp } === it }
+        .map { r -> if (repeated(r)) r.copy(repeats = groups.getValue(key(r)).size) else r }
 }

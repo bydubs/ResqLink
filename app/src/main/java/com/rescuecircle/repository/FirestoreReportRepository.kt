@@ -217,16 +217,17 @@ class FirestoreReportRepository(
             ?.takeIf { it.isNotBlank() }
 
     override suspend fun markCompleted(report: Report) {
-        // Repeats of one SOS (same sender, same reason) are one emergency: closing it closes the others too.
-        // The report may be only an id (Navigation), so the sender and reason are read from the document.
-        if (report.isSos) {
-            val doc = db.collection(Report.SOS_COLLECTION).document(report.id).get().await()
-            val uid = doc.getString("userId")
-            if (uid != null) {
-                db.collection(Report.SOS_COLLECTION).whereEqualTo("userId", uid).get().await().documents
-                    .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw && it.getString("reason") == doc.getString("reason") }
-                    .forEach { complete(it.reference) }
-            }
+        // Repeats of one request (same sender and same reason, or same type and description for a report) are one
+        // emergency: closing it closes the others too. The report may be only an id (Navigation), so it is read here.
+        val doc = db.collection(report.collection).document(report.id).get().await()
+        val uid = doc.getString("userId")
+        if (uid != null) {
+            fun same(d: com.google.firebase.firestore.DocumentSnapshot) =
+                if (report.isSos) d.getString("reason") == doc.getString("reason")
+                else d.getString("type") == doc.getString("type") && d.getString("description") == doc.getString("description")
+            db.collection(report.collection).whereEqualTo("userId", uid).get().await().documents
+                .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw && same(it) }
+                .forEach { complete(it.reference) }
         }
         complete(db.collection(report.collection).document(report.id))
     }

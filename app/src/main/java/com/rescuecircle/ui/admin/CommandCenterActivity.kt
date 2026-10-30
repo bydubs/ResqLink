@@ -25,7 +25,7 @@ import com.rescuecircle.model.Areas
 import com.rescuecircle.model.CommandCenter
 import com.rescuecircle.model.CommandCenters
 import com.rescuecircle.model.Report
-import com.rescuecircle.model.latestOpenSosPerSender
+import com.rescuecircle.model.latestOpenPerSender
 import com.rescuecircle.model.ReportStatus
 import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.repository.FirestoreCommandCenterRepository
@@ -165,7 +165,7 @@ class CommandCenterActivity : AppCompatActivity() {
         b.tvClosed.text = "%02d".format(today.count { it.statusOrPending == ReportStatus.COMPLETED })
 
         val unassigned = { l: List<Report> -> l.filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp } }
-        val open = unassigned(if (showSos) sos.latestOpenSosPerSender() else reports)
+        val open = unassigned((if (showSos) sos else reports).latestOpenPerSender())
         b.tvUnassigned.text = if (open.size == 1) "1 unassigned request" else "${open.size} unassigned requests"
         // The bell is about both kinds, so it doesn't change with the tab
         b.bellDot.visibility = if (unassigned(sos).isNotEmpty() || unassigned(reports).isNotEmpty() || pendingAdmins.isNotEmpty()) View.VISIBLE else View.GONE
@@ -175,7 +175,7 @@ class CommandCenterActivity : AppCompatActivity() {
         open.forEach { r ->
             val row = ItemCcaRequestBinding.inflate(layoutInflater, b.requestList, false)
             row.tvAgency.text = if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department)
-            row.tvTitle.text = if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") + (if (r.repeats > 1) " ×${r.repeats}" else "") else r.typeLabel
+            row.tvTitle.text = if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") + (if (r.repeats > 1) " ×${r.repeats}" else "") else r.typeLabel + (if (r.repeats > 1) " ×${r.repeats}" else "")
             row.tvAddress.text = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
             row.tvAgo.text = r.ccAge(now)
             row.root.setOnClickListener { startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r)) }
@@ -187,11 +187,11 @@ class CommandCenterActivity : AppCompatActivity() {
     private fun showBell() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
-        val open = (allSos.latestOpenSosPerSender() + allReports).filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
+        val open = (allSos + allReports).latestOpenPerSender().filter { it.statusOrPending != ReportStatus.COMPLETED && !it.isRouted }.sortedByDescending { it.timestamp }
         val admins = pendingAdmins.map { a -> Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { adminActions(a) } }
         NotificationSheet.show(this, "Notifications", admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
-                if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") + (if (r.repeats > 1) " ×${r.repeats}" else "") else r.typeLabel,
+                if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") + (if (r.repeats > 1) " ×${r.repeats}" else "") else r.typeLabel + (if (r.repeats > 1) " ×${r.repeats}" else ""),
                 PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), r.ccAge(now), r.isSos || r.isExpired(now)) {
                 startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r))
             }

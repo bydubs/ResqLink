@@ -18,7 +18,7 @@ import com.rescuecircle.databinding.ActivityAdminDashboardBinding
 import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.DashboardSummary
 import com.rescuecircle.model.Report
-import com.rescuecircle.model.latestOpenSosPerSender
+import com.rescuecircle.model.latestOpenPerSender
 import com.rescuecircle.ui.showTopMessage
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
@@ -208,7 +208,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         sosSubscription = repository.observePendingSos(
             onError = { e -> Log.e("AdminDashboard", "SOS listener error: ${e.message}") }
         ) { all ->
-            pendingSos = AdminScope.filter(this, all).latestOpenSosPerSender()
+            pendingSos = AdminScope.filter(this, all).latestOpenPerSender()
             // Reload full dashboard so row list + all counters refresh
             loadDashboardData()
             renderSosList()
