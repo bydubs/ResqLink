@@ -156,13 +156,13 @@ data class Report(
 }
 
 /**
- * One row per sender and kind: a person who files the same SOS (same reason) or the same incident report
- * (same type and description) again and again leaves several open requests, so only the newest is kept,
+ * One row per sender and kind: a person who sends SOS, or files incident reports, again and again leaves
+ * several open requests, so only the newest is kept,
  * with [Report.repeats] saying how many there were. Completed ones, and ones with no sender id, are left as they are.
  */
 fun List<Report>.latestOpenPerSender(): List<Report> {
     fun repeated(r: Report) = r.userId != null && r.status != ReportStatus.COMPLETED
-    fun key(r: Report) = listOf(r.isSos, r.userId, r.type, r.description)
+    fun key(r: Report) = listOf(r.isSos, r.userId)
     val groups = filter(::repeated).groupBy(::key)
     return filter { !repeated(it) || groups.getValue(key(it)).maxBy { g -> g.timestamp } === it }
         .map { r -> if (repeated(r)) r.copy(repeats = groups.getValue(key(r)).size) else r }
