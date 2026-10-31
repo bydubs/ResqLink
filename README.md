@@ -12,12 +12,13 @@ Emergency app with two sides:
 ### Step 1 — Firebase Console
 1. Go to https://console.firebase.google.com
 2. Create project → Add Android app → Package: `com.rescuecircle`
-3. Download `google-services.json` → put it in `app/`
+3. Download `google-services.json` → put it in `app/` (git-ignored, never committed)
 4. Enable **Authentication → Email/Password**
 5. Enable **Firestore Database**
 6. Deploy the security rules: `firebase deploy --only firestore:rules` (see `firestore.rules`)
 
-### Step 2 — Local config (`local.properties`, never committed)
+### Step 2 — Local config / secrets (`local.properties`, never committed)
+API keys and signing passwords live only in `local.properties` (git-ignored), not in the code. Add `KEYSTORE_PATH`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD` there for release builds.
 ```properties
 sdk.dir=/path/to/Android/sdk
 OPENROUTESERVICE_API_KEY=...   # optional — routing falls back to OSRM without it

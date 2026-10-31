@@ -22,3 +22,7 @@ local.properties
 # OS
 .DS_Store
 graphify-out/
+
+# Firebase client config (download from console, see README)
+app/google-services.json
+.env
