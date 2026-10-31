@@ -28,7 +28,7 @@ class RoadGraphTest {
             q.add(dist[e] to e)
         }
         while (q.isNotEmpty()) {
-            val (d, e) = q.poll()
+            val (d, e) = q.remove()
             if (d > dist[e]) continue
             val n = g.edgeTo[e]
             if (n == to) return d

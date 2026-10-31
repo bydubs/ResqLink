@@ -29,7 +29,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center"
-            android:text="verify your email"
+            android:text="@string/verify_your_email"
             android:textColor="@android:color/white"
             android:textSize="14sp" />
 
@@ -83,7 +83,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="20dp"
             android:backgroundTint="@color/auth_red"
-            android:text="Send Verification Code"
+            android:text="@string/send_verification_code"
             android:textAllCaps="false"
             android:textColor="@android:color/white"
             android:textSize="14sp"

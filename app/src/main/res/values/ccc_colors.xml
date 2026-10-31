@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ccc_ink">#1D2026</color>
     <color name="ccc_card">#30343C</color>
     <color name="ccc_outline">#4D525C</color>
     <color name="ccc_line">#6B717D</color>

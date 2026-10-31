@@ -106,7 +106,7 @@ class CcReportsActivity : AppCompatActivity() {
         }
     }
 
-    private fun inTab(r: Report, now: Long): Boolean {
+    private fun inTab(r: Report): Boolean {
         if (r.statusOrPending == ReportStatus.COMPLETED) return tab == Tab.COMPLETED
         return when (tab) {
             Tab.NEW -> !r.isRouted && !r.verification.isVerified
@@ -120,7 +120,7 @@ class CcReportsActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
         b.cardList.removeAllViews()
-        val rows = all.filter { inTab(it, now) }.sortedByDescending { it.timestamp }
+        val rows = all.filter { inTab(it) }.sortedByDescending { it.timestamp }
         if (rows.isEmpty()) b.cardList.addView(TextView(this).apply {
             text = "Nothing on the list"; textSize = 14f; gravity = android.view.Gravity.CENTER
             typeface = ResourcesCompat.getFont(this@CcReportsActivity, R.font.arya)

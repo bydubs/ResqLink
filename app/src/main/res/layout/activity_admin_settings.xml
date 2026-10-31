@@ -30,7 +30,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.12"
-                    android:text="ADMIN ACCOUNT PREFERENCES"
+                    android:text="@string/admin_account_preferences"
                     android:textColor="@color/auth_muted"
                     android:textSize="9sp" />
 
@@ -38,7 +38,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Settings"
+                    android:text="@string/settings"
                     android:textColor="@android:color/white"
                     android:textSize="26sp"
                     android:textStyle="bold" />
@@ -50,7 +50,7 @@
                 android:layout_height="36dp"
                 android:layout_gravity="end"
                 android:background="@drawable/bg_user_back"
-                android:contentDescription="Back"
+                android:contentDescription="@string/back"
                 android:padding="9dp"
                 android:src="@drawable/ic_back"
                 app:tint="@android:color/white" />
@@ -67,7 +67,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
             android:letterSpacing="0.12"
-            android:text="ACCOUNT"
+            android:text="@string/account"
             android:textColor="@android:color/white"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -116,7 +116,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Admin ID"
+                        android:text="@string/admin_id"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -133,7 +133,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="›"
+                    android:text="@string/text_10"
                     android:textColor="@android:color/white"
                     android:textSize="20sp" />
 
@@ -178,7 +178,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Department"
+                        android:text="@string/department"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -195,7 +195,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="›"
+                    android:text="@string/text_10"
                     android:textColor="@android:color/white"
                     android:textSize="20sp" />
 
@@ -240,7 +240,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="My Barangay"
+                        android:text="@string/my_barangay"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -249,7 +249,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Reports inside it come to you"
+                        android:text="@string/reports_inside_it_come"
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -257,7 +257,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="›"
+                    android:text="@string/text_10"
                     android:textColor="@android:color/white"
                     android:textSize="20sp" />
 
@@ -302,7 +302,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Change Password"
+                        android:text="@string/change_password"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -310,7 +310,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Change your sign-in password"
+                        android:text="@string/change_your_sign_in"
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -318,7 +318,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="›"
+                    android:text="@string/text_10"
                     android:textColor="@android:color/white"
                     android:textSize="20sp" />
 
@@ -363,7 +363,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Offline Map"
+                        android:text="@string/offline_map"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -371,7 +371,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Save Metro Manila for use without signal"
+                        android:text="@string/save_metro_manila_for"
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -381,7 +381,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="›"
+                    android:text="@string/text_10"
                     android:textColor="@android:color/white"
                     android:textSize="20sp" />
 
@@ -395,7 +395,7 @@
                 android:background="#1FFFFFFF"
                 android:visibility="gone" />
 
-            <LinearLayout
+            <LinearLayout android:baselineAligned="false"
                 android:id="@+id/rowManageAdmins"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -433,7 +433,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Command Center"
+                        android:text="@string/command_center"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -441,7 +441,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Overview, reports to distribute, approvals"
+                        android:text="@string/overview_reports_to_distribute"
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -454,7 +454,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="26dp"
             android:letterSpacing="0.12"
-            android:text="NOTIFICATIONS"
+            android:text="@string/notifications"
             android:textColor="@android:color/white"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -499,7 +499,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Incident Alerts"
+                        android:text="@string/incident_alerts"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -507,7 +507,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Push notifications on new SOS"
+                        android:text="@string/push_notifications_on_new"
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -555,7 +555,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Response Updates"
+                        android:text="@string/response_updates"
                         android:textColor="@android:color/white"
                         android:textSize="13sp" />
 
@@ -563,7 +563,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="1dp"
-                        android:text="Status changes on active cases"
+                        android:text="@string/status_changes_on_active"
                         android:textColor="@color/auth_muted"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -583,7 +583,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="32dp"
             android:letterSpacing="0.12"
-            android:text="SESSION"
+            android:text="@string/session"
             android:textColor="@android:color/white"
             android:textSize="11sp"
             android:textStyle="bold" />
@@ -603,7 +603,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Logout"
+                android:text="@string/logout"
                 android:textColor="#E04545"
                 android:textSize="15sp"
                 android:textStyle="bold" />

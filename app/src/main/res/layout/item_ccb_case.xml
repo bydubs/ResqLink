@@ -78,7 +78,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="6dp"
         android:fontFamily="@font/arya"
-        android:text="Assign to barangays  ›"
+        android:text="@string/assign_to_barangays"
         android:textColor="@color/ccb_red_fg"
         android:textSize="13sp"
         android:visibility="gone" />

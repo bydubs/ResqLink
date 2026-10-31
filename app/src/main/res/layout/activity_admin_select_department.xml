@@ -20,7 +20,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="center"
-            android:text="Select Department"
+            android:text="@string/select_department"
             android:textColor="@android:color/white"
             android:textSize="28sp"
             android:textStyle="bold" />
@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="Choose the agency you respond for"
+            android:text="@string/choose_the_agency_you"
             android:textColor="@color/auth_muted"
             android:textSize="12sp" />
 
@@ -71,14 +71,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:importantForAccessibility="no"
-                    android:text="🚗"
+                    android:text="@string/text_2"
                     android:textSize="26sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Accident"
+                    android:text="@string/accident"
                     android:textColor="@android:color/black"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -88,7 +88,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:gravity="center"
-                    android:text="Humanitarian and First Aid Response"
+                    android:text="@string/humanitarian_and_first_aid"
                     android:textColor="@color/user_label"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -99,7 +99,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
                 android:layout_margin="6dp"
-                android:text="✓"
+                android:text="@string/text_3"
                 android:textColor="#C21111"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -129,14 +129,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:importantForAccessibility="no"
-                    android:text="🏛️"
+                    android:text="@string/text_4"
                     android:textSize="26sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="LGU"
+                    android:text="@string/lgu"
                     android:textColor="@android:color/black"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -146,7 +146,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:gravity="center"
-                    android:text="Local Government Unit"
+                    android:text="@string/local_government_unit"
                     android:textColor="@color/user_label"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -157,7 +157,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
                 android:layout_margin="6dp"
-                android:text="✓"
+                android:text="@string/text_3"
                 android:textColor="#C21111"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -196,14 +196,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:importantForAccessibility="no"
-                    android:text="🔥"
+                    android:text="@string/text_5"
                     android:textSize="26sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Fire"
+                    android:text="@string/fire"
                     android:textColor="@android:color/black"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -213,7 +213,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:gravity="center"
-                    android:text="Fire and Rescue Operation"
+                    android:text="@string/fire_and_rescue_operation"
                     android:textColor="@color/user_label"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -224,7 +224,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
                 android:layout_margin="6dp"
-                android:text="✓"
+                android:text="@string/text_3"
                 android:textColor="#C21111"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -254,14 +254,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:importantForAccessibility="no"
-                    android:text="🛡️"
+                    android:text="@string/text_6"
                     android:textSize="26sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Crime"
+                    android:text="@string/crime"
                     android:textColor="@android:color/black"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -271,7 +271,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:gravity="center"
-                    android:text="Law Enforcement and Safety"
+                    android:text="@string/law_enforcement_and_safety"
                     android:textColor="@color/user_label"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -282,7 +282,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
                 android:layout_margin="6dp"
-                android:text="✓"
+                android:text="@string/text_3"
                 android:textColor="#C21111"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -321,14 +321,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:importantForAccessibility="no"
-                    android:text="🏥"
+                    android:text="@string/text_7"
                     android:textSize="26sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Medical"
+                    android:text="@string/medical"
                     android:textColor="@android:color/black"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -338,7 +338,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:gravity="center"
-                    android:text="Medical Services"
+                    android:text="@string/medical_services"
                     android:textColor="@color/user_label"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -349,7 +349,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
                 android:layout_margin="6dp"
-                android:text="✓"
+                android:text="@string/text_3"
                 android:textColor="#C21111"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -379,14 +379,14 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:importantForAccessibility="no"
-                    android:text="⛈️"
+                    android:text="@string/text_8"
                     android:textSize="26sp" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="4dp"
-                    android:text="Disaster"
+                    android:text="@string/disaster"
                     android:textColor="@android:color/black"
                     android:textSize="14sp"
                     android:textStyle="bold" />
@@ -396,7 +396,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:gravity="center"
-                    android:text="Disaster Response Coordination"
+                    android:text="@string/disaster_response_coordination"
                     android:textColor="@color/user_label"
                     android:textSize="10sp" />
             </LinearLayout>
@@ -407,7 +407,7 @@
                 android:layout_height="wrap_content"
                 android:layout_gravity="top|end"
                 android:layout_margin="6dp"
-                android:text="✓"
+                android:text="@string/text_3"
                 android:textColor="#C21111"
                 android:textSize="14sp"
                 android:textStyle="bold"
@@ -441,7 +441,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:importantForAccessibility="no"
-                    android:text="📡"
+                    android:text="@string/text_9"
                     android:textSize="26sp" />
 
                 <LinearLayout
@@ -454,7 +454,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Command Center"
+                        android:text="@string/command_center"
                         android:textColor="@android:color/black"
                         android:textSize="14sp"
                         android:textStyle="bold" />
@@ -462,7 +462,7 @@
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:text="Confirm, distribute and see every barangay"
+                        android:text="@string/confirm_distribute_and_see"
                         android:textColor="@color/user_label"
                         android:textSize="10sp" />
                 </LinearLayout>
@@ -471,7 +471,7 @@
                     android:id="@+id/checkCommand"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="✓"
+                    android:text="@string/text_3"
                     android:textColor="#C21111"
                     android:textSize="16sp"
                     android:textStyle="bold"
@@ -496,7 +496,7 @@
             android:layout_marginHorizontal="5dp"
             android:layout_marginTop="28dp"
             android:enabled="false"
-            android:text="Continue"
+            android:text="@string/continue_label"
             android:textAllCaps="false"
             android:textColor="@android:color/white"
             android:textSize="14sp"

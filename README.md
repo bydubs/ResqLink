@@ -29,7 +29,8 @@ Each value can also be supplied as an environment variable of the same name (CI)
 
 ### Step 3 — Build & run
 - Android Studio Ladybug (2024.2) or newer, JDK 17
-- `./gradlew assembleDebug` · tests: `./gradlew testDebugUnitTest` · coverage: `./gradlew createDebugUnitTestCoverageReport` (HTML in `app/build/reports/coverage/test/debug/`; about 27% of instructions on 2026-10-16, the Android screens being the untested part) · lint: `./gradlew lintDebug`
+- `./gradlew assembleDebug` · tests: `./gradlew testDebugUnitTest` · coverage: `./gradlew createDebugUnitTestCoverageReport` (HTML in `app/build/reports/coverage/test/debug/`; about 27% of instructions on 2026-10-16, the Android screens being the untested part) · lint: `./gradlew lintDebug` (0 errors)
+- User-facing text belongs in `res/values/strings.xml`, not in layouts.
 - Device/emulator API 21+. Grant **Location (Allow all the time)**, **SMS**, **Notifications**.
 
 ### Approving admin accounts

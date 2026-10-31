@@ -65,7 +65,7 @@ object AStar {
         }
 
         while (open.isNotEmpty()) {
-            val (_, e) = open.poll()
+            val (_, e) = open.remove()
             if (done[e]) continue
             done[e] = true
             val node = graph.edgeTo[e]
@@ -149,7 +149,7 @@ object AStar {
 
         var last = Int.MIN_VALUE
         while (open.isNotEmpty()) {
-            val (_, id) = open.poll()
+            val (_, id) = open.remove()
             if (id < 0) { last = -1 - id; break }
             val e = id
             if (done[e]) continue

@@ -1,14 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Command Center dashboard and reports list (design artifact "ResQLink Command Center") -->
-    <color name="cca_body">#D9DADD</color>
     <color name="cca_header">#1D2026</color>
     <color name="cca_card">#30343C</color>
     <color name="cca_outline">#4D525C</color>
-    <color name="cca_red">#B80F0A</color>
-    <color name="cca_amber">#D99A0B</color>
     <color name="cca_text_dark">#1D2026</color>
-    <color name="cca_text_muted_dark">#4A505B</color>
     <color name="cca_status_new">#FF8A8A</color>
     <color name="cca_status_verifying">#FFD36B</color>
     <color name="cca_status_assigned">#9FC7FF</color>

@@ -25,7 +25,7 @@ class QueueUploadTest {
         val upload = QueueUpload(
             timeoutMs = timeoutMs,
             snapshot = { queued },
-            start = { _ -> CompletableDeferred<Unit>().also { started += it } as Deferred<Unit> },
+            start = { _ -> CompletableDeferred<Unit>().also { started += it } },
             delivered = { delivered += it }
         )
     }

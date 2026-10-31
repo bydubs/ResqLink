@@ -87,7 +87,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="@font/arya"
-            android:text="View report"
+            android:text="@string/view_report"
             android:textColor="#FFA94D"
             android:textSize="12sp" />
     </LinearLayout>

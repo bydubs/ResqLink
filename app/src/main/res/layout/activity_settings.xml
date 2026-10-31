@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="27dp"
             android:letterSpacing="0.18"
-            android:text="RESQLINK"
+            android:text="@string/resqlink"
             android:textColor="@color/home_muted"
             android:textSize="10sp"
             android:textStyle="bold"
@@ -33,7 +33,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="27dp"
-            android:text="Settings"
+            android:text="@string/settings"
             android:textColor="@android:color/white"
             android:textSize="24sp"
             android:textStyle="bold"
@@ -48,7 +48,7 @@
             android:layout_marginTop="22dp"
             android:layout_marginEnd="24dp"
             android:background="@drawable/bg_user_back"
-            android:contentDescription="Back"
+            android:contentDescription="@string/back"
             android:padding="9dp"
             android:src="@drawable/ic_back"
             app:layout_constraintEnd_toEndOf="parent"
@@ -99,7 +99,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Notifications"
+                android:text="@string/notifications_2"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -107,7 +107,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Allow emergency alerts"
+                android:text="@string/allow_emergency_alerts"
                 android:textColor="@color/user_label"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -147,7 +147,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Location"
+                android:text="@string/location_2"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -155,7 +155,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Share your live location during requests"
+                android:text="@string/share_your_live_location"
                 android:textColor="@color/user_label"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -166,7 +166,7 @@
             android:background="@drawable/bg_pill_green"
             android:paddingHorizontal="10dp"
             android:paddingVertical="3dp"
-            android:text="Always on"
+            android:text="@string/always_on"
             android:textColor="#2E7D32"
             android:textSize="10sp"
             android:textStyle="bold" />
@@ -198,7 +198,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Alert sound / Vibration"
+                android:text="@string/alert_sound_vibration"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -206,7 +206,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Use loud alerts for critical updates"
+                android:text="@string/use_loud_alerts_for"
                 android:textColor="@color/user_label"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -225,7 +225,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginStart="17dp"
                 android:layout_marginTop="12dp"
-                android:text="Others"
+                android:text="@string/others"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -260,7 +260,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Contact"
+                android:text="@string/contact"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -268,7 +268,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Emergency contact numbers"
+                android:text="@string/emergency_contact_numbers"
                 android:textColor="@color/user_label"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -304,7 +304,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="About"
+                android:text="@string/about"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -312,7 +312,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="How ResQLink finds you, and the Terms"
+                android:text="@string/how_resqlink_finds_you"
                 android:textColor="@color/user_label"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -348,7 +348,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Offline map"
+                android:text="@string/offline_map_2"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -356,7 +356,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Save Metro Manila for use without signal"
+                android:text="@string/save_metro_manila_for"
                 android:textColor="@color/user_label"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -393,7 +393,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Log Out"
+                android:text="@string/log_out"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" />
@@ -401,7 +401,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Sign out of your account"
+                android:text="@string/sign_out_of_your"
                 android:textColor="@color/user_label"
                 android:textSize="12sp" />
         </LinearLayout>

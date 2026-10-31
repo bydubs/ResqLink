@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <item name="tvSosAddress" type="id" />
+    <item name="admin_nav_home" type="id" />
+    <item name="admin_nav_reports" type="id" />
+    <item name="admin_nav_tracking" type="id" />
+    <item name="admin_nav_settings" type="id" />
 </resources>

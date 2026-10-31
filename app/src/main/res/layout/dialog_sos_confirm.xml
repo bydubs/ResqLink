@@ -13,13 +13,13 @@
         android:padding="16dp"
         android:src="@drawable/ic_sos"
         android:background="@drawable/bg_sos_icon"
-        android:contentDescription="Warning"/>
+        android:contentDescription="@string/warning"/>
 
     <TextView
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
-        android:text="Send SOS?"
+        android:text="@string/send_sos_2"
         android:textSize="22sp"
         android:textStyle="bold"
         android:textColor="#FFFFFF"/>
@@ -29,7 +29,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:gravity="center"
-        android:text="Your emergency contacts and responders will get your live location."
+        android:text="@string/your_emergency_contacts_and"
         android:textSize="14sp"
         android:textColor="#B8BEC9"/>
 
@@ -45,7 +45,7 @@
             android:layout_height="52dp"
             android:layout_weight="1"
             android:layout_marginEnd="10dp"
-            android:text="Cancel"
+            android:text="@string/cancel"
             android:textAllCaps="false"
             android:textColor="#FFFFFF"
             android:background="@drawable/bg_sos_cancel"
@@ -56,7 +56,7 @@
             android:layout_width="0dp"
             android:layout_height="52dp"
             android:layout_weight="1"
-            android:text="Send SOS"
+            android:text="@string/send_sos"
             android:textAllCaps="false"
             android:textStyle="bold"
             android:textColor="#FFFFFF"

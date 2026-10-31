@@ -23,7 +23,7 @@
             android:layout_height="36dp"
             android:layout_gravity="end"
             android:background="@drawable/bg_user_back"
-            android:contentDescription="Back"
+            android:contentDescription="@string/back"
             android:padding="9dp"
             android:src="@drawable/ic_back"
             app:tint="@android:color/white" />
@@ -52,7 +52,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:letterSpacing="0.18"
-                    android:text="EMERGENCY OPERATIONS"
+                    android:text="@string/emergency_operations"
                     android:textColor="@color/home_muted"
                     android:textSize="10sp"
                     android:textStyle="bold" />
@@ -60,7 +60,7 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Command Center"
+                    android:text="@string/command_center"
                     android:textColor="@android:color/white"
                     android:textSize="26sp"
                     android:textStyle="bold" />
@@ -71,7 +71,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="14dp"
-            android:text="Create the account that confirms, distributes and watches every barangay. It can sign in once the project owner approves it."
+            android:text="@string/create_the_account_that"
             android:textColor="@color/auth_muted"
             android:textSize="12sp" />
 
@@ -79,7 +79,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="24dp"
-            android:text="First Name"
+            android:text="@string/first_name"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
 
@@ -103,7 +103,7 @@
                 android:id="@+id/etCcFirst"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:hint="First Name"
+                android:hint="@string/first_name"
                 android:inputType="textPersonName|textCapWords"
                 android:textColor="#222222"
                 android:textColorHint="@color/auth_muted"
@@ -114,7 +114,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Last Name"
+            android:text="@string/last_name"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
 
@@ -138,7 +138,7 @@
                 android:id="@+id/etCcLast"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:hint="Last Name"
+                android:hint="@string/last_name"
                 android:inputType="textPersonName|textCapWords"
                 android:textColor="#222222"
                 android:textColorHint="@color/auth_muted"
@@ -149,7 +149,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Email Address"
+            android:text="@string/label_email_address"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
 
@@ -173,7 +173,7 @@
                 android:id="@+id/etCcEmail"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:hint="Email Address"
+                android:hint="@string/label_email_address"
                 android:inputType="textEmailAddress"
                 android:textColor="#222222"
                 android:textColorHint="@color/auth_muted"
@@ -184,7 +184,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Password"
+            android:text="@string/password"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
 
@@ -210,7 +210,7 @@
                 android:id="@+id/etCcPassword"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:hint="Enter your password"
+                android:hint="@string/enter_your_password"
                 android:inputType="textPassword"
                 android:textColor="#222222"
                 android:textColorHint="@color/auth_muted"
@@ -221,7 +221,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Confirm Password"
+            android:text="@string/confirm_password"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
 
@@ -247,7 +247,7 @@
                 android:id="@+id/etCcConfirm"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:hint="Confirm Password"
+                android:hint="@string/confirm_password"
                 android:inputType="textPassword"
                 android:textColor="#222222"
                 android:textColorHint="@color/auth_muted"
@@ -260,7 +260,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="28dp"
             android:backgroundTint="@color/auth_red"
-            android:text="Request Command Center account"
+            android:text="@string/request_command_center_account"
             android:textAllCaps="false"
             android:textColor="@android:color/white"
             android:textSize="14sp"
@@ -274,7 +274,7 @@
             android:layout_gravity="center_horizontal"
             android:layout_marginTop="18dp"
             android:padding="8dp"
-            android:text="Already have one? Sign in"
+            android:text="@string/already_have_one_sign"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
     </LinearLayout>

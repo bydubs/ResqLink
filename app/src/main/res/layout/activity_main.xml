@@ -34,7 +34,7 @@
             android:layout_height="38dp"
             android:layout_marginStart="13dp"
             android:background="@drawable/bg_home_avatar"
-            android:contentDescription="Profile"
+            android:contentDescription="@string/profile"
             android:padding="7dp"
             android:src="@drawable/ic_profile"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -48,7 +48,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="11dp"
             android:letterSpacing="0.18"
-            android:text="RESQLINK MEMBER"
+            android:text="@string/resqlink_member"
             android:textColor="@color/home_muted"
             android:textSize="10sp"
             android:textStyle="bold"
@@ -65,7 +65,7 @@
             android:layout_marginEnd="8dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:text="Hi"
+            android:text="@string/hi"
             android:textColor="@color/white"
             android:textSize="24sp"
             android:textStyle="bold"
@@ -80,7 +80,7 @@
             android:layout_height="29dp"
             android:layout_marginEnd="18dp"
             android:background="@drawable/bg_home_gear"
-            android:contentDescription="Settings"
+            android:contentDescription="@string/settings"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent">
@@ -102,7 +102,7 @@
         android:layout_marginEnd="16dp"
         android:layout_marginBottom="240dp"
         android:background="@drawable/bg_my_location"
-        android:contentDescription="Go to my location"
+        android:contentDescription="@string/go_to_my_location"
         android:elevation="4dp"
         android:padding="12dp"
         android:src="@drawable/ic_my_location"
@@ -112,6 +112,7 @@
     <!-- Not in the Figma frame: the Hotlines tile and place line this screen's code still fills in. Hidden. -->
     <LinearLayout
         android:id="@+id/legacyHome"
+        app:layout_constraintTop_toTopOf="parent"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="vertical"
@@ -206,7 +207,7 @@
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <LinearLayout
+        <LinearLayout android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
@@ -222,7 +223,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_home_sos"
                 android:clickable="true"
-                android:contentDescription="Send SOS"
+                android:contentDescription="@string/send_sos"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground">
 
@@ -244,7 +245,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
-                        android:text="SOS"
+                        android:text="@string/sos"
                         android:textColor="@color/white"
                         android:textSize="22sp"
                         android:textStyle="bold" />
@@ -260,7 +261,7 @@
                 android:layout_weight="1"
                 android:background="@drawable/bg_home_report"
                 android:clickable="true"
-                android:contentDescription="Report an incident"
+                android:contentDescription="@string/report_an_incident"
                 android:focusable="true"
                 android:foreground="?attr/selectableItemBackground">
 
@@ -281,7 +282,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
-                        android:text="Report"
+                        android:text="@string/report"
                         android:textColor="@color/white"
                         android:textSize="22sp"
                         android:textStyle="bold" />

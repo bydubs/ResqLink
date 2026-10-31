@@ -19,7 +19,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="27dp"
             android:letterSpacing="0.18"
-            android:text="RESQLINK"
+            android:text="@string/resqlink"
             android:textColor="@color/home_muted"
             android:textSize="10sp"
             android:textStyle="bold"
@@ -33,7 +33,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginStart="27dp"
-            android:text="Report Incident"
+            android:text="@string/report_incident"
             android:textColor="@android:color/white"
             android:textSize="24sp"
             android:textStyle="bold"
@@ -48,7 +48,7 @@
             android:layout_marginTop="22dp"
             android:layout_marginEnd="24dp"
             android:background="@drawable/bg_user_back"
-            android:contentDescription="Back"
+            android:contentDescription="@string/back"
             android:padding="9dp"
             android:src="@drawable/ic_back"
             app:layout_constraintEnd_toEndOf="parent"
@@ -78,7 +78,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Name of victim"
+                android:text="@string/name_of_victim"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" android:layout_marginStart="4dp" />
@@ -91,7 +91,7 @@
                 android:layout_marginTop="8dp"
                 android:autofillHints="name"
                 android:background="@drawable/bg_report_field"
-                android:hint="Full name"
+                android:hint="@string/full_name"
                 android:inputType="textPersonName"
                 android:maxLength="100"
                 android:paddingHorizontal="12dp"
@@ -107,7 +107,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="What do you need?"
+                android:text="@string/what_do_you_need"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" android:layout_marginStart="4dp" />
@@ -117,7 +117,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="end"
                     android:layout_marginEnd="4dp"
-                    android:text="Required"
+                    android:text="@string/required"
                     android:textColor="@color/user_label"
                     android:textSize="11sp" />
             </FrameLayout>
@@ -141,7 +141,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Where and when"
+                android:text="@string/where_and_when"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" android:layout_marginStart="4dp"
@@ -181,10 +181,10 @@
                     android:layout_width="wrap_content"
                     android:layout_height="match_parent"
                     android:background="?attr/selectableItemBackground"
-                    android:contentDescription="Pin the incident on the map"
+                    android:contentDescription="@string/pin_the_incident_on"
                     android:gravity="center"
                     android:paddingStart="10dp"
-                    android:text="GPS"
+                    android:text="@string/gps"
                     android:textColor="#C21111"
                     android:textSize="13sp"
                     android:textStyle="bold" />
@@ -226,7 +226,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="What happened?"
+                android:text="@string/what_happened_2"
                 android:textColor="@android:color/black"
                 android:textSize="14sp"
                 android:textStyle="bold" android:layout_marginStart="4dp" />
@@ -236,7 +236,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="end"
                     android:layout_marginEnd="4dp"
-                    android:text="optional"
+                    android:text="@string/optional"
                     android:textColor="@color/user_label"
                     android:textSize="11sp" />
             </FrameLayout>
@@ -253,7 +253,7 @@
                     android:layout_height="wrap_content"
                     android:background="@drawable/bg_report_field"
                     android:gravity="top"
-                    android:hint="Briefly describe the situation"
+                    android:hint="@string/briefly_describe_the_situation"
                     android:inputType="textMultiLine|textCapSentences"
                     android:maxLength="500"
                     android:minHeight="86dp"
@@ -269,7 +269,7 @@
                     android:layout_height="wrap_content"
                     android:layout_gravity="bottom|end"
                     android:layout_margin="8dp"
-                    android:text="0/500"
+                    android:text="@string/t_0_500"
                     android:textColor="@color/user_label"
                     android:textSize="10sp" />
             </FrameLayout>
@@ -281,7 +281,7 @@
                 android:layout_height="48dp"
                 android:layout_marginHorizontal="4dp"
                 android:layout_marginTop="12dp"
-                android:text="Attach a photo (optional)"
+                android:text="@string/attach_a_photo_optional"
                 android:textAllCaps="false"
                 android:textColor="#B80000"
                 app:cornerRadius="12dp"
@@ -293,7 +293,7 @@
                 android:layout_height="160dp"
                 android:layout_marginHorizontal="4dp"
                 android:layout_marginTop="8dp"
-                android:contentDescription="Attached photo"
+                android:contentDescription="@string/attached_photo"
                 android:scaleType="centerCrop"
                 android:visibility="gone" />
 
@@ -304,7 +304,7 @@
                 android:layout_marginHorizontal="4dp"
                 android:layout_marginTop="24dp"
                 android:backgroundTint="#B80000"
-                android:text="Send report"
+                android:text="@string/send_report"
                 android:textAllCaps="false"
                 android:textColor="@android:color/white"
                 android:textSize="16sp"

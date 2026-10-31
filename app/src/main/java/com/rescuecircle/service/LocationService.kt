@@ -497,7 +497,7 @@ class LocationService : Service() {
             suspendCancellableCoroutine<Location?> { cont ->
                 val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
                 val listener = object : LocationListener {
-                    override fun onLocationChanged(location: Location) { if (cont.isActive) cont.resume(location) {} }
+                    override fun onLocationChanged(location: Location) { if (cont.isActive) cont.resumeWith(Result.success(location)) }
                     @Deprecated("Needed below API 29") override fun onStatusChanged(p: String?, s: Int, e: Bundle?) {}
                     override fun onProviderEnabled(p: String) {}
                     override fun onProviderDisabled(p: String) {}

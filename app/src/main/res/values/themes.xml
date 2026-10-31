@@ -39,38 +39,11 @@
     </style>
 
     <!-- Bottom Sheet Theme -->
-    <style name="BottomSheetTheme" parent="Theme.Material3.Light.BottomSheetDialog">
-        <item name="android:windowIsFloating">false</item>
-        <item name="bottomSheetStyle">@style/BottomSheetStyle</item>
-    </style>
 
-    <style name="BottomSheetStyle" parent="Widget.Material3.BottomSheet">
-        <item name="shapeAppearanceOverlay">@style/BottomSheetShapeAppearance</item>
-    </style>
 
-    <style name="BottomSheetShapeAppearance" parent="">
-        <item name="cornerFamily">rounded</item>
-        <item name="cornerSizeTopLeft">16dp</item>
-        <item name="cornerSizeTopRight">16dp</item>
-    </style>
 
-    <style name="CircleAppearance">
-        <item name="cornerSize">50%</item>
-    </style>
 
     <!-- The admin dashboard's header menu: navy with white text, like the rest of the dashboard -->
-    <style name="ThemeOverlay.RescueCircle.DashMenu" parent="">
-        <item name="popupMenuStyle">@style/Widget.RescueCircle.DashPopupMenu</item>
-        <item name="textAppearanceLargePopupMenu">@style/TextAppearance.RescueCircle.DashMenuItem</item>
-        <item name="textAppearanceSmallPopupMenu">@style/TextAppearance.RescueCircle.DashMenuItem</item>
-    </style>
 
-    <style name="Widget.RescueCircle.DashPopupMenu" parent="Widget.AppCompat.PopupMenu">
-        <item name="android:popupBackground">@drawable/bg_dash_menu</item>
-    </style>
 
-    <style name="TextAppearance.RescueCircle.DashMenuItem" parent="TextAppearance.AppCompat.Menu">
-        <item name="android:textColor">#FFFFFF</item>
-        <item name="android:textSize">15sp</item>
-    </style>
 </resources>

@@ -21,7 +21,7 @@
             android:id="@+id/ivAdminConfirmIllustration"
             android:layout_width="220dp"
             android:layout_height="220dp"
-            android:contentDescription="Confirm your email illustration"
+            android:contentDescription="@string/confirm_your_email_illustration"
             android:scaleType="fitCenter"
             android:src="@drawable/confirm_logo" />
 
@@ -31,7 +31,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
             android:gravity="center"
-            android:text="Confirm Your Email"
+            android:text="@string/confirm_your_email"
             android:textColor="@android:color/white"
             android:textSize="14sp" />
 
@@ -41,7 +41,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
             android:gravity="center"
-            android:text="We sent a verification link to your email."
+            android:text="@string/we_sent_a_verification"
             android:textColor="@color/auth_muted"
             android:textSize="12sp" />
 
@@ -61,7 +61,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="10dp"
             android:padding="8dp"
-            android:text="Resend in 1:00"
+            android:text="@string/resend_in_1_00"
             android:textColor="#E04545"
             android:textSize="12sp" />
 
@@ -71,7 +71,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="24dp"
             android:backgroundTint="@color/auth_red"
-            android:text="Proceed"
+            android:text="@string/proceed"
             android:textAllCaps="false"
             android:textColor="@android:color/white"
             android:textSize="14sp"

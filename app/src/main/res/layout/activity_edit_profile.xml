@@ -34,7 +34,7 @@
                 android:layout_width="48dp"
                 android:layout_height="48dp"
                 android:clickable="true"
-                android:contentDescription="Go back"
+                android:contentDescription="@string/go_back"
                 android:focusable="true"
                 app:cardBackgroundColor="@color/circle_gray"
                 app:cardCornerRadius="24dp"
@@ -54,7 +54,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:gravity="center"
-                android:text="Edit Profile"
+                android:text="@string/edit_profile_2"
                 android:textColor="@color/white"
                 android:textSize="18sp"
                 android:textStyle="bold" />
@@ -89,7 +89,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="PERSONAL INFORMATION"
+                android:text="@string/personal_information_2"
                 android:textColor="@color/gray_text"
                 android:textSize="11sp"
                 android:textStyle="bold"
@@ -119,7 +119,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="FULL NAME"
+                            android:text="@string/full_name_2"
                             android:textColor="@color/gray_text"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -128,7 +128,7 @@
                             android:id="@+id/etFullName"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:hint="Juan Dela Cruz"
+                            android:hint="@string/juan_dela_cruz"
                             android:textColorHint="#BBBBBB"
                             android:textSize="13sp"
                             android:textColor="#222222"
@@ -149,14 +149,14 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="vertical"
-                            android:paddingLeft="16dp"
-                            android:paddingRight="8dp"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="8dp"
                             android:paddingTop="12dp"
                             android:paddingBottom="4dp">
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="CONTACT NO."
+                                android:text="@string/contact_no"
                                 android:textColor="@color/gray_text"
                                 android:textSize="11sp"
                                 android:textStyle="bold"
@@ -165,7 +165,7 @@
                                 android:id="@+id/etContact"
                                 android:layout_width="match_parent"
                                 android:layout_height="48dp"
-                                android:hint="+63 ___"
+                                android:hint="@string/t_63"
                                 android:textColorHint="#BBBBBB"
                                 android:textSize="13sp"
                                 android:textColor="#222222"
@@ -179,14 +179,14 @@
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
                             android:orientation="vertical"
-                            android:paddingLeft="8dp"
-                            android:paddingRight="16dp"
+                            android:paddingStart="8dp"
+                            android:paddingEnd="16dp"
                             android:paddingTop="12dp"
                             android:paddingBottom="4dp">
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="OCCUPATION"
+                                android:text="@string/occupation_2"
                                 android:textColor="@color/gray_text"
                                 android:textSize="11sp"
                                 android:textStyle="bold"
@@ -195,7 +195,7 @@
                                 android:id="@+id/etOccupation"
                                 android:layout_width="match_parent"
                                 android:layout_height="48dp"
-                                android:hint="Your job title"
+                                android:hint="@string/your_job_title"
                                 android:textColorHint="#BBBBBB"
                                 android:textSize="13sp"
                                 android:textColor="#222222"
@@ -219,7 +219,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="COMPLETE ADDRESS"
+                            android:text="@string/complete_address_2"
                             android:textColor="@color/gray_text"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -228,7 +228,7 @@
                             android:id="@+id/etAddress"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:hint="Street, City, Province"
+                            android:hint="@string/street_city_province"
                             android:textColorHint="#BBBBBB"
                             android:textSize="13sp"
                             android:textColor="#222222"
@@ -244,7 +244,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="MEDICAL INFORMATION"
+                android:text="@string/medical_information"
                 android:textColor="@color/gray_text"
                 android:textSize="11sp"
                 android:textStyle="bold"
@@ -274,7 +274,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="BLOOD TYPE"
+                            android:text="@string/blood_type_2"
                             android:textColor="@color/gray_text"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -289,14 +289,14 @@
                                 android:layout_height="wrap_content"
                                 android:orientation="horizontal"
                                 android:gravity="center_vertical">
-                                <TextView android:id="@+id/btApos"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="A+"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
-                                <TextView android:id="@+id/btAneg"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="A-"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
-                                <TextView android:id="@+id/btBpos"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="B+"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
-                                <TextView android:id="@+id/btBneg"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="B-"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
-                                <TextView android:id="@+id/btOpos"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="O+"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
-                                <TextView android:id="@+id/btOneg"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="O-"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
-                                <TextView android:id="@+id/btABpos" android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="AB+" android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
-                                <TextView android:id="@+id/btABneg" android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="AB-" android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray"/>
+                                <TextView android:id="@+id/btApos"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="@string/a"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
+                                <TextView android:id="@+id/btAneg"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="@string/a_2"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
+                                <TextView android:id="@+id/btBpos"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="@string/b"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
+                                <TextView android:id="@+id/btBneg"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="@string/b_2"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
+                                <TextView android:id="@+id/btOpos"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="@string/o"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
+                                <TextView android:id="@+id/btOneg"  android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="@string/o_2"  android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
+                                <TextView android:id="@+id/btABpos" android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="@string/ab" android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray" android:layout_marginEnd="6dp"/>
+                                <TextView android:id="@+id/btABneg" android:layout_width="wrap_content" android:layout_height="36dp" android:gravity="center" android:text="@string/ab_2" android:textSize="12sp" android:textColor="#555555" android:paddingLeft="12dp" android:paddingRight="12dp" android:background="@color/card_light_gray"/>
                             </LinearLayout>
                         </HorizontalScrollView>
                     </LinearLayout>
@@ -315,7 +315,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="ALLERGIES"
+                            android:text="@string/allergies_2"
                             android:textColor="@color/gray_text"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -324,7 +324,7 @@
                             android:id="@+id/etAllergies"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:hint="e.g. Penicillin, Peanuts..."
+                            android:hint="@string/e_g_penicillin_peanuts"
                             android:textColorHint="#BBBBBB"
                             android:textSize="13sp"
                             android:textColor="#222222"
@@ -340,7 +340,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="EMERGENCY CONTACT"
+                android:text="@string/emergency_contact_3"
                 android:textColor="@color/gray_text"
                 android:textSize="11sp"
                 android:textStyle="bold"
@@ -362,14 +362,14 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
-                        android:paddingLeft="16dp"
-                        android:paddingRight="8dp"
+                        android:paddingStart="16dp"
+                        android:paddingEnd="8dp"
                         android:paddingTop="12dp"
                         android:paddingBottom="4dp">
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="NAME"
+                            android:text="@string/name"
                             android:textColor="@color/gray_text"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -378,7 +378,7 @@
                             android:id="@+id/etEmergencyName"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:hint="Contact name"
+                            android:hint="@string/contact_name"
                             android:textColorHint="#BBBBBB"
                             android:textSize="13sp"
                             android:textColor="#222222"
@@ -392,14 +392,14 @@
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
                         android:orientation="vertical"
-                        android:paddingLeft="8dp"
-                        android:paddingRight="16dp"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="16dp"
                         android:paddingTop="12dp"
                         android:paddingBottom="4dp">
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="NUMBER"
+                            android:text="@string/number"
                             android:textColor="@color/gray_text"
                             android:textSize="11sp"
                             android:textStyle="bold"
@@ -408,7 +408,7 @@
                             android:id="@+id/etEmergencyNumber"
                             android:layout_width="match_parent"
                             android:layout_height="48dp"
-                            android:hint="+63 ___"
+                            android:hint="@string/t_63"
                             android:textColorHint="#BBBBBB"
                             android:textSize="13sp"
                             android:textColor="#222222"
@@ -440,7 +440,7 @@
             android:layout_width="match_parent"
             android:layout_height="56dp"
             android:backgroundTint="@color/bg_dark"
-            android:text="Save Changes"
+            android:text="@string/save_changes"
             android:textAllCaps="false"
             android:textColor="@color/white"
             android:textSize="14sp"

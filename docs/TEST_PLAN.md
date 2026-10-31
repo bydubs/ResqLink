@@ -237,7 +237,7 @@ Log defects as GitHub issues with the commit hash, device and API level, steps, 
 2. Test `firestore.rules` and the three `Firestore...Repository` classes against the Firebase emulator, so the SEC-05 to SEC-11 cases run automatically.
 3. Add a few Espresso tests for login, report submission and SOS.
 4. Add JaCoCo coverage and set a target for `model` and `utils`.
-5. Fix the lint errors and make lint a required CI step.
+5. ~~Fix the lint errors.~~ Done on 2026-10-31 (0 errors). Still open: make lint a required CI step.
 6. Move the refactored screens (`AdminTrackingActivity` at about 800 lines) toward ViewModels so more of their logic can be unit-tested.
 
 ## 11. Test run record

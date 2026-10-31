@@ -12,7 +12,7 @@
         android:background="@drawable/bg_cca_reports"
         android:orientation="vertical">
 
-        <LinearLayout
+        <LinearLayout android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="bottom"
@@ -34,7 +34,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/arya"
-                android:text="Incident archive"
+                android:text="@string/incident_archive"
                 android:textColor="#AAB0BB"
                 android:textSize="12sp" />
 
@@ -43,7 +43,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:fontFamily="@font/arya"
-                android:text="Reports"
+                android:text="@string/reports"
                 android:textColor="#F2F3F5"
                 android:textSize="28sp" />
         </LinearLayout>
@@ -56,7 +56,7 @@
             android:layout_height="44dp"
             android:layout_marginStart="10dp"
             android:background="@drawable/bg_cca_menu"
-            android:contentDescription="Menu">
+            android:contentDescription="@string/menu">
 
             <ImageView
                 android:layout_width="20dp"

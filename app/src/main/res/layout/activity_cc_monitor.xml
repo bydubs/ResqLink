@@ -12,7 +12,7 @@
         android:background="@drawable/bg_ccb_screen"
         android:orientation="vertical">
 
-        <LinearLayout
+        <LinearLayout android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:gravity="bottom"
@@ -35,7 +35,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="@font/arya"
                     android:letterSpacing="0.18"
-                    android:text="TAGUIG AND PATEROS"
+                    android:text="@string/taguig_and_pateros"
                     android:textColor="@color/ccb_muted"
                     android:textSize="11sp" />
 
@@ -44,7 +44,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:fontFamily="@font/arya"
-                    android:text="Live Monitor"
+                    android:text="@string/live_monitor"
                     android:textColor="@color/ccb_text"
                     android:textSize="26sp" />
 
@@ -66,7 +66,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:fontFamily="@font/arya"
-                    android:text="Updated just now"
+                    android:text="@string/updated_just_now"
                     android:textColor="@color/ccb_muted"
                     android:textSize="12sp" />
             </LinearLayout>
@@ -80,7 +80,7 @@
             android:layout_height="44dp"
             android:layout_marginStart="10dp"
             android:background="@drawable/bg_cca_menu"
-            android:contentDescription="Menu">
+            android:contentDescription="@string/menu">
 
             <ImageView
                 android:layout_width="20dp"
@@ -108,7 +108,7 @@
                 android:fontFamily="@font/arya"
                 android:gravity="center"
                 android:paddingHorizontal="16dp"
-                android:text="All 0"
+                android:text="@string/all_0"
                 android:textColor="@color/ccb_text"
                 android:textSize="14sp" />
 
@@ -121,7 +121,7 @@
                 android:fontFamily="@font/arya"
                 android:gravity="center"
                 android:paddingHorizontal="16dp"
-                android:text="SOS 0"
+                android:text="@string/sos_0"
                 android:textColor="@color/ccb_text"
                 android:textSize="14sp" />
 
@@ -134,7 +134,7 @@
                 android:fontFamily="@font/arya"
                 android:gravity="center"
                 android:paddingHorizontal="16dp"
-                android:text="Incident 0"
+                android:text="@string/incident_0"
                 android:textColor="@color/ccb_text"
                 android:textSize="14sp" />
 
@@ -177,7 +177,7 @@
                 android:layout_marginStart="5dp"
                 android:layout_marginEnd="12dp"
                 android:fontFamily="@font/arya"
-                android:text="SOS"
+                android:text="@string/sos"
                 android:textColor="@color/ccb_text"
                 android:textSize="11sp" />
 
@@ -192,7 +192,7 @@
                 android:layout_marginStart="5dp"
                 android:layout_marginEnd="12dp"
                 android:fontFamily="@font/arya"
-                android:text="Incident"
+                android:text="@string/incident"
                 android:textColor="@color/ccb_text"
                 android:textSize="11sp" />
 
@@ -207,7 +207,7 @@
                 android:layout_marginStart="5dp"
                 android:layout_marginEnd="0dp"
                 android:fontFamily="@font/arya"
-                android:text="Barangay hall"
+                android:text="@string/barangay_hall"
                 android:textColor="@color/ccb_text"
                 android:textSize="11sp" />
 
@@ -230,7 +230,7 @@
                 android:layout_weight="1"
                 android:fontFamily="@font/arya"
                 android:letterSpacing="0.115"
-                android:text="ACTIVE CASES"
+                android:text="@string/active_cases"
                 android:textColor="@color/ccb_muted"
                 android:textSize="13sp" />
 
@@ -238,7 +238,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/arya"
-                android:text="Sorted by urgency"
+                android:text="@string/sorted_by_urgency"
                 android:textColor="@color/ccb_muted"
                 android:textSize="13sp" />
         </LinearLayout>

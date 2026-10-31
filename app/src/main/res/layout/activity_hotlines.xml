@@ -13,7 +13,7 @@
         android:layout_marginTop="22dp"
         android:layout_marginEnd="24dp"
         android:background="@drawable/bg_user_back"
-        android:contentDescription="Back"
+        android:contentDescription="@string/back"
         android:padding="9dp"
         android:src="@drawable/ic_back"
         app:layout_constraintEnd_toEndOf="parent"
@@ -42,7 +42,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:lineSpacingExtra="0dp"
-                android:text="Emergency\nContact Numbers"
+                android:text="@string/emergency_ncontact_numbers"
                 android:textColor="@android:color/white"
                 android:textSize="28sp"
                 android:textStyle="bold" />
@@ -51,7 +51,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
-                android:text="Philippines — tap a number to call"
+                android:text="@string/philippines_tap_a_number"
                 android:textColor="@color/auth_muted"
                 android:textSize="12sp" />
 
@@ -69,7 +69,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="National Emergency (All Services)"
+                    android:text="@string/national_emergency_all_services"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
 
@@ -77,7 +77,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="911 (And for NCR: (02) 925-9111, (02) 928-7281)"
+                    android:text="@string/t_911_and_for_ncr"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
             </LinearLayout>
@@ -96,7 +96,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="Police / Law Enforcement (Philippine National Police)"
+                    android:text="@string/police_law_enforcement_philippine"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
 
@@ -104,7 +104,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="117 or (02) 722-0650, +63917-847-5757"
+                    android:text="@string/t_117_or_02_722"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
             </LinearLayout>
@@ -123,7 +123,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="Fire &amp; Rescue (Bureau of Fire Protection)"
+                    android:text="@string/fire_rescue_bureau_of"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
 
@@ -131,7 +131,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="(02) 426-0219, (02) 426-0246"
+                    android:text="@string/t_02_426_0219_02"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
             </LinearLayout>
@@ -150,7 +150,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="Disaster / Natural Hazards (National Disaster Risk Reduction and Management Council &amp; Regional Offices)"
+                    android:text="@string/disaster_natural_hazards_national"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
 
@@ -158,7 +158,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="(02) 8911-1406, (02) 8912-2665, (02) 421-1918"
+                    android:text="@string/t_02_8911_1406_02"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
             </LinearLayout>
@@ -177,7 +177,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="Humanitarian / First Aid (Philippine Red Cross)"
+                    android:text="@string/humanitarian_first_aid_philippine"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
 
@@ -185,7 +185,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="143 or (02) 527-0000 / (02) 8527-8385-95"
+                    android:text="@string/t_143_or_02_527"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
             </LinearLayout>
@@ -204,7 +204,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="Mental Health / Crisis (NCMH)"
+                    android:text="@string/mental_health_crisis_ncmh"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
 
@@ -212,7 +212,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:lineSpacingExtra="2dp"
-                    android:text="1800-1888-1553"
+                    android:text="@string/t_1800_1888_1553"
                     android:textColor="@android:color/white"
                     android:textSize="15sp" />
             </LinearLayout>

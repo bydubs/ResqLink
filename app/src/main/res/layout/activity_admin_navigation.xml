@@ -34,7 +34,7 @@
             android:id="@+id/tvNavInstruction"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Navigating to Incident..."
+            android:text="@string/navigating_to_incident"
             android:textColor="#FFFFFF"
             android:textSize="20sp"
             android:textStyle="bold"/>
@@ -44,7 +44,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:text="Loading address..."
+            android:text="@string/loading_address"
             android:textColor="#B8BEC9"
             android:textSize="13sp"/>
 
@@ -72,6 +72,7 @@
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
+            android:contentDescription="@null"
             android:src="@drawable/ic_map"
             app:tint="#FF1744"
             android:layout_marginBottom="4dp"/>
@@ -80,7 +81,7 @@
             android:id="@+id/tvDistanceValue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="—"
+            android:text="@string/text"
             android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold"
@@ -90,7 +91,7 @@
             android:id="@+id/tvDistanceUnit"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="km"
+            android:text="@string/km"
             android:textColor="#BBBBBB"
             android:textSize="11sp"
             android:gravity="center"/>
@@ -106,6 +107,7 @@
         <ImageView
             android:layout_width="20dp"
             android:layout_height="20dp"
+            android:contentDescription="@null"
             android:src="@drawable/ic_bell"
             app:tint="#D99A0B"
             android:layout_marginBottom="4dp"/>
@@ -114,7 +116,7 @@
             android:id="@+id/tvEtaValue"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="—"
+            android:text="@string/text"
             android:textColor="#FFFFFF"
             android:textSize="16sp"
             android:textStyle="bold"
@@ -123,7 +125,7 @@
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="ETA"
+            android:text="@string/eta"
             android:textColor="#BBBBBB"
             android:textSize="11sp"
             android:gravity="center"/>
@@ -148,7 +150,7 @@
             android:id="@+id/tvNavStatus"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="Responding to incident..."
+            android:text="@string/responding_to_incident"
             android:background="@drawable/bg_nav_status"
             android:paddingHorizontal="12dp"
             android:paddingVertical="6dp"
@@ -168,7 +170,7 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:layout_marginEnd="8dp"
-                android:text="Close"
+                android:text="@string/close"
                 android:textColor="#FFFFFF"
                 android:backgroundTint="#3C414A"
                 android:textAllCaps="false"
@@ -179,7 +181,7 @@
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
                 android:layout_weight="1"
-                android:text="Mark as Done"
+                android:text="@string/mark_as_done"
                 android:textColor="#FFFFFF"
                 android:backgroundTint="#1B9E4B"
                 android:textAllCaps="false"

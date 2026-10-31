@@ -50,7 +50,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="0dp"
             android:backgroundTint="@color/auth_red"
-            android:text="Lets Explore"
+            android:text="@string/lets_explore"
             android:textAllCaps="false"
             android:textColor="@android:color/white"
             android:textSize="14sp"

@@ -13,7 +13,7 @@
         android:layout_marginTop="22dp"
         android:layout_marginEnd="24dp"
         android:background="@drawable/bg_user_back"
-        android:contentDescription="Back"
+        android:contentDescription="@string/back"
         android:padding="9dp"
         android:src="@drawable/ic_back"
         app:layout_constraintEnd_toEndOf="parent"
@@ -41,7 +41,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="About"
+                android:text="@string/about"
                 android:textColor="@android:color/white"
                 android:textSize="28sp"
                 android:textStyle="bold" />
@@ -52,7 +52,7 @@
                 android:layout_marginTop="14dp"
                 android:justificationMode="inter_word"
                 android:lineSpacingExtra="6dp"
-                android:text="ResQLink intelligently fuses data from multiple sources: GPS satellites, nearby Wi-Fi access points, cell tower signals, and data connections to determine your position faster and with higher accuracy than GPS alone. When GPS signal is weak indoors or in urban canyons, the app uses Wi-Fi and cellular signals to improve location estimates. This hybrid approach helps responders find you quickly, even in challenging environments."
+                android:text="@string/resqlink_intelligently_fuses_data"
                 android:textColor="@color/auth_muted"
                 android:textSize="13sp" />
 
@@ -60,7 +60,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="44dp"
-                android:text="Permission"
+                android:text="@string/permission"
                 android:textColor="@android:color/white"
                 android:textSize="28sp"
                 android:textStyle="bold" />
@@ -70,7 +70,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
                 android:lineSpacingExtra="6dp"
-                android:text="ResQLink needs access to your location to share your position with responders during emergencies. Please allow Location access for real-time tracking when you request help."
+                android:text="@string/resqlink_needs_access_to"
                 android:textColor="@color/auth_muted"
                 android:textSize="13sp" />
 
@@ -96,7 +96,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="6dp"
-                    android:text="Terms and Agreement"
+                    android:text="@string/terms_and_agreement"
                     android:textColor="@android:color/white"
                     android:textSize="13sp" />
             </LinearLayout>

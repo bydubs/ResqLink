@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The Command Center's bottom bar (Monitor / Live map / Reports), exactly as in the design; CcNav.bind colours and wires it -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout android:baselineAligned="false" xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="horizontal"
@@ -33,7 +33,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:fontFamily="@font/arya"
-            android:text="Monitor"
+            android:text="@string/monitor"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -61,7 +61,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:fontFamily="@font/arya"
-            android:text="Live map"
+            android:text="@string/live_map_2"
             android:textSize="12sp" />
     </LinearLayout>
 
@@ -89,7 +89,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:fontFamily="@font/arya"
-            android:text="Reports"
+            android:text="@string/reports"
             android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>

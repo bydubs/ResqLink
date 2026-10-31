@@ -29,7 +29,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginBottom="36dp"
-            android:text="ResQLink"
+            android:text="@string/app_name"
             android:textColor="@android:color/white"
             android:textSize="34sp"
             android:textStyle="bold" />
@@ -38,7 +38,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="0dp"
-            android:text="Email or Phone Number"
+            android:text="@string/email_or_phone_number"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
 
@@ -63,7 +63,7 @@
                 android:id="@+id/etEmail"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:hint="Enter your email"
+                android:hint="@string/enter_your_email"
                 android:inputType="textEmailAddress"
                 android:textColor="#222222"
                 android:textColorHint="@color/auth_muted"
@@ -74,7 +74,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="16dp"
-            android:text="Password"
+            android:text="@string/password"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
 
@@ -101,7 +101,7 @@
                 android:id="@+id/etPassword"
                 android:layout_width="match_parent"
                 android:layout_height="52dp"
-                android:hint="Enter your password"
+                android:hint="@string/enter_your_password"
                 android:inputType="textPassword"
                 android:textColor="#222222"
                 android:textColorHint="@color/auth_muted"
@@ -121,7 +121,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:buttonTint="@color/auth_red"
-                android:text="Keep me signed in"
+                android:text="@string/keep_me_signed_in"
                 android:textColor="@color/auth_muted"
                 android:textSize="11sp" />
 
@@ -130,7 +130,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:padding="6dp"
-                android:text="Forgot password"
+                android:text="@string/forgot_password"
                 android:textColor="#E04545"
                 android:textSize="11sp" />
         </LinearLayout>
@@ -141,7 +141,7 @@
             android:layout_height="52dp"
             android:layout_marginTop="16dp"
             android:backgroundTint="@color/auth_red"
-            android:text="Sign in"
+            android:text="@string/sign_in"
             android:textAllCaps="false"
             android:textColor="@android:color/white"
             android:textSize="14sp"
@@ -154,7 +154,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="28dp"
             android:padding="8dp"
-            android:text="Don't have an account? Sign up"
+            android:text="@string/don_t_have_an"
             android:textColor="@android:color/white"
             android:textSize="12sp" />
 

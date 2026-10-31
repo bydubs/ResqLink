@@ -5,8 +5,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
-        xmlns:app="http://schemas.android.com/apk/res-auto"
+    <androidx.constraintlayout.widget.ConstraintLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@color/dash_bg">
@@ -43,7 +42,7 @@
                     android:paddingBottom="24dp">
 
                     <!-- Top Row: greeting and badge on the left, bell and menu on the right -->
-                    <LinearLayout
+                    <LinearLayout android:baselineAligned="false"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:clipChildren="false"
@@ -66,7 +65,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:letterSpacing="0.18"
-                                android:text="EMERGENCY OPERATIONS"
+                                android:text="@string/emergency_operations"
                                 android:textColor="@color/dash_muted"
                                 android:textSize="10sp" />
 
@@ -81,7 +80,7 @@
                                 android:paddingTop="1dp"
                                 android:paddingEnd="6dp"
                                 android:paddingBottom="1dp"
-                                android:text="BFP"
+                                android:text="@string/bfp"
                                 android:textColor="#FFFFFF"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -94,7 +93,7 @@
                             android:layout_marginTop="2dp"
                             android:ellipsize="end"
                             android:maxLines="2"
-                            android:text="Good morning,\nAdmin"
+                            android:text="@string/good_morning_nadmin"
                             android:textColor="#FFFFFF"
                             android:textSize="24sp" />
 
@@ -107,7 +106,7 @@
                             android:layout_width="40dp"
                             android:layout_height="40dp"
                             android:background="@drawable/bg_cca_bell"
-                            android:contentDescription="Active requests">
+                            android:contentDescription="@string/active_requests">
 
                             <ImageView
                                 android:layout_width="18dp"
@@ -137,7 +136,7 @@
                             android:layout_marginStart="10dp"
                             android:layout_marginBottom="18dp"
                             android:background="@drawable/bg_cca_menu"
-                            android:contentDescription="Menu">
+                            android:contentDescription="@string/menu">
 
                             <ImageView
                                 android:layout_width="18dp"
@@ -220,7 +219,7 @@
                                     android:layout_marginStart="6dp"
 
 
-                                    android:text="Urgent"
+                                    android:text="@string/urgent"
 
 
                                     android:textColor="@color/dash_muted"
@@ -239,7 +238,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:includeFontPadding="false"
-                                android:text="00"
+                                android:text="@string/t_00"
                                 android:textColor="#FFFFFF"
                                 android:layout_marginTop="2dp"
                             android:textSize="28sp" />
@@ -296,7 +295,7 @@
                                     android:layout_marginStart="6dp"
 
 
-                                    android:text="Active"
+                                    android:text="@string/active"
 
 
                                     android:textColor="@color/dash_muted"
@@ -315,7 +314,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:includeFontPadding="false"
-                                android:text="00"
+                                android:text="@string/t_00"
                                 android:textColor="#FFFFFF"
                                 android:layout_marginTop="2dp"
                             android:textSize="28sp" />
@@ -373,7 +372,7 @@
                                     android:layout_marginStart="6dp"
 
 
-                                    android:text="Closed"
+                                    android:text="@string/closed"
 
 
                                     android:textColor="@color/dash_muted"
@@ -392,7 +391,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:includeFontPadding="false"
-                                android:text="00"
+                                android:text="@string/t_00"
                                 android:textColor="#FFFFFF"
                                 android:layout_marginTop="2dp"
                             android:textSize="28sp" />
@@ -416,7 +415,7 @@
                             android:layout_weight="1"
                             android:background="@drawable/bg_segment_selected"
                             android:gravity="center"
-                            android:text="SOS report"
+                            android:text="@string/sos_report"
                             android:textColor="#FFFFFF"
                             android:textSize="16sp" />
                         <TextView
@@ -426,7 +425,7 @@
                             android:layout_weight="1"
                             android:background="@android:color/transparent"
                             android:gravity="center"
-                            android:text="Incident report"
+                            android:text="@string/incident_report"
                             android:textColor="#000000"
                             android:textSize="16sp" />
                     </LinearLayout>
@@ -450,7 +449,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="0 SOS requests"
+                                android:text="@string/t_0_sos_requests"
                                 android:textColor="@color/dash_muted"
                                 android:textSize="14sp" />
 
@@ -458,7 +457,7 @@
                                 android:id="@+id/tvSeeAllSos"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="View all"
+                                android:text="@string/view_all"
                                 android:textColor="#D70404"
                                 android:textSize="14sp" />
                         </LinearLayout>
@@ -500,7 +499,7 @@
                             android:layout_marginBottom="10dp"
                             android:gravity="center"
                             android:padding="10dp"
-                            android:text="No active SOS requests"
+                            android:text="@string/no_active_sos_requests"
                             android:textColor="@color/dash_muted"
                             android:textSize="14sp"
                             android:visibility="visible" />
@@ -526,7 +525,7 @@
                                 android:layout_width="0dp"
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:text="0 incident reports"
+                                android:text="@string/t_0_incident_reports"
                                 android:textColor="@color/dash_muted"
                                 android:textSize="14sp" />
 
@@ -534,7 +533,7 @@
                                 android:id="@+id/tvSeeAll"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="View all"
+                                android:text="@string/view_all"
                                 android:textColor="#D70404"
                                 android:textSize="14sp" />
                         </LinearLayout>
@@ -576,7 +575,7 @@
                             android:layout_marginBottom="10dp"
                             android:gravity="center"
                             android:padding="10dp"
-                            android:text="No active incidents"
+                            android:text="@string/no_active_incidents"
                             android:textColor="@color/dash_muted"
                             android:textSize="14sp" />
                     </LinearLayout>
@@ -599,7 +598,7 @@
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_weight="1"
-                            android:text="LIVE MAP"
+                            android:text="@string/live_map"
                             android:textColor="@color/dash_text"
                             android:textSize="13sp"
                             android:textStyle="bold" />
@@ -608,7 +607,7 @@
                             android:id="@+id/tvExpandMap"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Expand"
+                            android:text="@string/expand"
                             android:textColor="@color/red_accent"
                             android:textSize="12sp" />
                     </LinearLayout>
@@ -655,7 +654,7 @@
                                     android:layout_height="wrap_content"
                                     android:layout_marginStart="6dp"
                                     android:layout_weight="1"
-                                    android:text="LIVE"
+                                    android:text="@string/live"
                                     android:textColor="#4CAF50"
                                     android:textSize="11sp"
                                     android:textStyle="bold" />

@@ -16,7 +16,7 @@
         android:layout_marginStart="24dp"
         android:fontFamily="@font/arya"
         android:letterSpacing="0.18"
-        android:text="EMERGENCY OPERATIONS"
+        android:text="@string/emergency_operations"
         android:textColor="#AAB0BB"
         android:textSize="11sp" />
 
@@ -27,7 +27,7 @@
         android:layout_marginTop="6dp"
         android:layout_marginBottom="20dp"
         android:fontFamily="@font/arya"
-        android:text="Menu"
+        android:text="@string/menu"
         android:textColor="#F2F3F5"
         android:textSize="26sp" />
 
@@ -56,7 +56,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
             android:fontFamily="@font/arya"
-            android:text="Home"
+            android:text="@string/home"
             android:textColor="#F2F3F5"
             android:textSize="17sp" />
     </LinearLayout>
@@ -86,7 +86,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
             android:fontFamily="@font/arya"
-            android:text="Statistics"
+            android:text="@string/statistics"
             android:textColor="#F2F3F5"
             android:textSize="17sp" />
     </LinearLayout>
@@ -116,7 +116,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
             android:fontFamily="@font/arya"
-            android:text="Settings"
+            android:text="@string/settings"
             android:textColor="#F2F3F5"
             android:textSize="17sp" />
     </LinearLayout>
@@ -146,7 +146,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
             android:fontFamily="@font/arya"
-            android:text="Paste SOS code"
+            android:text="@string/paste_sos_code"
             android:textColor="#F2F3F5"
             android:textSize="17sp" />
     </LinearLayout>
@@ -176,7 +176,7 @@
             android:layout_height="wrap_content"
             android:layout_marginStart="16dp"
             android:fontFamily="@font/arya"
-            android:text="Command Center"
+            android:text="@string/command_center"
             android:textColor="#F2F3F5"
             android:textSize="17sp" />
     </LinearLayout>

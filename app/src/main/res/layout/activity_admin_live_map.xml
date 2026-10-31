@@ -25,7 +25,7 @@
             android:id="@+id/btnLiveMapBack"
             android:layout_width="40dp"
             android:layout_height="40dp"
-            android:contentDescription="Back"
+            android:contentDescription="@string/back"
             android:padding="8dp"
             android:src="@drawable/ic_back" />
 
@@ -39,7 +39,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Live map"
+                android:text="@string/live_map_2"
                 android:textColor="#FFFFFF"
                 android:textSize="18sp" />
 
@@ -47,7 +47,7 @@
                 android:id="@+id/tvLiveMapCount"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Loading…"
+                android:text="@string/loading"
                 android:textColor="@color/dash_muted"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -79,7 +79,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="SOS"
+                android:text="@string/sos"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -101,7 +101,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Fire"
+                android:text="@string/fire"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -123,7 +123,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="8dp"
-                android:text="Other incident"
+                android:text="@string/other_incident"
                 android:textColor="#FFFFFF"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -137,7 +137,7 @@
         android:layout_gravity="bottom|end"
         android:layout_margin="12dp"
         android:background="@drawable/bg_dash_tile"
-        android:contentDescription="Show all incidents"
+        android:contentDescription="@string/show_all_incidents"
         android:padding="12dp"
         android:src="@drawable/ic_location" />
 </FrameLayout>

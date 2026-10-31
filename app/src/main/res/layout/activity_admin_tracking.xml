@@ -7,8 +7,7 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent">
 
-    <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-        xmlns:app="http://schemas.android.com/apk/res-auto"
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@drawable/bg_archive"
@@ -55,7 +54,7 @@
                             android:ellipsize="end"
                             android:letterSpacing="0.12"
                             android:maxLines="1"
-                            android:text="SELECTED: —"
+                            android:text="@string/selected"
                             android:textColor="@color/home_muted"
                             android:textSize="10sp"
                             android:textStyle="bold" />
@@ -64,7 +63,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
-                            android:text="Live Tracking"
+                            android:text="@string/live_tracking"
                             android:textColor="@android:color/white"
                             android:textSize="24sp"
                             android:textStyle="bold" />
@@ -75,7 +74,7 @@
                         android:layout_width="44dp"
                         android:layout_height="36dp"
                         android:background="@drawable/bg_user_back"
-                        android:contentDescription="Menu"
+                        android:contentDescription="@string/menu"
                         android:padding="9dp"
                         android:src="@drawable/ic_menu"
                         app:tint="@android:color/white" />
@@ -98,7 +97,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginBottom="8dp"
                         android:letterSpacing="0.12"
-                        android:text="ACTIVE INCIDENTS"
+                        android:text="@string/active_incidents"
                         android:textColor="@color/home_muted"
                         android:textSize="10sp"
                         android:textStyle="bold" />
@@ -127,7 +126,7 @@
                         android:layout_height="wrap_content"
                         android:gravity="center"
                         android:padding="20dp"
-                        android:text="No active incidents"
+                        android:text="@string/no_active_incidents"
                         android:textColor="@color/home_muted"
                         android:textSize="13sp"
                         android:visibility="gone" />
@@ -169,7 +168,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:letterSpacing="0.18"
-                                android:text="LIVE REQUEST"
+                                android:text="@string/live_request"
                                 android:textColor="#FF5A52"
                                 android:textSize="10sp"
                                 android:textStyle="bold" />
@@ -204,7 +203,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="10dp"
                         android:letterSpacing="0.18"
-                        android:text="CURRENT LOCATION"
+                        android:text="@string/current_location"
                         android:textColor="#B8BEC9"
                         android:textSize="10sp" />
 
@@ -213,7 +212,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="4dp"
-                        android:text="Fetching address…"
+                        android:text="@string/fetching_address"
                         android:textColor="@android:color/white"
                         android:textSize="13sp"
                         android:textStyle="bold" />
@@ -230,7 +229,7 @@
                     android:ellipsize="end"
                     android:letterSpacing="0"
                     android:maxLines="1"
-                    android:text="Respond"
+                    android:text="@string/respond"
                     android:textAllCaps="false"
                     android:textColor="@android:color/white"
                     android:textSize="16sp"
@@ -268,7 +267,7 @@
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
                             android:letterSpacing="0.08"
-                            android:text="RESPONDER ETA"
+                            android:text="@string/responder_eta"
                             android:textColor="#C9CFDB"
                             android:textSize="9sp" />
 
@@ -276,7 +275,7 @@
                             android:id="@+id/tvTrackEta"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="—"
+                            android:text="@string/text"
                             android:textColor="@android:color/white"
                             android:textSize="15sp"
                             android:textStyle="bold" />
@@ -289,7 +288,7 @@
                         android:layout_gravity="top|end"
                         android:layout_margin="10dp"
                         android:background="@drawable/bg_trk_round"
-                        android:contentDescription="Expand the map"
+                        android:contentDescription="@string/expand_the_map"
                         android:padding="10dp"
                         android:src="@drawable/ic_trk_expand"
                         app:tint="@android:color/white" />
@@ -302,7 +301,7 @@
                     android:layout_marginTop="58dp"
                     android:layout_marginEnd="10dp"
                     android:background="@drawable/bg_trk_round"
-                    android:contentDescription="Zoom in"
+                    android:contentDescription="@string/zoom_in"
                     android:padding="10dp"
                     android:src="@drawable/ic_trk_zoom_in"
                     android:visibility="gone"
@@ -316,7 +315,7 @@
                     android:layout_marginTop="104dp"
                     android:layout_marginEnd="10dp"
                     android:background="@drawable/bg_trk_round"
-                    android:contentDescription="Zoom out"
+                    android:contentDescription="@string/zoom_out"
                     android:padding="10dp"
                     android:src="@drawable/ic_trk_zoom_out"
                     android:visibility="gone"
@@ -330,7 +329,7 @@
                     android:layout_marginTop="150dp"
                     android:layout_marginEnd="10dp"
                     android:background="@drawable/bg_trk_round"
-                    android:contentDescription="Centre on my position"
+                    android:contentDescription="@string/centre_on_my_position"
                     android:padding="10dp"
                     android:src="@drawable/ic_my_location"
                     android:visibility="gone"
@@ -356,7 +355,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="LIVE"
+                            android:text="@string/live"
                             android:textColor="#4CAF50"
                             android:textSize="10sp"
                             android:textStyle="bold" />
@@ -380,7 +379,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginHorizontal="20dp"
                     android:padding="4dp"
-                    android:text="Directions"
+                    android:text="@string/directions"
                     android:background="@drawable/bg_trk_dir"
                     android:paddingHorizontal="14dp"
                     android:paddingVertical="8dp"
@@ -409,7 +408,7 @@
                         android:ellipsize="end"
                         android:letterSpacing="0"
                         android:maxLines="1"
-                        android:text="Main route"
+                        android:text="@string/main_route"
                         android:textAllCaps="false"
                         app:autoSizeMaxTextSize="13sp"
                         app:autoSizeMinTextSize="10sp"
@@ -425,7 +424,7 @@
                         android:ellipsize="end"
                         android:letterSpacing="0"
                         android:maxLines="1"
-                        android:text="Emergency route"
+                        android:text="@string/emergency_route"
                         android:textAllCaps="false"
                         android:textColor="#FF6D00"
                         app:autoSizeMaxTextSize="13sp"
@@ -488,13 +487,13 @@
                             android:layout_width="44dp"
                             android:layout_height="44dp"
                             android:background="@drawable/bg_trk_call"
-                            android:contentDescription="Call the reporter"
+                            android:contentDescription="@string/call_the_reporter"
                             android:padding="11dp"
                             android:src="@drawable/ic_sos_phone"
                             android:visibility="gone" />
                     </LinearLayout>
 
-                    <LinearLayout
+                    <LinearLayout android:baselineAligned="false"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="horizontal">
@@ -511,7 +510,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Distance"
+                            android:text="@string/distance"
                             android:textColor="@color/trk_muted"
                             android:textSize="11sp" />
 
@@ -522,7 +521,7 @@
                             android:layout_marginTop="2dp"
                             android:ellipsize="end"
                             android:maxLines="1"
-                            android:text="—"
+                            android:text="@string/text"
                             android:textColor="@android:color/white"
                             android:textSize="22sp"
                             android:textStyle="bold" />
@@ -540,7 +539,7 @@
                         <TextView
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Responder Unit"
+                            android:text="@string/responder_unit"
                             android:textColor="@color/trk_muted"
                             android:textSize="11sp" />
 
@@ -551,7 +550,7 @@
                             android:layout_marginTop="2dp"
                             android:ellipsize="end"
                             android:maxLines="1"
-                            android:text="—"
+                            android:text="@string/text"
                             android:textColor="@android:color/white"
                             android:textSize="22sp"
                             android:textStyle="bold" />

@@ -19,7 +19,7 @@
             android:layout_height="58dp"
             android:layout_marginStart="30dp"
             android:background="@drawable/bg_home_avatar"
-            android:contentDescription="Edit profile"
+            android:contentDescription="@string/edit_profile"
             android:padding="14dp"
             android:src="@drawable/ic_profile"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -67,7 +67,7 @@
             android:layout_marginTop="22dp"
             android:layout_marginEnd="24dp"
             android:background="@drawable/bg_user_back"
-            android:contentDescription="Back"
+            android:contentDescription="@string/back"
             android:padding="9dp"
             android:src="@drawable/ic_back"
             app:layout_constraintEnd_toEndOf="parent"
@@ -82,7 +82,7 @@
         android:layout_marginHorizontal="24dp"
         android:layout_marginBottom="16dp"
         android:gravity="center"
-        android:text="This information is protected under the Data Privacy Act of 2012."
+        android:text="@string/this_information_is_protected"
         android:textColor="@color/user_label"
         android:textSize="12sp"
         app:layout_constraintBottom_toBottomOf="parent"
@@ -110,7 +110,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Personal Information"
+                android:text="@string/personal_information"
                 android:textColor="@android:color/black"
                 android:textSize="22sp"
                 android:textStyle="bold" />
@@ -125,7 +125,7 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="Contact Number:"
+                android:layout_marginTop="14dp" android:text="@string/contact_number"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvContact"
@@ -136,7 +136,7 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="Complete Address:"
+                android:layout_marginTop="14dp" android:text="@string/complete_address"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvAddress"
@@ -147,7 +147,7 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="Email Address:"
+                android:layout_marginTop="14dp" android:text="@string/email_address"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvEmail"
@@ -158,7 +158,7 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="Age:"
+                android:layout_marginTop="14dp" android:text="@string/age"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvAge"
@@ -169,7 +169,7 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="Occupation:"
+                android:layout_marginTop="14dp" android:text="@string/occupation"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvOccupation"
@@ -180,7 +180,7 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="Blood Type:"
+                android:layout_marginTop="14dp" android:text="@string/blood_type"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvBloodType"
@@ -191,7 +191,7 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="Allergies:"
+                android:layout_marginTop="14dp" android:text="@string/allergies"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvAllergies"
@@ -202,7 +202,7 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="Emergency Contact:"
+                android:layout_marginTop="14dp" android:text="@string/emergency_contact"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvEmergencyContact"

@@ -47,7 +47,7 @@
                 android:layout_width="44dp"
                 android:layout_height="32dp"
                 android:background="@drawable/bg_user_back"
-                android:contentDescription="Close"
+                android:contentDescription="@string/close"
                 android:padding="8dp"
                 android:src="@drawable/ic_back"
                 app:tint="@android:color/white" />
@@ -55,7 +55,7 @@
 
         <ScrollView
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
+            android:layout_height="0dp"
             android:layout_weight="1"
             android:layout_marginTop="14dp"
             android:overScrollMode="never"
@@ -73,7 +73,7 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-            <LinearLayout
+            <LinearLayout android:baselineAligned="false"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="0dp"
@@ -89,7 +89,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
-                        android:text="VICTIM"
+                        android:text="@string/victim"
                         android:textColor="#8A93A8"
                         android:textSize="11sp" />
 
@@ -113,7 +113,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
-                        android:text="AGENCY"
+                        android:text="@string/agency"
                         android:textColor="#8A93A8"
                         android:textSize="11sp" />
 
@@ -129,7 +129,7 @@
 
             </LinearLayout>
 
-            <LinearLayout
+            <LinearLayout android:baselineAligned="false"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
@@ -145,7 +145,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
-                        android:text="REPORTED"
+                        android:text="@string/reported"
                         android:textColor="#8A93A8"
                         android:textSize="11sp" />
 
@@ -169,7 +169,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
-                        android:text="TIME ELAPSED"
+                        android:text="@string/time_elapsed"
                         android:textColor="#8A93A8"
                         android:textSize="11sp" />
 
@@ -185,7 +185,7 @@
 
             </LinearLayout>
 
-            <LinearLayout
+            <LinearLayout android:baselineAligned="false"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="14dp"
@@ -201,7 +201,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
-                        android:text="STATUS"
+                        android:text="@string/status"
                         android:textColor="#8A93A8"
                         android:textSize="11sp" />
 
@@ -225,7 +225,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:letterSpacing="0.08"
-                        android:text="VERIFIED"
+                        android:text="@string/verified"
                         android:textColor="#8A93A8"
                         android:textSize="11sp" />
 
@@ -268,7 +268,7 @@
                             android:layout_gravity="top|end"
                             android:layout_margin="8dp"
                             android:background="@drawable/bg_user_back"
-                            android:contentDescription="Track this report"
+                            android:contentDescription="@string/track_this_report"
                             android:padding="9dp"
                             android:src="@drawable/ic_my_location"
                             app:tint="@android:color/white" />
@@ -279,7 +279,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:layout_marginTop="10dp"
-                        android:text="Location"
+                        android:text="@string/location_2"
                         android:textColor="#8A93A8"
                         android:textSize="12sp" />
 
@@ -325,7 +325,7 @@
                         android:layout_width="match_parent"
                         android:layout_height="200dp"
                         android:layout_marginTop="12dp"
-                        android:contentDescription="Photo from the reporter"
+                        android:contentDescription="@string/photo_from_the_reporter"
                         android:scaleType="centerCrop"
                         android:visibility="gone" />
 
@@ -335,7 +335,7 @@
                         android:layout_marginStart="6dp"
                         android:layout_marginTop="12dp"
                         android:letterSpacing="0.08"
-                        android:text="WHAT HAPPENED"
+                        android:text="@string/what_happened"
                         android:textColor="#8A93A8"
                         android:textSize="11sp" />
 
@@ -355,7 +355,7 @@
                         android:layout_marginStart="6dp"
                         android:layout_marginTop="6dp"
                         android:letterSpacing="0.08"
-                        android:text="HISTORY"
+                        android:text="@string/history"
                         android:textColor="#8A93A8"
                         android:textSize="11sp" />
 

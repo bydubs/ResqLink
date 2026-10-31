@@ -31,7 +31,7 @@ object TravelTimes {
         }
 
         while (open.isNotEmpty() && wanted.isNotEmpty()) {
-            val (d, e) = open.poll()
+            val (d, e) = open.remove()
             if (settled[e]) continue
             settled[e] = true
             val node = graph.edgeTo[e]
@@ -81,7 +81,7 @@ object TravelTimes {
         graph.reverseEdge(source.edge)?.let { seed(it, 1.0 - source.fraction) }
 
         while (open.isNotEmpty()) {
-            val (d, e) = open.poll()
+            val (d, e) = open.remove()
             if (settled[e]) continue
             // Reaching a target part-way along an edge costs less than the whole edge, so a target
             // is final only once the sweep is a longest-edge past its best figure

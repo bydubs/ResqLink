@@ -115,6 +115,14 @@ Run once, fresh install, nothing remembered:
 - [ ] Press Back out of Navigation and Tracking mid-use: no crash, no stuck notification.
 - [ ] Leave Tracking open for a few minutes with an incident selected: no repeated toasts, GPS and battery behave.
 
+## 9b. After the code cleanup (2026-10-31)
+
+The cleanup moved layout text into `strings.xml` and deleted unused resources, so look for missing text, wrong line breaks or blank views. Compared against the previous build on a user, a Command Center and an admin phone, everything matched. Not yet checked:
+
+- [ ] Select Department, and the admin Profile, Change Password and Offline Map pages.
+- [ ] Live Monitor with a live incident, and assigning or responding to a request.
+- [ ] A list with several real rows (the padding and alignment edits touched list layouts).
+
 ## 10. Security quick checks (after publishing the rules)
 
 Use the Firebase **Rules Playground** (see `docs/SECURITY_REVIEW.md`):

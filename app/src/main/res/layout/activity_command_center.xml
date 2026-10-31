@@ -12,7 +12,7 @@
     android:background="#D9DADD"
     android:orientation="vertical">
 
-    <LinearLayout
+    <LinearLayout android:baselineAligned="false"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:clipChildren="false"
@@ -37,7 +37,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="@font/arya"
                 android:letterSpacing="0.18"
-                android:text="EMERGENCY OPERATIONS"
+                android:text="@string/emergency_operations"
                 android:textColor="#AAB0BB"
                 android:textSize="11sp" />
 
@@ -46,7 +46,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="6dp"
                 android:fontFamily="@font/arya"
-                android:text="Command Center"
+                android:text="@string/command_center"
                 android:textColor="#F2F3F5"
                 android:textSize="26sp" />
         </LinearLayout>
@@ -58,7 +58,7 @@
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:background="@drawable/bg_cca_bell"
-            android:contentDescription="Notifications">
+            android:contentDescription="@string/notifications_2">
 
             <ImageView
                 android:layout_width="20dp"
@@ -87,7 +87,7 @@
             android:layout_height="44dp"
             android:layout_marginStart="10dp"
             android:background="@drawable/bg_cca_menu"
-            android:contentDescription="Menu">
+            android:contentDescription="@string/menu">
 
             <ImageView
                 android:layout_width="20dp"
@@ -107,7 +107,7 @@
         android:paddingHorizontal="14dp"
         android:paddingTop="14dp">
 
-        <LinearLayout
+        <LinearLayout android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="horizontal">
@@ -139,7 +139,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/arya"
-                        android:text="Urgent"
+                        android:text="@string/urgent"
                         android:textColor="#F2F3F5"
                         android:textSize="13sp" />
 
@@ -149,7 +149,7 @@
                         android:layout_weight="1"
                         android:fontFamily="@font/arya"
                         android:gravity="end"
-                        android:text="Today"
+                        android:text="@string/today"
                         android:textColor="#AAB0BB"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -160,7 +160,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:fontFamily="@font/arya"
-                    android:text="00"
+                    android:text="@string/t_00"
                     android:textColor="#F2F3F5"
                     android:textSize="28sp" />
 
@@ -193,7 +193,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/arya"
-                        android:text="Active"
+                        android:text="@string/active"
                         android:textColor="#F2F3F5"
                         android:textSize="13sp" />
 
@@ -203,7 +203,7 @@
                         android:layout_weight="1"
                         android:fontFamily="@font/arya"
                         android:gravity="end"
-                        android:text="Today"
+                        android:text="@string/today"
                         android:textColor="#AAB0BB"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -214,7 +214,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:fontFamily="@font/arya"
-                    android:text="00"
+                    android:text="@string/t_00"
                     android:textColor="#F2F3F5"
                     android:textSize="28sp" />
 
@@ -222,7 +222,7 @@
 
         </LinearLayout>
 
-        <LinearLayout
+        <LinearLayout android:baselineAligned="false"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="8dp"
@@ -255,7 +255,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/arya"
-                        android:text="Assigned"
+                        android:text="@string/assigned"
                         android:textColor="#F2F3F5"
                         android:textSize="13sp" />
 
@@ -265,7 +265,7 @@
                         android:layout_weight="1"
                         android:fontFamily="@font/arya"
                         android:gravity="end"
-                        android:text="Today"
+                        android:text="@string/today"
                         android:textColor="#AAB0BB"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -276,7 +276,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:fontFamily="@font/arya"
-                    android:text="00"
+                    android:text="@string/t_00"
                     android:textColor="#F2F3F5"
                     android:textSize="28sp" />
 
@@ -309,7 +309,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="6dp"
                         android:fontFamily="@font/arya"
-                        android:text="Closed"
+                        android:text="@string/closed"
                         android:textColor="#F2F3F5"
                         android:textSize="13sp" />
 
@@ -319,7 +319,7 @@
                         android:layout_weight="1"
                         android:fontFamily="@font/arya"
                         android:gravity="end"
-                        android:text="Today"
+                        android:text="@string/today"
                         android:textColor="#AAB0BB"
                         android:textSize="11sp" />
                 </LinearLayout>
@@ -330,7 +330,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:fontFamily="@font/arya"
-                    android:text="00"
+                    android:text="@string/t_00"
                     android:textColor="#F2F3F5"
                     android:textSize="28sp" />
 
@@ -357,7 +357,7 @@
                 android:focusable="true"
                 android:fontFamily="@font/arya"
                 android:gravity="center"
-                android:text="SOS report"
+                android:text="@string/sos_report"
                 android:textColor="#F2F3F5"
                 android:textSize="15sp" />
 
@@ -371,7 +371,7 @@
                 android:focusable="true"
                 android:fontFamily="@font/arya"
                 android:gravity="center"
-                android:text="Incident report"
+                android:text="@string/incident_report"
                 android:textColor="#1D2026"
                 android:textSize="15sp" />
         </LinearLayout>
@@ -400,7 +400,7 @@
                 android:focusable="true"
                 android:fontFamily="@font/arya"
                 android:gravity="center_vertical"
-                android:text="View all"
+                android:text="@string/view_all"
                 android:textColor="#A3100B"
                 android:textSize="13sp"
                 android:textStyle="bold" />
