@@ -1,240 +1,277 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- Command Center "2 Live Monitor", reproduced from the design artboard (Monitor.dc.html): px = dp, text px = sp -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/ccDrawer"
     android:layout_width="match_parent"
-    android:layout_height="match_parent"
-    android:background="@drawable/bg_ccb_screen"
-    android:orientation="vertical">
+    android:layout_height="match_parent">
 
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="bottom"
-        android:orientation="horizontal"
-        android:paddingStart="20dp"
-        android:paddingTop="44dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="12dp">
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_ccb_screen"
+        android:orientation="vertical">
 
         <LinearLayout
-            android:layout_width="0dp"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
+            android:gravity="bottom"
+            android:orientation="horizontal"
+            android:clipChildren="false"
+            android:clipToPadding="false"
+            android:paddingStart="20dp"
+            android:paddingTop="34dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="8dp">
 
-            <TextView
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="@font/arya"
+                    android:letterSpacing="0.18"
+                    android:text="TAGUIG AND PATEROS"
+                    android:textColor="@color/ccb_muted"
+                    android:textSize="11sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="@font/arya"
+                    android:text="Live Monitor"
+                    android:textColor="@color/ccb_text"
+                    android:textSize="26sp" />
+
+            <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:fontFamily="@font/arya"
-                android:letterSpacing="0.18"
-                android:text="TAGUIG AND PATEROS"
-                android:textColor="@color/ccb_muted"
-                android:textSize="11sp" />
+                android:layout_marginTop="2dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
 
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:fontFamily="@font/arya"
-                android:text="Live Monitor"
-                android:textColor="@color/ccb_text"
-                android:textSize="26sp" />
+                <View
+                    android:layout_width="8dp"
+                    android:layout_height="8dp"
+                    android:background="@drawable/dot_ccb_live" />
+
+                <TextView
+                    android:id="@+id/tvUpdated"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="@font/arya"
+                    android:text="Updated just now"
+                    android:textColor="@color/ccb_muted"
+                    android:textSize="12sp" />
+            </LinearLayout>
+            </LinearLayout>
+
+            <FrameLayout
+            android:id="@+id/btnMenu"
+            android:layout_marginBottom="25dp"
+            android:layout_marginTop="-15dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/bg_cca_menu"
+            android:contentDescription="Menu">
+
+            <ImageView
+                android:layout_width="20dp"
+                android:layout_height="20dp"
+                android:layout_gravity="center"
+                android:importantForAccessibility="no"
+                android:src="@drawable/ic_ccn_menu"
+                app:tint="#F2F3F5" />
+            </FrameLayout>
         </LinearLayout>
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:gravity="center_vertical"
-            android:orientation="horizontal">
+            android:orientation="horizontal"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="8dp">
+
+            <TextView
+                android:id="@+id/chipAll"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:background="@drawable/bg_ccb_chip_off"
+                android:fontFamily="@font/arya"
+                android:gravity="center"
+                android:paddingHorizontal="16dp"
+                android:text="All 0"
+                android:textColor="@color/ccb_text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/chipSos"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_ccb_chip_off"
+                android:fontFamily="@font/arya"
+                android:gravity="center"
+                android:paddingHorizontal="16dp"
+                android:text="SOS 0"
+                android:textColor="@color/ccb_text"
+                android:textSize="14sp" />
+
+            <TextView
+                android:id="@+id/chipInc"
+                android:layout_width="wrap_content"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_ccb_chip_off"
+                android:fontFamily="@font/arya"
+                android:gravity="center"
+                android:paddingHorizontal="16dp"
+                android:text="Incident 0"
+                android:textColor="@color/ccb_text"
+                android:textSize="14sp" />
+
+        </LinearLayout>
+
+        <FrameLayout
+            android:id="@+id/mapCard"
+            android:layout_width="match_parent"
+            android:layout_height="318dp"
+            android:layout_marginStart="14dp"
+            android:layout_marginEnd="14dp"
+            android:background="@drawable/bg_ccb_map"
+            android:clipToOutline="true">
+
+            <org.osmdroid.views.MapView
+                android:id="@+id/ccbMap"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="bottom|start"
+                android:layout_marginStart="10dp"
+                android:layout_marginBottom="26dp"
+                android:background="@drawable/bg_ccb_legend"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="10dp"
+                android:paddingVertical="6dp">
 
             <View
-                android:layout_width="8dp"
-                android:layout_height="8dp"
-                android:background="@drawable/dot_ccb_live" />
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:background="@drawable/bg_ccb_leg_sos" />
 
             <TextView
-                android:id="@+id/tvUpdated"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="5dp"
+                android:layout_marginEnd="12dp"
                 android:fontFamily="@font/arya"
-                android:text="Updated just now"
-                android:textColor="@color/ccb_muted"
-                android:textSize="12sp" />
-        </LinearLayout>
-    </LinearLayout>
+                android:text="SOS"
+                android:textColor="@color/ccb_text"
+                android:textSize="11sp" />
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingStart="20dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="12dp">
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:background="@drawable/bg_ccb_leg_inc" />
 
-        <TextView
-            android:id="@+id/chipAll"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:background="@drawable/bg_ccb_chip_off"
-            android:fontFamily="@font/arya"
-            android:gravity="center"
-            android:paddingHorizontal="16dp"
-            android:text="All 0"
-            android:textColor="@color/ccb_text"
-            android:textSize="14sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:layout_marginEnd="12dp"
+                android:fontFamily="@font/arya"
+                android:text="Incident"
+                android:textColor="@color/ccb_text"
+                android:textSize="11sp" />
 
-        <TextView
-            android:id="@+id/chipSos"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_ccb_chip_off"
-            android:fontFamily="@font/arya"
-            android:gravity="center"
-            android:paddingHorizontal="16dp"
-            android:text="SOS 0"
-            android:textColor="@color/ccb_text"
-            android:textSize="14sp" />
+            <View
+                android:layout_width="9dp"
+                android:layout_height="9dp"
+                android:background="@drawable/bg_ccb_leg_hall" />
 
-        <TextView
-            android:id="@+id/chipInc"
-            android:layout_width="wrap_content"
-            android:layout_height="44dp"
-            android:layout_marginStart="8dp"
-            android:background="@drawable/bg_ccb_chip_off"
-            android:fontFamily="@font/arya"
-            android:gravity="center"
-            android:paddingHorizontal="16dp"
-            android:text="Incident 0"
-            android:textColor="@color/ccb_text"
-            android:textSize="14sp" />
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="5dp"
+                android:layout_marginEnd="0dp"
+                android:fontFamily="@font/arya"
+                android:text="Barangay hall"
+                android:textColor="@color/ccb_text"
+                android:textSize="11sp" />
 
-    </LinearLayout>
-
-    <FrameLayout
-        android:id="@+id/mapCard"
-        android:layout_width="match_parent"
-        android:layout_height="318dp"
-        android:layout_marginStart="14dp"
-        android:layout_marginEnd="14dp"
-        android:background="@drawable/bg_ccb_map"
-        android:clipToOutline="true">
-
-        <org.osmdroid.views.MapView
-            android:id="@+id/ccbMap"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent" />
+            </LinearLayout>
+        </FrameLayout>
 
         <LinearLayout
-            android:layout_width="wrap_content"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_gravity="bottom|start"
-            android:layout_marginStart="10dp"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_ccb_legend"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:paddingVertical="6dp">
+            android:paddingStart="20dp"
+            android:paddingTop="8dp"
+            android:paddingEnd="20dp"
+            android:paddingBottom="6dp">
 
-        <View
-            android:layout_width="9dp"
-            android:layout_height="9dp"
-            android:background="@drawable/bg_ccb_leg_sos" />
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="@font/arya"
+                android:letterSpacing="0.115"
+                android:text="ACTIVE CASES"
+                android:textColor="@color/ccb_muted"
+                android:textSize="13sp" />
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:layout_marginEnd="12dp"
-            android:fontFamily="@font/arya"
-            android:text="SOS"
-            android:textColor="@color/ccb_text"
-            android:textSize="11sp" />
-
-        <View
-            android:layout_width="9dp"
-            android:layout_height="9dp"
-            android:background="@drawable/bg_ccb_leg_inc" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:layout_marginEnd="12dp"
-            android:fontFamily="@font/arya"
-            android:text="Incident"
-            android:textColor="@color/ccb_text"
-            android:textSize="11sp" />
-
-        <View
-            android:layout_width="9dp"
-            android:layout_height="9dp"
-            android:background="@drawable/bg_ccb_leg_hall" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="5dp"
-            android:layout_marginEnd="0dp"
-            android:fontFamily="@font/arya"
-            android:text="Barangay hall"
-            android:textColor="@color/ccb_text"
-            android:textSize="11sp" />
-
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFamily="@font/arya"
+                android:text="Sorted by urgency"
+                android:textColor="@color/ccb_muted"
+                android:textSize="13sp" />
         </LinearLayout>
-    </FrameLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingStart="20dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="20dp"
-        android:paddingBottom="6dp">
-
-        <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
             android:layout_weight="1"
-            android:fontFamily="@font/arya"
-            android:letterSpacing="0.115"
-            android:text="ACTIVE CASES"
-            android:textColor="@color/ccb_muted"
-            android:textSize="13sp" />
+            android:overScrollMode="never"
+            android:scrollbars="none">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:fontFamily="@font/arya"
-            android:text="Sorted by urgency"
-            android:textColor="@color/ccb_muted"
-            android:textSize="13sp" />
-    </LinearLayout>
+            <LinearLayout
+                android:id="@+id/caseList"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical"
+                android:paddingStart="14dp"
+                android:paddingEnd="14dp" />
+        </ScrollView>
 
-    <ScrollView
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:overScrollMode="never"
-        android:scrollbars="none">
-
-        <LinearLayout
-            android:id="@+id/caseList"
+        <include
+            android:id="@+id/ccNav"
+            layout="@layout/view_cc_nav"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp" />
-    </ScrollView>
+            android:layout_marginTop="8dp" />
+    </LinearLayout>
 
+    <!-- The menu: slides in from the right -->
     <include
-        android:id="@+id/ccNav"
-        layout="@layout/view_cc_nav"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp" />
-</LinearLayout>
+        android:id="@+id/menuPanel"
+        layout="@layout/view_cc_menu_panel"
+        android:layout_width="288dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="end" />
+</androidx.drawerlayout.widget.DrawerLayout>

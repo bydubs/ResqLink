@@ -31,6 +31,7 @@ class SplashActivity : AppCompatActivity() {
 
         val currentUser = FirebaseAuth.getInstance().currentUser
         if (currentUser != null && currentUser.isEmailVerified) {
+            setContentView(R.layout.activity_splash_logo)   // the logo, not a blank page, while the role is looked up
             checkRoleAndRedirect(currentUser.uid)
             return
         }

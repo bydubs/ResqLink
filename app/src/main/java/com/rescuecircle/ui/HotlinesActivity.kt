@@ -1,5 +1,6 @@
 package com.rescuecircle.ui
 
+import com.rescuecircle.ui.admin.paintStatusBar
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -14,6 +15,7 @@ class HotlinesActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         binding = ActivityHotlinesBinding.inflate(layoutInflater)
         setContentView(binding.root)
+        paintStatusBar(0xFF21252E.toInt())   // the page colour, so the top bar blends in
 
         binding.btnBack.setOnClickListener { finish() }
         setupHotlineCards()

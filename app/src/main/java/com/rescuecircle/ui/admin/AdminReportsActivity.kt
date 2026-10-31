@@ -101,6 +101,8 @@ class AdminReportsActivity : AppCompatActivity() {
 
         if (intent.getBooleanExtra(EXTRA_PASTE_SOS, false)) pasteSosCode()
         setupFilters()
+        AdminNav.bind(this, b.adminNav, AdminTab.REPORTS, 0xFF1D2026.toInt())
+        paintStatusBar(0xFF191F27.toInt())   // the top of this screen's background
         setupDropdown()
         // The dashboard's Closed tile opens straight onto the completed reports
         if (intent.getStringExtra(EXTRA_FILTER) == "completed") selectFilter(ReportFilter.COMPLETED)
@@ -316,7 +318,7 @@ class AdminReportsActivity : AppCompatActivity() {
             b.tvNoReports.text = when {
                 sos && trigger != null -> "No ${trigger!!.label} requests"
                 !sos && agency != null -> "No ${agency!!.department} reports"
-                else -> "No reports yet"
+                else -> "Nothing on the list"
             }
             b.tvNoReports.visibility = View.VISIBLE
         } else {

@@ -37,7 +37,7 @@ class CommandCenterSummary(sos: List<Report>, reports: List<Report>, startOfToda
         val waiting = open.count { !it.isRouted }
         return when {
             waiting == open.size -> if (open.size == 1) "1 unassigned request" else "${open.size} unassigned requests"
-            else -> "${open.size} open requests · $waiting unassigned"
+            else -> "${open.size} open request${if (open.size == 1) "" else "s"} · $waiting unassigned"
         }
     }
 }

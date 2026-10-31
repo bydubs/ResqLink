@@ -56,6 +56,10 @@ class FirestoreAccountRepository(
         db.collection("admins").document(uid).update("approved", true).await()
     }
 
+    override suspend fun removeAdmin(uid: String) {
+        db.collection("admins").document(uid).delete().await()
+    }
+
     override suspend fun assignBarangay(uid: String, barangay: String?) {
         db.collection("admins").document(uid).update("barangay", barangay ?: com.google.firebase.firestore.FieldValue.delete()).await()
     }

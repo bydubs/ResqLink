@@ -21,6 +21,7 @@ class AdminSettingsActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         b = ActivityAdminSettingsBinding.inflate(layoutInflater)
         setContentView(b.root)
+        paintStatusBar(0xFF1A202B.toInt())   // the top of the screen's background
 
         val prefs = getSharedPreferences("admin_prefs", MODE_PRIVATE)
 

@@ -1,6 +1,7 @@
 package com.rescuecircle.ui.admin
 
 import android.os.Bundle
+import android.view.View
 import android.os.Handler
 import android.os.Looper
 import android.text.format.DateFormat
@@ -28,7 +29,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
-import org.osmdroid.util.BoundingBox
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Marker
 import java.util.Date
@@ -51,7 +51,6 @@ class CcMonitorActivity : AppCompatActivity() {
     private var show = Show.ALL
     private var lastUpdated = 0L
     /** The map frames the cases once, on the first data; after that the admin's own panning stays. */
-    private var framed = false
     private val handler = Handler(Looper.getMainLooper())
     private val tick = object : Runnable {
         override fun run() { showUpdated(); handler.postDelayed(this, 30_000L) }
@@ -70,10 +69,12 @@ class CcMonitorActivity : AppCompatActivity() {
         b.ccbMap.setMultiTouchControls(true)
         b.ccbMap.isTilesScaledToDpi = true
         MapConfig.addAttribution(b.ccbMap)
-        b.ccbMap.controller.setZoom(13.0)
-        b.ccbMap.controller.setCenter(GeoPoint(14.5580, 121.0650))   // Taguig, until there are cases to frame
+        b.ccbMap.controller.setZoom(14.0)
+        b.ccbMap.controller.setCenter(GeoPoint(14.5458, 121.0696))   // the middle of Pateros; the map stays here, cases are not zoomed to
 
         CcNav.bind(this, b.ccNav, CcNav.Tab.LIVE_MAP, 0xFF15171C.toInt())
+        paintStatusBar(0xFF1D2026.toInt())   // the top of this screen's background
+        CcMenu.bind(this, b.ccDrawer, b.btnMenu, b.menuPanel) { CcAdmins(this).show() }
         b.chipAll.setOnClickListener { show = Show.ALL; render() }
         b.chipSos.setOnClickListener { show = Show.SOS; render() }
         b.chipInc.setOnClickListener { show = Show.INCIDENT; render() }
@@ -150,8 +151,11 @@ class CcMonitorActivity : AppCompatActivity() {
         drawList(shown, now)
     }
 
-    private fun open(r: Report) =
-        startActivity(CcExtras.intent(this, CcExtras.screenFor(r, FirebaseRepository.currentUser?.uid), r))
+    private fun open(r: Report) {
+        val screen = CcExtras.screenFor(r, FirebaseRepository.currentUser?.uid)
+        if (screen != CcMonitorActivity::class.java) startActivity(CcExtras.intent(this, screen, r))
+        else if (r.hasLocation) b.ccbMap.controller.animateTo(GeoPoint(r.latitude!!, r.longitude!!))   // already here: show its pin
+    }
 
     private fun drawMap(shown: List<Report>) {
         val map = b.ccbMap
@@ -183,11 +187,6 @@ class CcMonitorActivity : AppCompatActivity() {
             })
         }
         map.invalidate()
-        if (!framed && points.isNotEmpty()) {
-            framed = true
-            if (points.size == 1) map.controller.animateTo(points[0])
-            else map.post { map.zoomToBoundingBox(BoundingBox.fromGeoPoints(points).increaseByScale(1.4f), true) }
-        }
     }
 
     private fun caseTitle(r: Report): String =
@@ -217,6 +216,10 @@ class CcMonitorActivity : AppCompatActivity() {
             row.tvCaseAddr.text = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
             row.tvCaseAgo.text = "${AgeText.short(now - r.timestamp)} ago"
             row.root.setOnClickListener { open(r) }
+            if (CcExtras.screenFor(r, FirebaseRepository.currentUser?.uid) == CcMonitorActivity::class.java) {
+                row.tvCaseAssign.visibility = View.VISIBLE
+                row.tvCaseAssign.setOnClickListener { startActivity(CcExtras.intent(this, CcRequestActivity::class.java, r)) }
+            }
             b.caseList.addView(row.root)
         }
     }

@@ -10,8 +10,6 @@ import android.os.Looper
 import android.util.Log
 import android.view.View
 import androidx.activity.OnBackPressedCallback
-import androidx.appcompat.view.ContextThemeWrapper
-import androidx.appcompat.widget.PopupMenu
 import androidx.lifecycle.lifecycleScope
 import com.google.android.gms.location.LocationServices
 import com.rescuecircle.R
@@ -60,8 +58,6 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         const val VISIBLE_PICKER_CARDS = 3
         /** Within this many metres of the incident a road route only loops around, so the direct line is shown instead. */
         const val NEAR_ROAD_ROUTE_M = 60.0
-        /** Menu entry for Statistics, which is not one of the bottom tabs. */
-        const val MENU_STATISTICS = 1000
     }
     private lateinit var b: ActivityAdminTrackingBinding
 
@@ -369,9 +365,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         b.trackingMapView.setTileSource(MapConfig.tileSource)
         b.trackingMapView.setMultiTouchControls(true)
         MapConfig.addAttribution(b.trackingMapView)
-        b.trackingMapView.controller.setZoom(13.0)
+        b.trackingMapView.controller.setZoom(14.0)
         // Don't center on hardcoded coords — wait for real incident to load
-        b.trackingMapView.controller.setCenter(GeoPoint(14.5995, 120.9842)) // Manila center
+        b.trackingMapView.controller.setCenter(GeoPoint(14.5458, 121.0696)) // the middle of Pateros, until an incident is selected
 
         b.trackingMapView.setOnTouchListener { v, event ->
             when (event.action) {
@@ -406,8 +402,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
 
         b.btnRespondNow.setOnClickListener { respondNow() }
 
-        b.btnTrkBack.setOnClickListener { finish() }
-        b.btnTrkMenu.setOnClickListener { showMenu() }
+        setupMenu()
+        AdminNav.bind(this, b.adminNav, AdminTab.TRACKING, 0xFF1D2026.toInt())
+        paintStatusBar(0xFF191F27.toInt())   // the top of this screen's background
         b.btnExpandMap.setOnClickListener { setMapExpanded(!mapExpanded) }
         b.btnZoomIn.setOnClickListener { b.trackingMapView.controller.zoomIn() }
         b.btnZoomOut.setOnClickListener { b.trackingMapView.controller.zoomOut() }
@@ -456,18 +453,16 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
     }
 
     /** The bottom tabs are gone from this screen, so the header menu leads to the other admin screens. */
-    private fun showMenu() {
-        val menu = PopupMenu(ContextThemeWrapper(this, R.style.ThemeOverlay_RescueCircle_DashMenu), b.btnTrkMenu)
-        menu.menu.add(0, AdminTab.HOME.menuId, 0, "Home")
-        menu.menu.add(0, AdminTab.REPORTS.menuId, 1, "Reports")
-        menu.menu.add(0, MENU_STATISTICS, 2, "Statistics")
-        menu.menu.add(0, AdminTab.SETTINGS.menuId, 3, "Settings")
-        menu.setOnMenuItemClickListener {
-            if (it.itemId == MENU_STATISTICS) startActivity(Intent(this, AdminStatisticsActivity::class.java))
-            else AdminTabNavigator.switchTo(this, AdminTab.TRACKING, it.itemId)
-            true
+    /** The header menu, a side panel: Home, Statistics and Settings (Reports is in the bottom bar). */
+    private fun setupMenu() = AdminMenu.bind(this, b.adminDrawer, b.btnTrkMenu, b.menuPanel,
+        hide = setOf(AdminMenu.Item.PASTE, AdminMenu.Item.COMMAND)) { item ->
+        when (item) {
+            AdminMenu.Item.STATS -> startActivity(Intent(this, AdminStatisticsActivity::class.java))
+            else -> AdminTabNavigator.switchTo(this, AdminTab.TRACKING, when (item) {
+                AdminMenu.Item.HOME -> AdminTab.HOME.menuId
+                else -> AdminTab.SETTINGS.menuId
+            })
         }
-        menu.show()
     }
 
     private fun respondNow() {

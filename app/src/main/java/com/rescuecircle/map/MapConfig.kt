@@ -31,7 +31,7 @@ object MapConfig {
 
     /** Puts the "© OpenStreetMap contributors" credit (required by the ODbL) and the coverage border on [map]. */
     fun addAttribution(map: MapView) {
-        map.overlays.add(CopyrightOverlay(map.context))
+        map.overlays.add(CopyrightOverlay(map.context).apply { setTextSize(9) })   // smaller than the default 12 so it does not crowd small maps
         CoverageArea.addTo(map)   // the dashed border of where the app is meant to be used
     }
 

@@ -93,6 +93,7 @@
 
                             <View
                                 android:layout_width="8dp"
+                                android:id="@+id/statusDot"
                                 android:layout_height="8dp"
                                 android:background="@drawable/bg_ccc_dot_false" />
                             <TextView android:id="@+id/tvStatus" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="6dp" android:fontFamily="@font/arya" android:textColor="@color/ccc_text" android:textSize="15sp" />

@@ -22,7 +22,8 @@ adb logcat -s LocationService QueueFlusher Routing ORS OSRM OSRMTable LocalGraph
 
 - [ ] User login → home screen shows the status card (**All Clear**), the map with your pin, and the SOS / Report / Hotlines buttons.
 - [ ] Admin login → Dashboard shows counters, the map, and "requesting help" rows when there is something active.
-- [ ] Admin bottom tabs switch Home / Tracking / Reports / Settings without crashing.
+- [ ] Admin bottom bar switches Live tracking | Home | Reports without crashing; Statistics, Settings and Paste SOS code open from the side menu (the menu button, top right).
+- [ ] Command Center login → Monitor shows Urgent, Active, Assigned and Closed counters, the SOS / Incident tabs, and a three-tab bottom bar (Monitor | Live map | Reports); the side menu has Statistics, Admins and Settings.
 - [ ] Scroll the user home page, then drag the map: the map pans (the page doesn't steal the gesture).
 
 ## 2. SOS and the pending-sync state (SOS-19 to SOS-23)
@@ -44,6 +45,18 @@ adb logcat -s LocationService QueueFlusher Routing ORS OSRM OSRMTable LocalGraph
 - [ ] **95-minute expiry.** In the Firestore console, edit a *pending* SOS's `timestamp` (number, milliseconds) to more than 95 minutes ago. Within about a minute it disappears from the red list, the rows, the map and the Immediate counter. A **responding** request with an old timestamp stays.
 - [ ] Tapping an SOS row zooms the map, opens Tracking for it. The ✓ button completes it.
 - [ ] The SOS dot has a dashed orange trail once the sender has moved.
+
+## 3b. Command Center (Phone C = a promoted admin in `command_center_accounts`)
+
+- [ ] **A new SOS.** Press SOS on Phone A: the Monitor counters go up, the bell gets a red dot, and the SOS row shows under "unassigned requests".
+- [ ] **Request page.** Tap the row: victim, status "Unverified", map, place name (not raw coordinates), and the barangay list by distance. Barangays with no admin are greyed out. "Assign and notify admin" stays dimmed until one is ticked; with several ticked it reads "Assign and notify N admins".
+- [ ] **Verify.** "Verify now" opens the Verify page: the button is dimmed ("Pick a result and a label") until a call-back result and a label are both chosen, then reads **Done**. Done returns to the Request page with the new label and status (green dot for Confirmed real).
+- [ ] **Live Monitor.** A verified, unsent request opens the Live Monitor from the Monitor and Reports lists; its card has "Assign to barangays ›", which opens the Request page. Tapping the card brings its pin into view.
+- [ ] **Assign.** Tick the barangays and assign: "Assigned to N barangays", the card reads **Sent**, the Assigned counter counts it, and each assigned admin sees it on their Home (SOS tab for an SOS, Incident tab for a report).
+- [ ] **Repeats.** Press SOS again from the same phone: still one row for that sender, and completing it completes the sender's other open requests too.
+- [ ] **Admins.** Bell → a waiting admin shows Approve / Not approve; tapping an approved admin in Menu → Admins shows Assign barangay / Remove, and Back (not Close) returns to the list.
+- [ ] **Reports.** The four tabs, "Nothing on the list" on an empty one, "Show more" after 25 cards.
+- [ ] **Look.** Dark status and navigation bars on every screen; the header, bell and menu buttons are not clipped.
 
 ## 4. Tracking
 

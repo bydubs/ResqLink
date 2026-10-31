@@ -112,6 +112,7 @@ class AdminStatisticsActivity : AppCompatActivity() {
         root.addView(ScrollView(this).apply { addView(body) },
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
         setContentView(root)
+        paintStatusBar(0xFF1A202B.toInt())   // the top of the screen's background
         // Back from a single barangay returns to the comparison of all of them; only then does it leave.
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {

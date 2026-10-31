@@ -23,6 +23,9 @@ interface AccountRepository {
     /** Approves admin [uid]; only the Command Center may (firestore.rules). */
     suspend fun approveAdmin(uid: String)
 
+    /** Removes admin [uid]'s admin profile (a sign-up not approved, or an admin taken away); only the Command Center may. */
+    suspend fun removeAdmin(uid: String)
+
     /** Assigns [barangay] to admin [uid], or clears it with null; only the Command Center may. */
     suspend fun assignBarangay(uid: String, barangay: String?)
 }

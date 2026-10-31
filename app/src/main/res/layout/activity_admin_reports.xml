@@ -197,32 +197,43 @@
             android:visibility="visible"/>
 
         <!-- Empty state -->
-        <TextView
-            android:id="@+id/tvNoReports"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="center"
-            android:padding="40dp"
-            android:text="No reports yet"
-            android:textColor="#90A1B9"
-            android:textSize="14sp"
-            android:visibility="gone"/>
-
-        <!-- Report list -->
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/rvReports"
+        <!-- The list area: always the free height, so the bottom bar stays at the bottom while the list loads or is empty -->
+        <FrameLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="1"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:paddingBottom="8dp"
-            android:clipToPadding="false"
-            android:scrollbars="vertical"
-            android:scrollbarThumbVertical="@drawable/scrollbar_thumb"
-            android:fadeScrollbars="false"
-            android:overScrollMode="never" />
+            android:layout_weight="1">
 
+            <TextView
+                android:id="@+id/tvNoReports"
+                android:layout_gravity="top|center_horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:padding="40dp"
+                android:text="Nothing on the list"
+                android:textColor="#90A1B9"
+                android:textSize="14sp"
+                android:visibility="gone"/>
+
+            <!-- Report list -->
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/rvReports"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:paddingStart="20dp"
+                android:paddingEnd="20dp"
+                android:paddingBottom="8dp"
+                android:clipToPadding="false"
+                android:scrollbars="vertical"
+                android:scrollbarThumbVertical="@drawable/scrollbar_thumb"
+                android:fadeScrollbars="false"
+                android:overScrollMode="never" />
+        </FrameLayout>
+
+
+        <include
+            android:id="@+id/adminNav"
+            layout="@layout/view_admin_nav" />
     </LinearLayout>
 
     <!-- The agency dropdown, drawn over the list -->

@@ -41,3 +41,30 @@ object AdminTabNavigator {
         return true
     }
 }
+
+/**
+ * The admin's bottom bar, the Command Center's [CcNav] twin: Live tracking on the left, Home in the middle, Reports on the right.
+ * [bind] colours the [selected] tab #ff6b6b and the rest #aab0bb, paints the bar [background], and wires the tabs. Home is the
+ * root: going back to it clears what is above; the others replace the screen they are opened from.
+ */
+object AdminNav {
+    fun bind(activity: Activity, nav: com.rescuecircle.databinding.ViewAdminNavBinding, selected: AdminTab, background: Int) {
+        nav.root.setBackgroundColor(background)
+        activity.paintNavigationBar(background)
+        listOf(
+            Triple(AdminTab.TRACKING, nav.navTracking, nav.navTrackingIcon to nav.navTrackingLabel),
+            Triple(AdminTab.HOME, nav.navHome, nav.navHomeIcon to nav.navHomeLabel),
+            Triple(AdminTab.REPORTS, nav.navReports, nav.navReportsIcon to nav.navReportsLabel)
+        ).forEach { (tab, view, parts) ->
+            val color = if (tab == selected) 0xFFFF6B6B.toInt() else 0xFFAAB0BB.toInt()
+            androidx.core.widget.ImageViewCompat.setImageTintList(parts.first, android.content.res.ColorStateList.valueOf(color))
+            parts.second.setTextColor(color)
+            view.setOnClickListener { if (tab != selected) open(activity, tab) }
+        }
+    }
+
+    private fun open(activity: Activity, tab: AdminTab) {
+        activity.startActivity(Intent(activity, tab.screen).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+        if (activity !is AdminDashboardActivity && tab != AdminTab.HOME) activity.finish()
+    }
+}

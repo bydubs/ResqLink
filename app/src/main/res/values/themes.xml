@@ -3,8 +3,14 @@
          DayNight parent gave white typed text on white fields when the phone is in dark mode -->
     <style name="Theme.RescueCircle" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/red</item>
-        <item name="android:statusBarColor">@android:color/white</item>
-        <item name="android:windowLightStatusBar">true</item>
+        <!-- The top bar (clock, battery) is dark with light icons, to match the dark headers; the admin and
+             Command Center screens set their own exact colour in code (paintStatusBar) -->
+        <item name="android:statusBarColor">@color/dash_navy</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <!-- The phone's bottom navigation bar is dark too, so no white strip shows under any screen; screens
+             with their own bottom bar paint it that bar's colour in code (paintNavigationBar) -->
+        <item name="android:navigationBarColor">@color/dash_navy</item>
+        <item name="android:windowLightNavigationBar" tools:targetApi="27">false</item>
         <!-- Android 15 (targetSdk 35) forces edge-to-edge; keep the existing layouts
              below the status bar until screens handle window insets themselves -->
         <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
@@ -20,7 +26,7 @@
 
     <!-- Splash screen theme -->
     <style name="Theme.RescueCircle.Splash" parent="Theme.RescueCircle">
-        <item name="android:windowBackground">@android:color/white</item>
+        <item name="android:windowBackground">@drawable/bg_auth</item>
         <item name="android:windowNoTitle">true</item>
         <item name="android:windowFullscreen">true</item>
         <item name="android:windowContentOverlay">@null</item>

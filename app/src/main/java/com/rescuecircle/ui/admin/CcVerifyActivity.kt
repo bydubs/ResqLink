@@ -17,6 +17,8 @@ import com.rescuecircle.model.Report
 import com.rescuecircle.model.Verification
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.utils.FirebaseRepository
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 
 /**
@@ -44,10 +46,12 @@ class CcVerifyActivity : AppCompatActivity() {
         b.btnSave.setOnClickListener { save() }
         b.btnCall.setOnClickListener { call() }
 
+        b.root.visibility = android.view.View.INVISIBLE   // no blank name and chips while the request loads
         lifecycleScope.launch {
             val r = loadRequestOrClose() ?: return@launch
             report = r
             bind(r)
+            b.root.visibility = android.view.View.VISIBLE
         }
     }
 
@@ -156,16 +160,19 @@ class CcVerifyActivity : AppCompatActivity() {
         val chosen = label ?: return
         val uid = FirebaseRepository.currentUser?.uid
         if (uid == null) { Toast.makeText(this, "Please sign in again", Toast.LENGTH_LONG).show(); return }
-        b.btnSave.isEnabled = false
+        b.btnSave.isEnabled = false; b.btnSave.text = "Saving…"
         lifecycleScope.launch {
             try {
-                repository.setVerification(r, result, null, uid)
-                repository.setLabel(r, chosen.department)
+                coroutineScope {
+                    val verified = async { repository.setVerification(r, result, null, uid) }
+                    val labelled = async { repository.setLabel(r, chosen.department) }
+                    verified.await(); labelled.await()
+                }
                 if (result == Verification.FALSE_ALARM) repository.markCompleted(r)
                 finish()   // back to the request page, which shows the new status and where the barangays are picked
             } catch (e: Exception) {
                 Toast.makeText(this@CcVerifyActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
-                b.btnSave.isEnabled = true
+                b.btnSave.isEnabled = true; refresh()
             }
         }
     }

@@ -88,6 +88,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         MapConfig.apply(this)
         b = ActivityAdminDashboardBinding.inflate(layoutInflater)
         setContentView(b.root)
+        paintStatusBar(androidx.core.content.ContextCompat.getColor(this, com.rescuecircle.R.color.cca_header))
 
         refreshRole()
         dashMap = DashboardMap(b.adminMapView, this, repository, lifecycleScope)
@@ -123,7 +124,8 @@ class AdminDashboardActivity : AppCompatActivity() {
         val seeAll = View.OnClickListener { startActivity(Intent(this, AdminReportsActivity::class.java)) }
         b.tvSeeAll.setOnClickListener(seeAll)
         b.tvSeeAllSos.setOnClickListener(seeAll)
-        b.btnMenu.setOnClickListener { showMenu() }
+        setupMenu()
+        AdminNav.bind(this, b.adminNav, AdminTab.HOME, 0xFF1D2026.toInt())
         b.btnBell.setOnClickListener { showActiveRequests() }
         b.tileClosed.setOnClickListener {
             startActivity(Intent(this, AdminReportsActivity::class.java).putExtra(AdminReportsActivity.EXTRA_FILTER, "completed"))
@@ -204,7 +206,8 @@ class AdminDashboardActivity : AppCompatActivity() {
         sosSubscription = repository.observeActiveSos(
             onError = { e -> Log.e("AdminDashboard", "SOS listener error: ${e.message}") }
         ) { all ->
-            pendingSos = AdminScope.filter(this, all.filter { it.status == ReportStatus.PENDING }).latestOpenPerSender()
+            // The SOS tab lists every SOS still open, waiting or being answered: an SOS the Command Center assigned stays here, not in the incident list
+            pendingSos = AdminScope.filter(this, all.filter { it.status == ReportStatus.PENDING || it.status == ReportStatus.RESPONDING }).latestOpenPerSender()
             // Reload full dashboard so row list + all counters refresh
             loadDashboardData()
             renderSosList()
@@ -305,7 +308,7 @@ class AdminDashboardActivity : AppCompatActivity() {
             val summary = DashboardSummary.from(
                 allSos = allSos,
                 allReports = allReports,
-                maxIncidents = MAX_LISTED_INCIDENTS,
+                maxIncidents = Int.MAX_VALUE,   // capped below, after the SOS are taken out of the incident list
                 responderLat = responder.lat,
                 responderLon = responder.lon,
                 etaSecByKey = etas.etaByKey
@@ -315,15 +318,16 @@ class AdminDashboardActivity : AppCompatActivity() {
             b.tvActiveCount.text = "%02d".format(summary.activeCount)
             b.tvClosedCount.text = "%02d".format(summary.completed)
             b.tvAdminCurrentAddress.text = "${summary.activeCount} active incidents"
-            activeNow = summary.incidents
+            activeNow = summary.incidents.take(MAX_LISTED_INCIDENTS)
             b.bellDot.visibility = if (summary.activeCount > 0) View.VISIBLE else View.GONE
 
             // Incident rows: nearest to the responder first (see DashboardSummary)
             val now = System.currentTimeMillis()
-            val rows = summary.incidents.map { IncidentRow(it, distanceSuffix(it), now) }
+            val rows = summary.incidents.take(MAX_LISTED_INCIDENTS).map { IncidentRow(it, distanceSuffix(it), now) }
 
             dashMap.clear()
-            lists.showIncidents(rows)
+            // The Incident report tab lists incident reports only; an SOS belongs to the SOS report tab (the map still shows both)
+            lists.showIncidents(summary.incidents.filterNot { it.isSos }.take(MAX_LISTED_INCIDENTS).map { IncidentRow(it, distanceSuffix(it), now) })
             rows.forEach { row ->
                 val doc = row.doc
                 val lat = doc.latitude
@@ -341,39 +345,16 @@ class AdminDashboardActivity : AppCompatActivity() {
         }
     }
 
-    /** The header menu: where the admin opens Live tracking, Reports, Statistics and Settings. */
-    private fun showMenu() {
-        val menu = androidx.appcompat.widget.PopupMenu(
-            androidx.appcompat.view.ContextThemeWrapper(this, R.style.ThemeOverlay_RescueCircle_DashMenu), b.btnMenu)
-        // The icons are the bottom tabs' own (Statistics has none there), tinted white for the navy menu.
-        buildList {
-            add("Live tracking" to R.drawable.ic_map); add("Reports" to R.drawable.ic_menu_report)
-            add("Statistics" to R.drawable.ic_stats); add("Settings" to R.drawable.ic_settings)
-            add("Paste SOS code" to R.drawable.ic_sos)
-            if (AdminScope.isCommandCenter(this@AdminDashboardActivity)) add("Command Center" to R.drawable.ic_profile)
-        }.forEachIndexed { i, (title, icon) ->
-            val white = androidx.core.graphics.drawable.DrawableCompat.wrap(
-                androidx.core.content.ContextCompat.getDrawable(this, icon)!!.mutate())
-            androidx.core.graphics.drawable.DrawableCompat.setTint(white, Color.WHITE)
-            menu.menu.add(0, i, i, title).icon = white
-        }
-        menu.setForceShowIcon(true)
-        menu.setOnMenuItemClickListener {
-            if (it.title == "Paste SOS code") {
-                startActivity(Intent(this, AdminReportsActivity::class.java).putExtra(AdminReportsActivity.EXTRA_PASTE_SOS, true))
-                return@setOnMenuItemClickListener true
-            }
-            val screen = when (it.itemId) {
-                0 -> AdminTrackingActivity::class.java
-                1 -> AdminReportsActivity::class.java
-                2 -> AdminStatisticsActivity::class.java
-                5 -> CommandCenterActivity::class.java
+    /** The header menu, a side panel: where the admin opens Statistics and Settings (Live tracking and Reports are in the bottom bar). */
+    private fun setupMenu() = AdminMenu.bind(this, b.adminDrawer, b.btnMenu, b.menuPanel, hide = setOf(AdminMenu.Item.HOME)) { item ->
+        when (item) {
+            AdminMenu.Item.PASTE -> startActivity(Intent(this, AdminReportsActivity::class.java).putExtra(AdminReportsActivity.EXTRA_PASTE_SOS, true))
+            else -> startActivity(Intent(this, when (item) {
+                AdminMenu.Item.STATS -> AdminStatisticsActivity::class.java
+                AdminMenu.Item.COMMAND -> CommandCenterActivity::class.java
                 else -> AdminSettingsActivity::class.java
-            }
-            startActivity(Intent(this, screen))
-            true
+            }))
         }
-        menu.show()
     }
 
     /** The "SOS report | Incident report" toggle: shows one list and highlights its tab. */
@@ -397,10 +378,11 @@ class AdminDashboardActivity : AppCompatActivity() {
             ?: FirebaseRepository.currentUser?.displayName?.takeIf { it.isNotBlank() }
             ?: FirebaseRepository.currentUser?.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
             ?: "Admin"
-        b.tvAdminGreeting.text = "$greeting, $name"
+        b.tvAdminGreeting.text = "$greeting,\n$name"   // two lines, so a long name is not cut off
 
-        val dept = getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", "—")
+        val dept = getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", null)?.takeIf { it.isNotBlank() && it != "—" }
         b.tvDeptBadge.text = dept
+        b.tvDeptBadge.visibility = if (dept == null) android.view.View.GONE else android.view.View.VISIBLE   // no lone red dash for an account with no department
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -408,8 +390,8 @@ class AdminDashboardActivity : AppCompatActivity() {
         b.adminMapView.setTileSource(MapConfig.tileSource)
         b.adminMapView.setMultiTouchControls(true)
         MapConfig.addAttribution(b.adminMapView)
-        b.adminMapView.controller.setZoom(13.0)
-        b.adminMapView.controller.setCenter(GeoPoint(14.5580, 121.0650)) // Taguig, until an incident or the admin's position moves it
+        b.adminMapView.controller.setZoom(14.0)
+        b.adminMapView.controller.setCenter(GeoPoint(14.5458, 121.0696)) // the middle of Pateros; tapping an SOS row moves it to that SOS
 
         b.adminMapView.isTilesScaledToDpi = true
         

@@ -9,6 +9,7 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.R
+import com.rescuecircle.model.Verification
 import com.rescuecircle.databinding.ActivityCcRequestBinding
 import com.rescuecircle.databinding.ItemCccChoiceBinding
 import com.rescuecircle.map.CoverageArea
@@ -43,6 +44,7 @@ class CcRequestActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.rescuecircle.routing.graph.PlaceLabel.preload(this)   // street names come from the bundled map; load it before the first card is drawn
         // The role is read from Firestore at sign-in; only the Command Center hands requests out
         if (!AdminScope.isCommandCenter(this)) { finish(); return }
         MapConfig.apply(this)
@@ -71,6 +73,13 @@ class CcRequestActivity : AppCompatActivity() {
         b.tvVictim.text = if (r.isSos) card.victim
             else r.victimName?.takeIf { it.isNotBlank() } ?: r.userName?.takeIf { it.isNotBlank() } ?: ReportCardFormat.whereFrom(r)
         b.tvStatus.text = if (r.verification.isVerified) r.verification.displayName else "Unverified"
+        b.statusDot.setBackgroundResource(when (r.verification) {   // the same colours as the Verify page's result buttons
+            Verification.CONFIRMED -> R.drawable.bg_ccc_dot_ok
+            Verification.FALSE_ALARM -> R.drawable.bg_ccc_dot_false
+            Verification.UNREACHABLE -> R.drawable.bg_ccc_dot_none
+            Verification.WRONG_NUMBER -> R.drawable.bg_ccc_dot_wrong
+            else -> R.drawable.bg_ccc_dot_false
+        })
         b.tvReported.text = card.reported; b.tvElapsed.text = card.elapsed
         b.tvPlace.text = card.place; b.tvDescription.text = card.description
         // A completed request is a record: nothing on this page changes it any more

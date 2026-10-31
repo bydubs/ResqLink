@@ -60,6 +60,7 @@ class CommandCenterActivity : AppCompatActivity() {
     private lateinit var b: ActivityCommandCenterBinding
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private val accounts by lazy { FirestoreAccountRepository() }
+    private val admins by lazy { CcAdmins(this) }
     private var sosSubscription: Subscription? = null
     private var reportsSubscription: Subscription? = null
     private var activeSosSubscription: Subscription? = null
@@ -77,22 +78,15 @@ class CommandCenterActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.rescuecircle.routing.graph.PlaceLabel.preload(this)   // street names come from the bundled map; load it before the first card is drawn
         // The role is read from Firestore at sign-in; a barangay admin has no business here
         if (!AdminScope.isCommandCenter(this)) { finish(); return }
         b = ActivityCommandCenterBinding.inflate(layoutInflater)
         setContentView(b.root)
+        paintStatusBar(androidx.core.content.ContextCompat.getColor(this, com.rescuecircle.R.color.cca_header))
 
         CcNav.bind(this, b.ccNav, CcNav.Tab.MONITOR, 0xFF1D2026.toInt())
-        b.btnMenu.setOnClickListener { b.ccDrawer.openDrawer(GravityCompat.END) }
-        b.itemStats.setOnClickListener { closePanelThen { startActivity(Intent(this, AdminStatisticsActivity::class.java)) } }
-        b.itemAdmins.setOnClickListener { closePanelThen { showAdmins() } }
-        b.itemSettings.setOnClickListener { closePanelThen { startActivity(Intent(this, AdminSettingsActivity::class.java)) } }
-        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
-            override fun handleOnBackPressed() {
-                if (b.ccDrawer.isDrawerOpen(GravityCompat.END)) b.ccDrawer.closeDrawer(GravityCompat.END)
-                else { isEnabled = false; onBackPressedDispatcher.onBackPressed() }
-            }
-        })
+        CcMenu.bind(this, b.ccDrawer, b.btnMenu, b.menuPanel) { admins.show() }
         b.btnBell.setOnClickListener { showBell() }
         b.tvViewAll.setOnClickListener { startActivity(Intent(this, CcReportsActivity::class.java)) }
         b.tabSos.setOnClickListener { pickKind(sos = true) }
@@ -184,7 +178,11 @@ class CommandCenterActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
         val open = (current ?: CommandCenterSummary(allSos, allReports, 0L)).unassigned
-        val admins = pendingAdmins.map { a -> Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { adminActions(a) } }
+        // Tapping a waiting admin pops up Approve and Not approve; the list drops them at once and the bell opens again
+        fun done(a: AdminSummary) { pendingAdmins = pendingAdmins.filter { it.id != a.id }; render(); showBell() }
+        val admins = pendingAdmins.map { a ->
+            Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { admins.actions(a, back = { showBell() }, then = { done(a) }) }
+        }
         NotificationSheet.show(this, "Notifications", admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
                 if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") else r.typeLabel,
@@ -192,70 +190,5 @@ class CommandCenterActivity : AppCompatActivity() {
                 startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r))
             }
         })
-    }
-
-    private fun closePanelThen(action: () -> Unit) {
-        b.ccDrawer.closeDrawer(GravityCompat.END)
-        action()
-    }
-
-    // ── Admins: approve, assign a barangay ────────────────────────────────────
-
-    /** Every admin, those waiting for approval first; tapping one offers what can be done to it. */
-    private fun showAdmins() {
-        lifecycleScope.launch {
-            val admins = try { accounts.admins() } catch (e: Exception) {
-                Toast.makeText(this@CommandCenterActivity, ErrorText.of(e), Toast.LENGTH_LONG).show(); return@launch
-            }
-            NotificationSheet.show(this@CommandCenterActivity, "Admins",
-                admins.map { a -> Notice(if (a.approved) "ADMIN" else "NEW", a.name, a.status, "", !a.approved) { adminActions(a) } },
-                subtitle = admins.count { !it.approved }.let { if (it == 0) "All approved" else "$it waiting for approval" }, emptyText = "No admins yet")
-        }
-    }
-
-    private fun adminActions(a: AdminSummary) {
-        val label = if (!a.approved) "Approve" else "Assign barangay"
-        NotificationSheet.show(this, a.name, listOf(Notice("", label, a.email, "", false) { if (!a.approved) approve(a) else pickBarangayFor(a) }), subtitle = a.status)
-    }
-
-    private fun approve(a: AdminSummary) {
-        lifecycleScope.launch {
-            try {
-                accounts.approveAdmin(a.id)
-                Toast.makeText(this@CommandCenterActivity, "Approved ${a.name}", Toast.LENGTH_SHORT).show()
-                showAdmins()
-            } catch (e: Exception) {
-                Toast.makeText(this@CommandCenterActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
-            }
-        }
-    }
-
-    /** One of the 10 barangays, or none (that admin then sees every report). */
-    private fun pickBarangayFor(a: AdminSummary) {
-        val areas = CoverageArea.barangays(this).sortedBy { it.name }
-        if (areas.isEmpty()) { Toast.makeText(this, "Barangay map missing", Toast.LENGTH_LONG).show(); return }
-        val names = listOf("No barangay (sees every report)") + areas.map { it.name }
-        var picked = areas.indexOfFirst { it.name == a.barangay } + 1   // 0 = none
-        NotificationSheet.show(this, "Barangay for ${a.name}", names.mapIndexed { i, n ->
-            Notice("", n, if (i == picked) "Current" else "", "", false) { assign(a, areas.getOrNull(i - 1)) }
-        }, subtitle = "Pick the barangay this admin answers for")
-    }
-
-    /** Sets the barangay on the admin's account and keeps its station (used for "nearest station") in step. */
-    private fun assign(a: AdminSummary, area: AreaBorder?) {
-        lifecycleScope.launch {
-            try {
-                accounts.assignBarangay(a.id, area?.name)
-                val centers = FirestoreCommandCenterRepository()
-                if (area == null) centers.remove(a.id)
-                else Areas.centroid(area)?.let { (lat, lon) ->
-                    centers.save(CommandCenter(a.id, CommandCenters.barangayCenterName(area.name), "", lat, lon, a.name))
-                }
-                Toast.makeText(this@CommandCenterActivity, "Saved for ${a.name}", Toast.LENGTH_SHORT).show()
-                showAdmins()
-            } catch (e: Exception) {
-                Toast.makeText(this@CommandCenterActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
-            }
-        }
     }
 }

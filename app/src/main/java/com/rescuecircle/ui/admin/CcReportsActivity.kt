@@ -47,11 +47,14 @@ class CcReportsActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        com.rescuecircle.routing.graph.PlaceLabel.preload(this)   // street names come from the bundled map; load it before the first card is drawn
         // The role is read from Firestore at sign-in; a barangay admin has no business here
         if (!AdminScope.isCommandCenter(this)) { finish(); return }
         b = ActivityCcReportsBinding.inflate(layoutInflater)
         setContentView(b.root)
         CcNav.bind(this, b.ccNav, CcNav.Tab.REPORTS, 0xFF15171C.toInt())
+        paintStatusBar(0xFF1D2026.toInt())   // the top of this screen's background
+        CcMenu.bind(this, b.ccDrawer, b.btnMenu, b.menuPanel) { CcAdmins(this).show() }
         buildTabs()
     }
 
@@ -118,6 +121,11 @@ class CcReportsActivity : AppCompatActivity() {
         val me = FirebaseRepository.currentUser?.uid
         b.cardList.removeAllViews()
         val rows = all.filter { inTab(it, now) }.sortedByDescending { it.timestamp }
+        if (rows.isEmpty()) b.cardList.addView(TextView(this).apply {
+            text = "Nothing on the list"; textSize = 14f; gravity = android.view.Gravity.CENTER
+            typeface = ResourcesCompat.getFont(this@CcReportsActivity, R.font.arya)
+            setTextColor(0xFFAAB0BB.toInt()); setPadding(0, dp(40), 0, 0)
+        })
         rows.take(limit).forEach { r ->
             val c = ItemCcaReportBinding.inflate(layoutInflater, b.cardList, false)
             val color = getColor(tab.color)

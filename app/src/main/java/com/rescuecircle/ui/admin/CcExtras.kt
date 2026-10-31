@@ -24,13 +24,13 @@ object CcExtras {
     }
 
     /**
-     * Which screen a tapped request opens: the assigned admin verifies it, a verified one is distributed,
-     * everything else is the Command Center's request page (details and assign).
+     * Which screen a tapped request opens: the assigned admin verifies it, a verified one
+     * is followed on the Live Monitor, everything else is the Command Center's request page (details and assign).
      */
     fun screenFor(report: Report, myUid: String?): Class<*> = when {
         report.statusOrPending == ReportStatus.COMPLETED -> CcRequestActivity::class.java   // a closed request is only shown
         report.assignedTo != null && report.assignedTo == myUid && !report.verification.isVerified -> CcVerifyActivity::class.java
-        report.verification.isVerified && report.sentTo.isEmpty() -> CcDistributeActivity::class.java
+        report.verification.isVerified && report.sentTo.isEmpty() -> CcMonitorActivity::class.java   // followed on the map; "Assign" on its card opens the request page
         else -> CcRequestActivity::class.java
     }
 }
