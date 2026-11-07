@@ -102,6 +102,7 @@ class AdminSettingsActivity : AppCompatActivity() {
                 hint = "Enter new password"
                 inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD
                 setPadding(48, 32, 48, 32)
+                setTextColor(context.getColor(com.rescuecircle.R.color.ccc_text)); setHintTextColor(context.getColor(com.rescuecircle.R.color.ccc_muted))
             }
             AlertDialog.Builder(this)
                 .setTitle("Change Password")

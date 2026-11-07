@@ -360,6 +360,8 @@ class AdminReportsActivity : AppCompatActivity() {
         val input = EditText(this).apply {
             hint = "Paste the SOS text or its Ref code"
             minLines = 3; gravity = android.view.Gravity.TOP
+            setPadding(48, 32, 48, 32)
+            setTextColor(context.getColor(R.color.ccc_text)); setHintTextColor(context.getColor(R.color.ccc_muted))
         }
         AlertDialog.Builder(this).setTitle("Paste SOS code").setView(input)
             .setPositiveButton("Read") { _, _ ->

@@ -14,6 +14,27 @@
         <!-- Android 15 (targetSdk 35) forces edge-to-edge; keep the existing layouts
              below the status bar until screens handle window insets themselves -->
         <item name="android:windowOptOutEdgeToEdgeEnforcement" tools:targetApi="35">true</item>
+        <!-- Every plain AlertDialog (framework and appcompat) gets the dark rounded card -->
+        <item name="android:alertDialogTheme">@style/AppDialog</item>
+        <item name="alertDialogTheme">@style/AppDialogCompat</item>
+    </style>
+
+    <style name="AppDialog" parent="android:Theme.Material.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:textColorPrimary">@color/ccc_text</item>
+        <item name="android:textColorSecondary">@color/ccc_muted</item>
+        <item name="android:textColorHint">@color/ccc_muted</item>
+        <item name="android:colorAccent">@color/ccc_select</item>
+        <item name="android:colorBackground">@color/ccc_card</item>
+    </style>
+
+    <style name="AppDialogCompat" parent="Theme.AppCompat.Dialog.Alert">
+        <item name="android:windowBackground">@drawable/bg_dialog</item>
+        <item name="android:textColorPrimary">@color/ccc_text</item>
+        <item name="android:textColorSecondary">@color/ccc_muted</item>
+        <item name="android:textColorHint">@color/ccc_muted</item>
+        <item name="colorAccent">@color/ccc_select</item>
+        <item name="android:colorBackground">@color/ccc_card</item>
     </style>
 
     <!-- Verify panel: a floating bottom sheet over the request page -->
