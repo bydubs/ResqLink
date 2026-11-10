@@ -191,7 +191,12 @@ class CcVerifyActivity : AppCompatActivity() {
                     verified.await(); labelled?.await()
                 }
                 if (result == Verification.FALSE_ALARM) repository.markCompleted(r)
-                finish()   // back to the request page, which shows the new status and where the barangays are picked
+                // A false alarm is closed, so nothing is left to do on its request page: the Command Center goes back to the Monitor
+                if (result == Verification.FALSE_ALARM && AdminScope.isCommandCenter(this@CcVerifyActivity)) {
+                    startActivity(Intent(this@CcVerifyActivity, CommandCenterActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+                }
+                finish()   // otherwise back to the request page, which shows the new status and where the barangays are picked
             } catch (e: Exception) {
                 Toast.makeText(this@CcVerifyActivity, ErrorText.of(e), Toast.LENGTH_LONG).show()
                 b.btnSave.isEnabled = true; refresh()
