@@ -72,6 +72,7 @@ class CcRequestActivity : AppCompatActivity() {
         // Who reported it; with no name given, where it is from
         b.tvVictim.text = if (r.isSos) card.victim
             else r.victimName?.takeIf { it.isNotBlank() } ?: r.userName?.takeIf { it.isNotBlank() } ?: ReportCardFormat.whereFrom(r)
+        report = r; refreshSelection()   // the red button follows the status: greyed out until the request is verified
         b.tvStatus.text = if (r.verification.isVerified) r.verification.displayName else "Unverified"
         b.statusDot.setBackgroundResource(when (r.verification) {   // the same colours as the Verify page's result buttons
             Verification.CONFIRMED -> R.drawable.bg_ccc_dot_ok
@@ -158,8 +159,9 @@ class CcRequestActivity : AppCompatActivity() {
             row.ind.text = if (on) "✓" else ""
         }
         val n = selected.size
-        b.btnAssign.isEnabled = n > 0
-        b.btnAssign.alpha = if (n > 0) 1f else 0.45f
+        val ready = n > 0 && report?.verification?.isVerified == true   // an unverified request is verified first, then handed on
+        b.btnAssign.isEnabled = ready
+        b.btnAssign.alpha = if (ready) 1f else 0.45f
         b.btnAssign.text = if (n > 1) "Assign and notify $n admins" else "Assign and notify admin"
     }
 
@@ -205,6 +207,7 @@ class CcRequestActivity : AppCompatActivity() {
         val r = report ?: return
         val names = rows.map { it.first }.filter { it in selected }   // nearest first
         if (names.isEmpty()) { Toast.makeText(this, "Pick a barangay first", Toast.LENGTH_SHORT).show(); return }
+        if (!r.verification.isVerified) { Toast.makeText(this, "Verify the request first", Toast.LENGTH_SHORT).show(); return }
         b.btnAssign.isEnabled = false
         lifecycleScope.launch {
             try {
