@@ -128,7 +128,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="4dp"
                 android:orientation="vertical" />
-            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:fontFamily="@font/arya" android:textColor="@color/ccc_muted" android:textSize="13sp" android:text="@string/label_this_report" android:textAllCaps="true" android:letterSpacing="0.115" />
+            <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:fontFamily="@font/arya" android:textColor="@color/ccc_muted" android:textSize="13sp" android:id="@+id/tvLabelHeading" android:text="@string/label_this_report" android:textAllCaps="true" android:letterSpacing="0.115" />
 
             <androidx.constraintlayout.widget.ConstraintLayout
                 android:layout_width="match_parent"

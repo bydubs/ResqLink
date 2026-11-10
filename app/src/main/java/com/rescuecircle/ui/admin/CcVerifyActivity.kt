@@ -32,8 +32,24 @@ class CcVerifyActivity : AppCompatActivity() {
     private var number: String? = null
     private var outcome: Verification? = null   // nothing is chosen until the caller's answer is picked
     private var label: Agency? = null
+    private var reason: String? = null   // why the call ended the way it did; saved as the result's note
     private val resultViews = mutableListOf<Pair<Verification, ItemCccResultBinding>>()
-    private val chips = mutableListOf<Pair<Agency, TextView>>()
+    private val chipViews = mutableListOf<TextView>()
+
+    companion object {
+        /**
+         * What the six chips ask once the caller's answer is anything but "Confirmed real": a reason of that
+         * answer's own kind, in place of the agency labels. Each list has six, one per chip.
+         */
+        internal val REASONS = mapOf(
+            Verification.FALSE_ALARM to (R.string.why_false_alarm to listOf("Pressed by accident", "Test or drill", "Prank", "Duplicate", "Already resolved", "Other")),
+            Verification.UNREACHABLE to (R.string.why_no_answer to listOf("Rang, no pickup", "Phone off", "Out of coverage", "Line busy", "Went to voicemail", "Other")),
+            Verification.WRONG_NUMBER to (R.string.why_wrong_number to listOf("Not in service", "Someone else's number", "Missing digits", "Typo in the number", "No number on file", "Other"))
+        )
+    }
+
+    /** The reasons to pick from for the chosen answer, or null when the chips are the agency labels. */
+    private val reasons get() = REASONS[outcome]?.second
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,6 +97,7 @@ class CcVerifyActivity : AppCompatActivity() {
 
         // Call-back results, two to a row with a 6 px gap
         outcome = r.verification.takeIf { it.isVerified }
+        reason = r.verificationNote?.takeIf { it in reasons.orEmpty() }
         Verification.outcomes.chunked(2).forEach { pair ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -91,7 +108,7 @@ class CcVerifyActivity : AppCompatActivity() {
                 item.tvLabel.text = v.displayName
                 item.dot.setBackgroundResource(dotFor(v))
                 (item.root.layoutParams as LinearLayout.LayoutParams).apply { if (i == 0) marginEnd = dp(3) else marginStart = dp(3) }
-                item.root.setOnClickListener { outcome = v; refresh() }
+                item.root.setOnClickListener { if (outcome != v) reason = null; outcome = v; refresh() }   // a reason belongs to one answer
                 row.addView(item.root)
                 resultViews += v to item
             }
@@ -101,10 +118,9 @@ class CcVerifyActivity : AppCompatActivity() {
         // Labels: the chips are in the design's order (Fire, LGU, Medical, Disaster, Crime, Accident)
         label = r.label?.let { l -> Agency.entries.firstOrNull { it.department.equals(l, ignoreCase = true) } }
             ?: Agency.entries.firstOrNull { r.type in it.types }
-        listOf(b.chipFire, b.chipLgu, b.chipMedical, b.chipDisaster, b.chipCrime, b.chipAccident).zip(Agency.entries).forEach { (chip, a) ->
-            chip.text = a.department
-            chip.setOnClickListener { label = a; refresh() }
-            chips += a to chip
+        chipViews += listOf(b.chipFire, b.chipLgu, b.chipMedical, b.chipDisaster, b.chipCrime, b.chipAccident)
+        chipViews.forEachIndexed { i, chip ->
+            chip.setOnClickListener { val list = reasons; if (list != null) reason = list[i] else label = Agency.entries[i]; refresh() }
         }
         refresh()
     }
@@ -127,16 +143,20 @@ class CcVerifyActivity : AppCompatActivity() {
     /** Highlights the chosen result and label, and words the button for what saving will do. */
     private fun refresh() {
         resultViews.forEach { (v, item) -> item.root.setBackgroundResource(if (v == outcome) borderFor(v) else R.drawable.bg_ccc_res_off) }
-        chips.forEach { (a, chip) ->
-            val on = a == label
+        // The chips are the agency labels, or the reasons for the chosen answer when it is anything but "Confirmed real"
+        val list = reasons
+        b.tvLabelHeading.setText(REASONS[outcome]?.first ?: R.string.label_this_report)
+        chipViews.forEachIndexed { i, chip ->
+            chip.text = list?.get(i) ?: Agency.entries[i].department
+            val on = if (list != null) list[i] == reason else Agency.entries[i] == label
             chip.setBackgroundResource(if (on) R.drawable.bg_ccc_chip_on else R.drawable.bg_ccc_chip)
             chip.setTextColor(if (on) 0xFF1D2026.toInt() else 0xFFF2F3F5.toInt())
         }
-        // Done once the call-back result and the label are both chosen
-        val ready = outcome != null && label != null
+        // Done once the call-back result and its label (or reason) are both chosen
+        val ready = outcome != null && (if (list != null) reason != null else label != null)
         b.btnSave.isEnabled = ready
         b.btnSave.alpha = if (ready) 1f else 0.45f
-        b.btnSave.text = if (ready) "Done" else "Pick a result and a label"
+        b.btnSave.text = if (ready) "Done" else if (list != null) "Pick a result and a reason" else "Pick a result and a label"
     }
 
     /** Opens the dialer on the reporter's number; the admin dials, then records the outcome here. */
@@ -157,16 +177,18 @@ class CcVerifyActivity : AppCompatActivity() {
     private fun save() {
         val r = report ?: return
         val result = outcome ?: return
-        val chosen = label ?: return
+        // A reason replaces the label for every answer but "Confirmed real"; the report keeps the label it had
+        val note = if (reasons != null) reason ?: return else null
+        val chosen = if (reasons != null) null else label ?: return
         val uid = FirebaseRepository.currentUser?.uid
         if (uid == null) { Toast.makeText(this, "Please sign in again", Toast.LENGTH_LONG).show(); return }
         b.btnSave.isEnabled = false; b.btnSave.text = "Saving…"
         lifecycleScope.launch {
             try {
                 coroutineScope {
-                    val verified = async { repository.setVerification(r, result, null, uid) }
-                    val labelled = async { repository.setLabel(r, chosen.department) }
-                    verified.await(); labelled.await()
+                    val verified = async { repository.setVerification(r, result, note, uid) }
+                    val labelled = chosen?.let { async { repository.setLabel(r, it.department) } }
+                    verified.await(); labelled?.await()
                 }
                 if (result == Verification.FALSE_ALARM) repository.markCompleted(r)
                 finish()   // back to the request page, which shows the new status and where the barangays are picked
