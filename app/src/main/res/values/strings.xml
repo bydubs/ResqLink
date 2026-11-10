@@ -31,7 +31,7 @@
     <!-- Login Success -->
     <string name="desc_success_illustration">Success Illustration</string>
     <string name="title_login_success">Success!</string>
-    <string name="desc_login_success">Your account has been created successfully.</string>
+    <string name="desc_login_success">You are signed in and ready to go.</string>
 
     <!-- Sign In -->
 
