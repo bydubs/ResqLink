@@ -20,14 +20,16 @@ import com.rescuecircle.utils.NotificationHelper
 import com.rescuecircle.utils.RelayGuard
 import com.rescuecircle.utils.SmsHelper
 import com.rescuecircle.utils.SosCode
+import com.rescuecircle.utils.SosInbox
+import com.rescuecircle.ui.admin.AdminScope
 
 /**
  * Intercepts all incoming SMS and looks for the RESCUE protocol (RESCUE|displayName|latitude|longitude)
  * or the "Ref ..." code every SOS text carries.
  *
  * On match:
- *   1. If this device has internet (admin phone) → write SOS to Firestore
- *      so the admin dashboard sees it even though the sender was offline.
+ *   1. RESCUE protocol, device online and an approved admin → write SOS to Firestore so the dashboard
+ *      sees it even though the sender was offline. A "Ref" text on an admin phone goes to the bell instead.
  *   2. Updates member location in Firestore (if logged in as user)
  *   3. Shows a high-priority SOS notification
  *   4. Sends a local broadcast so MainActivity refreshes the map
@@ -67,23 +69,23 @@ class SmsReceiver : BroadcastReceiver() {
             val name = (parts?.get(1) ?: code!!.name).trim()
             val lat  = parts?.get(2)?.trim()?.toDouble() ?: code!!.latitude
             val lon  = parts?.get(3)?.trim()?.toDouble() ?: code!!.longitude
-            val sentAt = code?.atMs ?: System.currentTimeMillis()
 
             if (BuildConfig.DEBUG) Log.i(TAG, "RESCUE from $name at $lat,$lon")
+
+            // A "Ref" text goes to the bell of an admin phone; a tap there saves it (SosCodeSaver). Nothing is saved by itself.
+            if (code != null && AdminScope.knownAdmin(context)) SosInbox.add(context, code)
 
             // 1. If THIS device has internet → write SOS to Firestore directly.
             //    This bridges the gap: offline user sent SMS, admin (online) receives
             //    it and their app saves it to Firestore so dashboard shows it.
             val relayer = FirebaseRepository.uid   // rules require the relaying account's uid
-            if (relayer != null && phone.isNotEmpty() && lat in -90.0..90.0 && lon in -180.0..180.0 &&
+            if (parts != null && relayer != null && phone.isNotEmpty() && lat in -90.0..90.0 && lon in -180.0..180.0 &&
                 isNetworkAvailable(context)) {
                 AppScope.launch {
                     try {
                         // Only an approved admin's phone may save a relayed SOS (firestore.rules)
                         if (!FirebaseRepository.isAdmin()) return@launch
                         // RelayGuard drops repeats and per-sender floods (a text can claim to be from anyone)
-                        // The barangay's phone and the Command Center's get the same text: the one that is first saves it
-                        if (code != null && repository.relayedSosExists(phone.take(128), sentAt)) return@launch
                         if (!RelayGuard.shared.tryRelay(phone, RelayGuard.fingerprint(lat, lon), System.currentTimeMillis())) return@launch
                         repository.saveRelayedSos(RelayedSos(
                             userId    = phone.take(128),        // use sender phone as id
@@ -91,7 +93,7 @@ class SmsReceiver : BroadcastReceiver() {
                             latitude  = lat,
                             longitude = lon,
                             reason    = "SMS SOS (offline sender)",
-                            timestamp = sentAt,
+                            timestamp = System.currentTimeMillis(),
                             source    = SosSource.SMS,
                             relayedBy = relayer
                         ))

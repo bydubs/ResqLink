@@ -35,6 +35,7 @@ import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.utils.FirebaseRepository
+import com.rescuecircle.utils.SosInbox
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -157,7 +158,7 @@ class CommandCenterActivity : AppCompatActivity() {
         b.tvAssigned.text = "%02d".format(summary.assigned)
         b.tvClosed.text = "%02d".format(summary.closed)
         b.tvUnassigned.text = summary.heading(showSos)
-        b.bellDot.visibility = if (summary.hasUnassigned) View.VISIBLE else View.GONE
+        b.bellDot.visibility = if (summary.hasUnassigned || SosInbox.all(this).isNotEmpty()) View.VISIBLE else View.GONE
         val open = summary.openList(showSos)
 
         b.requestList.removeAllViews()
@@ -183,7 +184,7 @@ class CommandCenterActivity : AppCompatActivity() {
         val admins = pendingAdmins.map { a ->
             Notice("ADMIN", a.name, "Wants to join as an admin · ${a.email}", "", false) { admins.actions(a, back = { showBell() }, then = { done(a) }) }
         }
-        NotificationSheet.show(this, "Notifications", admins + open.map { r ->
+        NotificationSheet.show(this, "Notifications", SosCodeSaver.notices(this) + admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
                 if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") else r.typeLabel,
                 PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), r.ccAge(now), r.isSos || r.isExpired(now)) {

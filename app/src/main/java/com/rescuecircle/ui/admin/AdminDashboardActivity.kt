@@ -33,6 +33,7 @@ import com.rescuecircle.ui.admin.dashboard.IncidentRow
 import com.rescuecircle.ui.admin.dashboard.ResponderLocation
 import com.rescuecircle.ui.admin.dashboard.SosRow
 import com.rescuecircle.utils.FirebaseRepository
+import com.rescuecircle.utils.SosInbox
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -233,7 +234,7 @@ class AdminDashboardActivity : AppCompatActivity() {
     /** The bell: a list of the active requests; tapping one opens it in Tracking. */
     private fun showActiveRequests() {
         val now = System.currentTimeMillis()
-        NotificationSheet.show(this, "Notifications", activeNow.map { r ->
+        NotificationSheet.show(this, "Notifications", SosCodeSaver.notices(this) + activeNow.map { r ->
             val row = IncidentRow(r, "", now)
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department), row.heading,
                 PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), row.timeText, r.isSos) {
@@ -319,7 +320,7 @@ class AdminDashboardActivity : AppCompatActivity() {
             b.tvClosedCount.text = "%02d".format(summary.completed)
             b.tvAdminCurrentAddress.text = "${summary.activeCount} active incidents"
             activeNow = summary.incidents.take(MAX_LISTED_INCIDENTS)
-            b.bellDot.visibility = if (summary.activeCount > 0) View.VISIBLE else View.GONE
+            b.bellDot.visibility = if (summary.activeCount > 0 || SosInbox.all(this).isNotEmpty()) View.VISIBLE else View.GONE
 
             // Incident rows: nearest to the responder first (see DashboardSummary)
             val now = System.currentTimeMillis()
