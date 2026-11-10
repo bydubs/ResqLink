@@ -451,7 +451,8 @@ class LocationService : Service() {
             // Texts, then Firestore or the offline queue (see SosDispatcher)
             val outcome = sosDispatcher.dispatch(SosDispatcher.Request(
                 displayName = name, reason = reason, countSuffix = countSuffix,
-                contacts = emergencyContacts, uid = uid, fix = fix, place = place, nowMs = now, barangay = barangay
+                contacts = emergencyContacts, uid = uid, fix = fix, place = place, nowMs = now, barangay = barangay,
+                commandCenter = BuildConfig.CMD_SMS_NUMBER.takeIf { it.isNotBlank() }
             ))
             if (BuildConfig.DEBUG) Log.d(TAG, "SOS dispatched: $outcome")
         }
