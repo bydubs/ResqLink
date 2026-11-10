@@ -61,9 +61,8 @@ class SmsReceiver : BroadcastReceiver() {
         if (BuildConfig.DEBUG) Log.d(TAG, "SMS from $phone: $body")
 
         // The RESCUE protocol, or the "Ref ..." code every SOS text carries (see SosCode)
-        // The code comes first: an SOS text also carries coordinates, which would match the RESCUE parse and skip the bell
-        val code = SosCode.decode(body.toString())
-        val parts = if (code == null) SmsHelper.parseRescueSms(body.toString()) else null
+        val parts = SmsHelper.parseRescueSms(body.toString())
+        val code = if (parts == null) SosCode.decode(body.toString()) else null
         if (parts == null && code == null) return
 
         try {
