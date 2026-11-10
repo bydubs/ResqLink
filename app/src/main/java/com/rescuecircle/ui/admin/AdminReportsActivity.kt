@@ -57,6 +57,8 @@ class AdminReportsActivity : AppCompatActivity() {
     private var agency: Agency? = null
     /** On the SOS chip the dropdown picks how the SOS was sent instead; null is all of them. */
     private var trigger: SosTrigger? = null
+    /** On the Completed chip the dropdown picks the call-back result instead; null is all of them. */
+    private var result: Verification? = null
     /** Everything the current filter fetched; [reports] is what is left after the agency is applied. */
     private var loaded: List<Report> = emptyList()
 
@@ -286,7 +288,10 @@ class AdminReportsActivity : AppCompatActivity() {
         }
         }
         b.agencyMenu.removeAllViews()
-        if (sos) {
+        if (currentFilter == ReportFilter.COMPLETED) {
+            b.agencyMenu.addView(item("All results", null) { result = null })
+            Verification.outcomes.forEach { v -> b.agencyMenu.addView(item(v.displayName, v.blurb) { result = v }) }
+        } else if (sos) {
             b.agencyMenu.addView(item("All SOS", null) { trigger = null })
             SosTrigger.entries.forEach { t -> b.agencyMenu.addView(item(t.label, t.blurb) { trigger = t }) }
         } else {
@@ -296,21 +301,31 @@ class AdminReportsActivity : AppCompatActivity() {
         updatePill()
     }
 
-    /** The pill says what is picked: "All" until an agency (or, on SOS, a type) is chosen. */
+    /** The pill says what is picked: "All" until an agency (or, on SOS, a type; on Completed, a result) is chosen. */
     private fun updatePill() {
-        b.tvAgencyPill.text =
-            if (currentFilter == ReportFilter.SOS) trigger?.label ?: "All SOS"
-            else agency?.department ?: "All"
+        b.tvAgencyPill.text = when (currentFilter) {
+            ReportFilter.SOS -> trigger?.label ?: "All SOS"
+            ReportFilter.COMPLETED -> result?.displayName ?: "All results"
+            else -> agency?.department ?: "All"
+        }
     }
 
     /** Shows [loaded] narrowed to the chosen agency, ordered for the responder. */
     private fun showReports() {
         val sos = currentFilter == ReportFilter.SOS
-        val shown = loaded.filter { r -> if (sos) trigger?.matches(r) ?: true else agency?.handles(r) ?: true }
+        val completed = currentFilter == ReportFilter.COMPLETED
+        val shown = loaded.filter { r ->
+            when {
+                sos -> trigger?.matches(r) ?: true
+                completed -> result?.let { r.verification == it } ?: true
+                else -> agency?.handles(r) ?: true
+            }
+        }
         reports.clear(); reports.addAll(ranked(shown))
         if (reports.isEmpty()) {
             b.rvReports.visibility = View.GONE
             b.tvNoReports.text = when {
+                completed && result != null -> "No reports marked ${result!!.displayName}"
                 sos && trigger != null -> "No ${trigger!!.label} requests"
                 !sos && agency != null -> "No ${agency!!.department} reports"
                 else -> "Nothing on the list"

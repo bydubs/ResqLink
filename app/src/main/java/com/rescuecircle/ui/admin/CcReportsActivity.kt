@@ -2,6 +2,7 @@ package com.rescuecircle.ui.admin
 
 import android.os.Bundle
 import android.util.Log
+import android.view.View
 import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -15,6 +16,7 @@ import com.rescuecircle.model.Agency
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.latestOpenPerSender
 import com.rescuecircle.model.ReportStatus
+import com.rescuecircle.model.Verification
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
@@ -40,6 +42,8 @@ class CcReportsActivity : AppCompatActivity() {
     }
 
     private var tab = Tab.NEW
+    /** On the Completed tab, narrows the list to one call-back result; null shows all of them. */
+    private var result: Verification? = null
     /** How many cards are drawn; the rest wait behind "Show more", so a long archive does not freeze the tab. */
     private var limit = PAGE
     private val dateFormat = SimpleDateFormat("MMMM d, yyyy", Locale.getDefault())
@@ -104,6 +108,28 @@ class CcReportsActivity : AppCompatActivity() {
                 setTextColor(if (on) 0xFF1D2026.toInt() else 0xFFF2F3F5.toInt())
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
         }
+        b.resultPill.visibility = if (tab == Tab.COMPLETED) View.VISIBLE else View.GONE   // the filter belongs to Completed
+        b.tvResultPill.text = result?.displayName ?: getString(R.string.all_results)
+        b.resultPill.setOnClickListener { showResultMenu() }
+    }
+
+    /** The result filter's dropdown, the same card as the admin Reports screen's: a title and a line for each result. */
+    private fun showResultMenu() {
+        val menu = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setBackgroundResource(R.drawable.bg_archive_menu); setPadding(0, dp(8), 0, dp(8))
+        }
+        val popup = android.widget.PopupWindow(menu, dp(210), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+            elevation = dp(8).toFloat(); setBackgroundDrawable(android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT))
+        }
+        fun item(title: String, blurb: String?, pick: () -> Unit) = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8))
+            addView(TextView(context).apply { text = title; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
+            if (blurb != null) addView(TextView(context).apply { text = blurb; textSize = 12f; setTextColor(0xFF7C8696.toInt()) })
+            setOnClickListener { pick(); popup.dismiss(); limit = PAGE; buildTabs(); render() }
+        }
+        menu.addView(item(getString(R.string.all_results), null) { result = null })
+        Verification.outcomes.forEach { v -> menu.addView(item(v.displayName, v.blurb) { result = v }) }
+        popup.showAsDropDown(b.resultPill, b.resultPill.width - dp(210), dp(4))   // right edges line up
     }
 
     private fun inTab(r: Report): Boolean {
@@ -120,7 +146,7 @@ class CcReportsActivity : AppCompatActivity() {
         val now = System.currentTimeMillis()
         val me = FirebaseRepository.currentUser?.uid
         b.cardList.removeAllViews()
-        val rows = all.filter { inTab(it) }.sortedByDescending { it.timestamp }
+        val rows = all.filter { inTab(it) && (tab != Tab.COMPLETED || result == null || it.verification == result) }.sortedByDescending { it.timestamp }
         if (rows.isEmpty()) b.cardList.addView(TextView(this).apply {
             text = "Nothing on the list"; textSize = 14f; gravity = android.view.Gravity.CENTER
             typeface = ResourcesCompat.getFont(this@CcReportsActivity, R.font.arya)

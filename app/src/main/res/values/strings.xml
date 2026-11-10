@@ -217,6 +217,7 @@
     <string name="are_you_okay_did">Are you okay? Did you send this SOS? What is happening and where are you now?</string>
     <string name="call_back_result">Call-back result</string>
     <string name="label_this_report">Label this report</string>
+    <string name="all_results">All results</string>
     <string name="why_false_alarm">Why was it a false alarm?</string>
     <string name="why_no_answer">Why was there no answer?</string>
     <string name="why_wrong_number">What was wrong with the number?</string>

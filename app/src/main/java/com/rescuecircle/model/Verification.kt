@@ -12,6 +12,15 @@ enum class Verification(val raw: String, val displayName: String) {
     UNREACHABLE("unreachable", "No answer"),
     WRONG_NUMBER("wrong_number", "Wrong number");
 
+    /** One line saying what the result means, under its name in a filter menu. */
+    val blurb: String get() = when (this) {
+        CONFIRMED -> "The caller said it was real"
+        FALSE_ALARM -> "Nothing was wrong"
+        UNREACHABLE -> "Nobody picked up"
+        WRONG_NUMBER -> "The number was not theirs"
+        UNVERIFIED -> "No call-back yet"
+    }
+
     /** An admin has recorded a call outcome. */
     val isVerified: Boolean get() = this != UNVERIFIED
 
