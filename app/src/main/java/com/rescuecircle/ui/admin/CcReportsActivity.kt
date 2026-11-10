@@ -102,15 +102,39 @@ class CcReportsActivity : AppCompatActivity() {
                 text = t.label; textSize = 14f; gravity = android.view.Gravity.CENTER; maxLines = 1
                 typeface = ResourcesCompat.getFont(this@CcReportsActivity, R.font.arya)
                 setPadding(dp(14), 0, dp(14), 0); minHeight = dp(44); isClickable = true
-                setOnClickListener { tab = t; limit = PAGE; buildTabs(); render() }
+                setOnClickListener { tab = t; limit = PAGE; buildTabs(); render(); fadeList() }
                 val on = t == tab
                 setBackgroundResource(if (on) R.drawable.bg_cca_tab_on else R.drawable.bg_cca_tab)
                 setTextColor(if (on) 0xFF1D2026.toInt() else 0xFFF2F3F5.toInt())
             }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
         }
-        b.resultPill.visibility = if (tab == Tab.COMPLETED) View.VISIBLE else View.GONE   // the filter belongs to Completed
+        showPill(tab == Tab.COMPLETED)   // the filter belongs to Completed
         b.tvResultPill.text = result?.displayName ?: getString(R.string.all_results)
         b.resultPill.setOnClickListener { showResultMenu() }
+    }
+
+    private var pillShown = false
+
+    /** The pill slides in from the burger's side and fades, and goes the same way, instead of snapping. */
+    private fun showPill(show: Boolean) {
+        if (show == pillShown) return
+        pillShown = show
+        val pill = b.resultPill
+        pill.animate().cancel()
+        val away = dp(16).toFloat()
+        if (show) {
+            pill.alpha = 0f; pill.translationX = away; pill.visibility = View.VISIBLE
+            pill.animate().alpha(1f).translationX(0f).setDuration(220).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+        } else {
+            pill.animate().alpha(0f).translationX(away).setDuration(160).withEndAction { if (!pillShown) pill.visibility = View.GONE }.start()
+        }
+    }
+
+    /** The cards fade in when a tab or result is picked; reloads from the server do not call this, so they never flash. */
+    private fun fadeList() {
+        b.cardList.animate().cancel()
+        b.cardList.alpha = 0f
+        b.cardList.animate().alpha(1f).setDuration(180).start()
     }
 
     /** The result filter's dropdown, the same card as the admin Reports screen's: a title and a line for each result. */
@@ -125,11 +149,18 @@ class CcReportsActivity : AppCompatActivity() {
             orientation = LinearLayout.VERTICAL; setPadding(dp(14), dp(8), dp(14), dp(8))
             addView(TextView(context).apply { text = title; textSize = 16f; setTextColor(0xFFFFFFFF.toInt()) })
             if (blurb != null) addView(TextView(context).apply { text = blurb; textSize = 12f; setTextColor(0xFF7C8696.toInt()) })
-            setOnClickListener { pick(); popup.dismiss(); limit = PAGE; buildTabs(); render() }
+            setOnClickListener {
+                pick(); limit = PAGE; buildTabs(); render(); fadeList()
+                menu.animate().alpha(0f).scaleY(0.9f).setDuration(100).withEndAction { popup.dismiss() }.start()   // closes with a fade too
+            }
         }
         menu.addView(item(getString(R.string.all_results), null) { result = null })
         Verification.outcomes.forEach { v -> menu.addView(item(v.displayName, v.blurb) { result = v }) }
         popup.showAsDropDown(b.resultPill, b.resultPill.width - dp(210), dp(4))   // right edges line up
+        // It opens downward from the pill's corner, not all at once
+        menu.pivotX = dp(210).toFloat(); menu.pivotY = 0f
+        menu.alpha = 0f; menu.scaleX = 0.92f; menu.scaleY = 0.85f
+        menu.animate().alpha(1f).scaleX(1f).scaleY(1f).setDuration(170).setInterpolator(android.view.animation.DecelerateInterpolator()).start()
     }
 
     private fun inTab(r: Report): Boolean {
