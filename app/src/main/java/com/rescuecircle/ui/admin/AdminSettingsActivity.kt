@@ -12,6 +12,7 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 import com.google.firebase.auth.FirebaseAuth
 import com.rescuecircle.databinding.ActivityAdminSettingsBinding
+import com.rescuecircle.map.BarangayNumbers
 import com.rescuecircle.utils.FirebaseRepository
 
 class AdminSettingsActivity : AppCompatActivity() {
@@ -88,6 +89,39 @@ class AdminSettingsActivity : AppCompatActivity() {
         }
         b.rowCommandCenter.setOnClickListener {
             Toast.makeText(this, "Only the Command Center can change a barangay", Toast.LENGTH_SHORT).show()
+        }
+
+        // The barangay admin's number: saved for the barangay, it is where users' SOS fallback texts go
+        val myBarangay = AdminScope.barangay(this)
+        b.rowAdminNumber.visibility = if (myBarangay != null) View.VISIBLE else View.GONE
+        b.dividerAdminNumber.visibility = b.rowAdminNumber.visibility
+        if (myBarangay != null) {
+            fun show() { b.tvAdminNumberSub.text = BarangayNumbers.load(this)[myBarangay] ?: "Not set" }
+            show()
+            lifecycleScope.launch { BarangayNumbers.refresh(this@AdminSettingsActivity); show() }
+            b.rowAdminNumber.setOnClickListener {
+                val input = EditText(this).apply {
+                    hint = "09XXXXXXXXX"
+                    inputType = android.text.InputType.TYPE_CLASS_PHONE
+                    setText(BarangayNumbers.load(this@AdminSettingsActivity)[myBarangay])
+                    setPadding(48, 32, 48, 32)
+                    setTextColor(context.getColor(com.rescuecircle.R.color.ccc_text)); setHintTextColor(context.getColor(com.rescuecircle.R.color.ccc_muted))
+                }
+                AlertDialog.Builder(this).setTitle("Admin number for $myBarangay").setView(input)
+                    .setPositiveButton("Save") { _, _ ->
+                        val num = input.text.toString().trim()
+                        // Same check SosDispatcher makes before it texts; a blank clears the number
+                        if (num.isNotEmpty() && !(Regex("\\+?[0-9][0-9 ()-]*").matches(num) && num.count { it.isDigit() } in 10..13)) {
+                            Toast.makeText(this, "Enter a valid phone number", Toast.LENGTH_SHORT).show()
+                            return@setPositiveButton
+                        }
+                        lifecycleScope.launch {
+                            try { BarangayNumbers.save(this@AdminSettingsActivity, myBarangay, num); show() }
+                            catch (e: Exception) { Toast.makeText(this@AdminSettingsActivity, ErrorText.of(e), Toast.LENGTH_SHORT).show() }
+                        }
+                    }
+                    .setNegativeButton("Cancel", null).show()
+            }
         }
 
         // The Command Center approves admins and assigns their barangays

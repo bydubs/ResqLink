@@ -63,8 +63,6 @@ class LocationService : Service() {
 
     private val handler    = Handler(Looper.getMainLooper())
     private val sosLimiter = SosRateLimiter()
-    /** Each barangay's saved fallback number (see [BarangayNumbers]). */
-    private val barangayNumbers by lazy { BarangayNumbers.load(this) }
     private val sosDispatcher = SosDispatcher(
         sendSms  = { number, message -> SmsHelper.sendSms(this, number, message) },
         submit   = { sos -> FirebaseRepository.submitSos(sos) },
@@ -149,6 +147,7 @@ class LocationService : Service() {
         super.onCreate()
         prefs = PrefsManager(this)
         NotificationHelper.createChannels(this)
+        serviceScope.launch { BarangayNumbers.refresh(this@LocationService) }   // the admins' typed numbers, cached for offline SOS
 
         // Initial status check before starting foreground
         val lm = getSystemService(Context.LOCATION_SERVICE) as LocationManager
@@ -445,7 +444,7 @@ class LocationService : Service() {
             Log.d(TAG, "triggerSingleSos location: $fix")
             val place = fix?.let { resolvePlaceName(it.latitude, it.longitude) }
             val barangay = fix?.let {
-                BarangayNumbers.numberFor(barangayNumbers, CoverageArea.barangays(this@LocationService), it.latitude, it.longitude)
+                BarangayNumbers.numberFor(BarangayNumbers.load(this@LocationService), CoverageArea.barangays(this@LocationService), it.latitude, it.longitude)
             }
 
             // Texts, then Firestore or the offline queue (see SosDispatcher)

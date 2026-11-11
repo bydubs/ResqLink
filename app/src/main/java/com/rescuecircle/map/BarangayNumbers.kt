@@ -4,12 +4,16 @@ import android.content.Context
 import android.util.Log
 import com.rescuecircle.model.AreaBorder
 import com.rescuecircle.model.Areas
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.gson.JsonObject
 import com.google.gson.JsonParser
+import kotlinx.coroutines.tasks.await
 
 /**
  * The saved number each Pateros barangay's SOS fallback text goes to, from `barangay_numbers.json`.
- * Bundled, so it works with no internet and needs no input from the user. A blank number means that
- * barangay gets no text.
+ * The bundled numbers work with no internet. A barangay admin can type their own in Settings; it is saved to
+ * Firestore `barangay_numbers/{barangay}`, every phone caches it on [refresh], and it replaces the bundled one.
+ * A blank number means that barangay gets no text.
  */
 object BarangayNumbers {
     private const val ASSET = "barangay_numbers.json"
@@ -28,11 +32,31 @@ object BarangayNumbers {
         return numbers[name]?.let { name to it }
     }
 
-    /** The saved numbers; empty if the asset is missing or unreadable. */
-    fun load(context: Context): Map<String, String> = try {
-        parse(context.applicationContext.assets.open(ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
-    } catch (e: Exception) {
-        Log.w("BarangayNumbers", "Could not load $ASSET: ${e.message}")
-        emptyMap()
+    private const val COLLECTION = "barangay_numbers"
+    private fun cache(context: Context) = context.applicationContext.getSharedPreferences(COLLECTION, Context.MODE_PRIVATE)
+
+    /** The saved numbers: the bundled ones, replaced by what admins saved (cached from the last [refresh]). */
+    fun load(context: Context): Map<String, String> {
+        val bundled = try {
+            parse(context.applicationContext.assets.open(ASSET).use { it.readBytes().toString(Charsets.UTF_8) })
+        } catch (e: Exception) {
+            Log.w("BarangayNumbers", "Could not load $ASSET: ${e.message}")
+            emptyMap()
+        }
+        val typed = try { parse(cache(context).getString("json", "{}")!!) } catch (e: Exception) { emptyMap() }
+        return bundled + typed
+    }
+
+    /** Fetches the admins' numbers and caches them for offline use; offline it keeps the last copy. */
+    suspend fun refresh(context: Context) {
+        val docs = try { FirebaseFirestore.getInstance().collection(COLLECTION).get().await() } catch (e: Exception) { return }
+        val json = JsonObject().apply { docs.forEach { addProperty(it.id, it.getString("number") ?: "") } }
+        cache(context).edit().putString("json", json.toString()).apply()
+    }
+
+    /** Saves [number] as [barangay]'s number for every phone (blank clears it). Throws if the write is refused or offline. */
+    suspend fun save(context: Context, barangay: String, number: String) {
+        FirebaseFirestore.getInstance().collection(COLLECTION).document(barangay).set(mapOf("number" to number)).await()
+        refresh(context)
     }
 }

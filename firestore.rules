@@ -207,6 +207,17 @@ service cloud.firestore {
       allow delete: if isCommandCenter();
     }
 
+    // 9. BARANGAY ADMIN NUMBERS
+    // The number a barangay's SOS fallback text goes to (doc id = barangay name). Every signed-in phone reads them
+    // to cache offline; the barangay's own approved admin (or the Command Center) writes its number.
+    match /barangay_numbers/{barangay} {
+      allow read: if isSignedIn();
+      allow create, update: if (isCommandCenter()
+                               || (isAdmin() && get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.get('barangay', '') == barangay))
+                            && request.resource.data.keys().hasOnly(['number'])
+                            && request.resource.data.number is string && request.resource.data.number.size() <= 20;
+    }
+
     // CATCH-ALL — block everything not matched above
     match /{document=**} {
       allow read, write: if false;
