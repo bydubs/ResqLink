@@ -158,43 +158,10 @@
 
             <TextView
                 android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="@string/age"
-                android:textColor="@color/user_label" android:textSize="12sp" />
-            <TextView
-                android:id="@+id/tvAge"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="2dp" android:layout_marginBottom="14dp"
-                android:textColor="@android:color/black" android:textSize="12sp" android:textStyle="bold" />
-            <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#88888888" />
-
-            <TextView
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
                 android:layout_marginTop="14dp" android:text="@string/occupation"
                 android:textColor="@color/user_label" android:textSize="12sp" />
             <TextView
                 android:id="@+id/tvOccupation"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="2dp" android:layout_marginBottom="14dp"
-                android:textColor="@android:color/black" android:textSize="12sp" android:textStyle="bold" />
-            <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#88888888" />
-
-            <TextView
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="@string/blood_type"
-                android:textColor="@color/user_label" android:textSize="12sp" />
-            <TextView
-                android:id="@+id/tvBloodType"
-                android:layout_width="match_parent" android:layout_height="wrap_content"
-                android:layout_marginTop="2dp" android:layout_marginBottom="14dp"
-                android:textColor="@android:color/black" android:textSize="12sp" android:textStyle="bold" />
-            <View android:layout_width="match_parent" android:layout_height="0.5dp" android:background="#88888888" />
-
-            <TextView
-                android:layout_width="wrap_content" android:layout_height="wrap_content"
-                android:layout_marginTop="14dp" android:text="@string/allergies"
-                android:textColor="@color/user_label" android:textSize="12sp" />
-            <TextView
-                android:id="@+id/tvAllergies"
                 android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="2dp" android:layout_marginBottom="14dp"
                 android:textColor="@android:color/black" android:textSize="12sp" android:textStyle="bold" />

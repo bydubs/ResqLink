@@ -132,6 +132,11 @@ object FirebaseRepository {
         prefs.saveBloodType((data["bloodType"] as? String) ?: "")
         prefs.saveAllergies((data["allergies"] as? String) ?: "")
         prefs.saveEmergencyNumber((data["emergencyNumber"] as? String) ?: "")
+        // Only what the profile has: an older profile with no second or third contact must not wipe the ones saved on this phone
+        fun saved(key: String, save: (String) -> Unit) { if (data.containsKey(key)) save(data[key] as? String ?: "") }
+        saved("emergencyName", prefs::saveEmergencyName)
+        saved("emergencyName2", prefs::saveEmergencyName2); saved("emergencyNumber2", prefs::saveEmergencyNumber2)
+        saved("emergencyName3", prefs::saveEmergencyName3); saved("emergencyNumber3", prefs::saveEmergencyNumber3)
         
         Log.d(TAG, "Profile synced to PrefsManager for $uid")
     }

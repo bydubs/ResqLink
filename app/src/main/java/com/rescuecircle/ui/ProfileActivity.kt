@@ -65,12 +65,10 @@ class ProfileActivity : AppCompatActivity() {
         val address = prefs.getHomeAddress()
         b.tvUserLocation.text = if (address.isNotEmpty()) address else "Philippines"
         b.tvEmail.text = user?.email.orEmpty().ifEmpty { "—" }
-        b.tvAge.text = prefs.getAge().ifEmpty { "—" }
         b.tvContact.text = prefs.getPhone().ifEmpty { "Not set" }
-        b.tvBloodType.text = prefs.getBloodType().ifEmpty { "—" }
-        b.tvAllergies.text = prefs.getAllergies().ifEmpty { "None" }
         b.tvAddress.text = address.ifEmpty { "Not set" }
         b.tvOccupation.text = prefs.getOccupation().ifEmpty { "—" }
-        b.tvEmergencyContact.text = listOf(prefs.getEmergencyName(), prefs.getEmergencyNumber()).filter { it.isNotEmpty() }.joinToString("\n").ifEmpty { "Not set" }
+        b.tvEmergencyContact.text = prefs.getAllEmergencyContacts()
+            .joinToString("\n\n") { (name, number) -> listOf(name, number).filter { it.isNotEmpty() }.joinToString("\n") }.ifEmpty { "Not set" }
     }
 }
