@@ -1,6 +1,7 @@
 package com.rescuecircle.ui.admin.navigation
 
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.drawable.BitmapDrawable
 import androidx.core.content.ContextCompat
@@ -15,6 +16,7 @@ import kotlin.math.pow
 import android.graphics.DashPathEffect
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.gestures.RotationGestureOverlay
@@ -22,7 +24,7 @@ import org.osmdroid.views.overlay.gestures.RotationGestureOverlay
 /** Everything drawn on the Navigation map: the two pins, the road route, and the live dashed line. */
 class NavMap(private val map: MapView) {
 
-    private var adminMarker: Marker? = null
+    private var adminMarker: FacingMarker? = null
     private var destMarker: Marker? = null
     private var routeLine: Polyline? = null
     private var directLine: Polyline? = null
@@ -87,6 +89,12 @@ class NavMap(private val map: MapView) {
         map.mapOrientation = (-heading).toFloat()
     }
 
+    /** Points the responder's arrow [deg] degrees clockwise from north. */
+    fun setFacing(deg: Float) {
+        adminMarker?.facing = deg
+        map.invalidate()
+    }
+
     /** Initial zoom and centre, and the incident and responder pins. */
     fun setup(startLat: Double, startLon: Double, destLat: Double, destLon: Double) {
         map.controller.setZoom(17.0)
@@ -100,14 +108,14 @@ class NavMap(private val map: MapView) {
         }
         map.overlays.add(destMarker)
 
-        adminMarker = Marker(map).apply {
+        adminMarker = FacingMarker(map).apply {
             position = GeoPoint(startLat, startLon)
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             title = "You"
         }
         map.overlays.add(adminMarker)
         destBase = (destMarker?.icon as? BitmapDrawable)?.bitmap
-        adminBase = ContextCompat.getDrawable(map.context, R.drawable.dot_map_me_red)?.toBitmap()
+        adminBase = ContextCompat.getDrawable(map.context, R.drawable.ic_me_arrow)?.toBitmap()
 
         map.addMapListener(object : MapListener {
             override fun onScroll(event: ScrollEvent?) = false
@@ -191,6 +199,16 @@ class NavMap(private val map: MapView) {
         directLine?.let { map.overlays.remove(it) }
         directLine = null
         map.invalidate()
+    }
+
+    /** The responder's arrow: turns against the map's rotation so it points the way the responder faces, even in a free-look twist. */
+    private class FacingMarker(map: MapView) : Marker(map) {
+        var facing: Float? = null
+        override fun draw(canvas: Canvas, pj: Projection) {
+            val f = facing
+            rotation = if (f == null) 0f else -pj.orientation - f
+            super.draw(canvas, pj)
+        }
     }
 
     private companion object {

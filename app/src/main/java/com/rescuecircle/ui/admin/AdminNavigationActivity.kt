@@ -28,6 +28,7 @@ import com.rescuecircle.repository.Subscription
 import com.rescuecircle.routing.RouteProgress
 import com.rescuecircle.routing.RoutingService
 import com.rescuecircle.routing.graph.LocalGraphRouteProvider
+import com.rescuecircle.ui.admin.navigation.Compass
 import com.rescuecircle.ui.admin.navigation.NavMap
 import com.rescuecircle.ui.admin.navigation.NavMode
 import com.rescuecircle.ui.admin.navigation.NavStep
@@ -55,6 +56,8 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
     }
     private lateinit var engine: NavigationEngine
     private lateinit var navMap: NavMap
+    private val compass by lazy { Compass(this) { navMap.setFacing(it) } }
+    private var hasCompass = false
     private val routing by lazy { RoutingService.create(applicationContext) }
 
     // Tracking already requested and confirmed this permission before Navigation can ever be
@@ -221,9 +224,9 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
         if (onRoad != null) {
             // GPS bearing is erratic when slow; the road segment's own direction keeps the map aligned with the road
             val (a, b2) = engine.routePoints[onRoad.segment] to engine.routePoints[onRoad.segment + 1]
-            navMap.faceHeading(com.rescuecircle.utils.GeoUtils.bearingDegrees(a.first, a.second, b2.first, b2.second))
+            face(com.rescuecircle.utils.GeoUtils.bearingDegrees(a.first, a.second, b2.first, b2.second))
         } else if (location.hasBearing() && location.hasSpeed() && location.speed > MIN_HEADING_SPEED_M_S) {
-            navMap.faceHeading(location.bearing.toDouble())
+            face(location.bearing.toDouble())
         }
         writeResponderPositionIfDue(now)
 
@@ -313,6 +316,12 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
         updateDistanceEta(distM, etaSec)
     }
 
+    /** Turns the map to [bearing]; the arrow follows it only when the phone has no compass of its own. */
+    private fun face(bearing: Double) {
+        navMap.faceHeading(bearing)
+        if (!hasCompass) navMap.setFacing(bearing.toFloat())
+    }
+
     private fun showMessage(msg: String, long: Boolean = false) = showTopMessage(b.root, msg, long)
 
     private fun triggerReroute() {
@@ -365,11 +374,12 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
     override fun onResume() {
         super.onResume()
         b.navMapView.onResume()
+        hasCompass = compass.start(engine.lat, engine.lon)
         // Coming back from Settings after toggling Location — proceed if it's on now,
         // ask again if it's still off.
         ensureLocationReady()
     }
-    override fun onPause()  { super.onPause();  b.navMapView.onPause() }
+    override fun onPause()  { super.onPause();  b.navMapView.onPause(); compass.stop() }
     override fun onDestroy() {
         super.onDestroy()
         stopLocationUpdates()

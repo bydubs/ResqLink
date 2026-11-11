@@ -159,8 +159,8 @@ class RouteProgressTest {
 
     @Test fun leavingTheRouteRerouteAfterThreeFixes() {
         val policy = ReroutePolicy()
-        // Turns east off the road at 14.502; fixes every 3 s, drifting 80 m, then 100 m, then 120 m away
-        val results = listOf(0.00075, 0.00093, 0.00111).mapIndexed { i, east ->
+        // Turns east off the road at 14.502; fixes every 3 s, drifting 40 m, then 50 m, then 60 m away (past 30 m, short of 90 m)
+        val results = listOf(0.00037, 0.00046, 0.00056).mapIndexed { i, east ->
             offRoute(policy, 14.502, 121.0 + east, 8f, t0 + i * 3_000L)
         }
         assertEquals(listOf(false, false, true), results)
