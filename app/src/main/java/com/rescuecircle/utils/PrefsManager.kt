@@ -78,6 +78,10 @@ class PrefsManager(context: Context) {
     fun saveEmergencyName3(name: String)  = p.edit().putString("emergency_name3", name).apply()
     fun getEmergencyName3(): String       = p.getString("emergency_name3", "") ?: ""
 
+    /** Admin number the user typed in Settings; overrides the bundled barangay number for the SOS text. Blank = use the bundled one. */
+    fun saveAdminNumber(num: String) = p.edit().putString("admin_num", num).apply()
+    fun getAdminNumber(): String     = p.getString("admin_num", "") ?: ""
+
     /** Returns all non-blank emergency numbers */
     fun getAllEmergencyNumbers(): List<String> =
         listOf(getEmergencyNumber(), getEmergencyNumber2(), getEmergencyNumber3())
