@@ -122,3 +122,34 @@ A Command Center account, the same debug build installed over the existing debug
 
 - The SOS pressed during the run was completed from another phone (the user phone's status listener showed it go `pending`, `responding`, then completed), so the account has no open requests. It is still one of the test SOS in the database.
 - The admin and Command Center phones were tested for the screens above, using only screens and requests that do not change other data.
+
+## Release build on the three phones, 2026-10-31
+
+The signed release APK (`ResQLink.apk`, built from commit `d248926` on `user-ui-figma`) was installed on all three phones after uninstalling each phone's debug build (the two use different signing keys, so Android refuses to update one with the other). No SOS or report was sent on the release build yet.
+
+**All three phones**
+- The release APK installs and opens with no crash in any phone log; its signature verifies.
+- The welcome button reads "GET STARTED" and changes to "NEW USER" after a moment.
+
+**Command Center phone (Infinix X6711)**
+- Monitor, Live map, Reports and the side menu (Statistics, Admins, Settings) work.
+- The role is switched in Settings, under department.
+- Open: the Monitor tiles count an overdue SOS ("7 hr ago, overdue, Sent") that the Live map drops, so the tiles read Urgent 01 and Active 01 while the Live map reads 0.
+- The "1 open requests" wording was fixed in the code.
+
+**Admin phone (CPH1943)**
+- Home, the side menu, Reports (slow to load on a weak signal), Statistics, Settings and the expanded Live map work.
+- The department badge no longer shows a lone dash; Settings reads "Department: Not chosen yet", so the badge is hidden.
+- The first-run location permission was granted by stray taps during the test.
+- The welcome screen content jumps down when the status bar appears.
+- The white zoom buttons on the expanded map and the "71/" in Statistics were this phone's font, not bugs.
+
+**User phone (CPH2083)**
+- Sign-in works and the Home loads: the map shows the user's position, the card reads "All Clear", and the SOS and Report buttons are active.
+- Bug: the sign-in success screen says "Your account has been created successfully." (`desc_login_success` in `strings.xml`).
+
+**Still untested on the release build**
+- Pressing SOS or Report on the user phone and following it to the Command Center and admin phones.
+- The Reports filters and dropdown.
+- The bell's approve and remove pop-ups, repeats from one sender, and completing a request closing the sender's other open ones.
+- Whether the user's emergency contacts survived the reinstall.

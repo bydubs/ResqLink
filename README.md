@@ -1,3 +1,4 @@
+
 # RescueCircle 🛟
 ### Kotlin | Firebase Auth + Firestore | OSMdroid (OpenStreetMap) | Offline-capable SOS
 
@@ -23,6 +24,7 @@ API keys and signing passwords live only in `local.properties` (git-ignored), no
 sdk.dir=/path/to/Android/sdk
 OPENROUTESERVICE_API_KEY=...   # optional — routing falls back to OSRM without it
 CONTACT_EMAIL=you@example.com  # optional — added to the User-Agent sent to Nominatim / OSM tile / OSRM servers, as their usage policies ask
+CMD_SMS_NUMBER=+639...         # optional — the Command Center's number, texted (with the barangay's) when an SOS can't reach the server; blank = not texted
 OSRM_BASE_URL=...              # optional — defaults to the public FOSSGIS OSRM server
 ```
 Each value can also be supplied as an environment variable of the same name (CI).
