@@ -192,7 +192,11 @@ class FirestoreReportRepository(
     override suspend fun assignTo(report: Report, adminUid: String?, adminName: String?) = updateWithRepeats(report, mapOf(
         "assignedTo" to (adminUid ?: FieldValue.delete()), "assignedName" to (adminName ?: FieldValue.delete())))
 
-    override suspend fun sendTo(report: Report, barangays: List<String>) = updateWithRepeats(report, mapOf("sentTo" to barangays))
+    override suspend fun sendTo(report: Report, barangays: List<String>): Unit {
+        val now = System.currentTimeMillis()
+        // An overdue request restarts its clock when handed on, or the barangay's screens would drop it as expired
+        updateWithRepeats(report, if (report.isExpired(now)) mapOf("sentTo" to barangays, "handedOnAt" to now) else mapOf("sentTo" to barangays))
+    }
 
     override suspend fun setLabel(report: Report, label: String?) = updateWithRepeats(report, mapOf("label" to (label ?: FieldValue.delete())))
 

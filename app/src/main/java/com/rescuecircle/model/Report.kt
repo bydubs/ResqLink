@@ -55,7 +55,9 @@ data class Report(
     /** The agency the verifier labelled it for (an [Agency.department] such as "Medical"); beats its type and SOS-ness. */
     val label: String? = null,
     /** Base64 JPEG the reporter attached (see PhotoCodec); only on incident reports. */
-    val photo: String? = null
+    val photo: String? = null,
+    /** When the Command Center handed an overdue request on; restarts the [isExpired] clock without touching [timestamp], the time it was reported. */
+    val handedOnAt: Long? = null
 ) {
     /** Handed to an admin or sent to a barangay: the Command Center is done with it. */
     val isRouted: Boolean get() = assignedTo != null || sentTo.isNotEmpty()
@@ -83,7 +85,7 @@ data class Report(
      */
     fun isExpired(now: Long): Boolean =
         (statusOrPending == ReportStatus.PENDING || statusOrPending == ReportStatus.IMMEDIATE) &&
-            timestamp > 0L && now - timestamp > EXPIRY_MS
+            timestamp > 0L && now - maxOf(timestamp, handedOnAt ?: 0L) > EXPIRY_MS
 
     /** Straight-line metres from ([lat], [lon]) to this report, or null when it has no location. */
     fun distanceFromM(lat: Double, lon: Double): Double? {
@@ -138,7 +140,8 @@ data class Report(
                 assignedName     = (data["assignedName"] as? String)?.takeIf { it.isNotBlank() },
                 sentTo           = (data["sentTo"] as? List<*>)?.filterIsInstance<String>().orEmpty(),
                 label            = (data["label"] as? String)?.takeIf { it.isNotBlank() },
-                photo            = (data["photo"] as? String)?.takeIf { it.isNotBlank() }
+                photo            = (data["photo"] as? String)?.takeIf { it.isNotBlank() },
+                handedOnAt       = (data["handedOnAt"] as? Number)?.toLong()
             )
         }
 

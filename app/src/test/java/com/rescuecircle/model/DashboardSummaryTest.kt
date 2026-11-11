@@ -54,6 +54,15 @@ class DashboardSummaryTest {
         assertEquals(true,  at("c", "immediate", 200, isSos = false).isExpired(now))
     }
 
+    @Test fun handingAnOverdueRequestOnRestartsTheClockButKeepsTheReportedTime() {
+        val old = at("a", "pending", 200)
+        val handed = Report.fromMap("a", true, mapOf("status" to "pending", "timestamp" to old.timestamp, "handedOnAt" to now - 10 * min))
+        assertEquals(true, old.isExpired(now))
+        assertEquals(false, handed.isExpired(now))
+        assertEquals(old.timestamp, handed.timestamp)
+        assertEquals(true, handed.isExpired(now + 90 * min))   // and it can lapse again
+    }
+
     @Test fun respondingAndCompletedNeverExpire() {
         assertEquals(false, at("a", "responding", 500).isExpired(now))
         assertEquals(false, at("b", "completed", 500).isExpired(now))
