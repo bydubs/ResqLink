@@ -28,7 +28,7 @@ sealed class NavStep {
     ) : NavStep()
 
     /** Emergency mode: a live dashed line straight to the destination. */
-    class EmergencyLine(val bearingDeg: Double, val distM: Double, val etaSec: Double) : NavStep()
+    class EmergencyLine(val bearingDeg: Double, val distM: Double, val etaSec: Double, val reroute: Boolean = false) : NavStep()
 
     /** Walking mode: a live dashed line straight to the point. [justEntered] on the first fix in it. */
     class WalkingLine(val bearingDeg: Double, val distM: Double, val etaSec: Double, val justEntered: Boolean) : NavStep()
@@ -118,7 +118,15 @@ class NavigationEngine(
 
         // Emergency: no road route to reroute onto or drift off of — just keep the direct line current
         if (mode == NavMode.EMERGENCY) {
-            return NavStep.EmergencyLine(bearingToDest(), distToDest, distToDest / speedMPerSec)
+            // A road emergency route (more than the straight line's two points) is rerouted like a normal one
+            var reroute = false
+            if (!rerouting && routePoints.size > 2) {
+                val offRoute = policy.checkOffRoute(RouteProgress.distanceToRoute(routePoints, lat, lon), accuracyM, nowMs)
+                val destMoved = policy.checkDestinationDrift(
+                    GeoUtils.distanceMeters(routeDestLat, routeDestLon, destLat, destLon), nowMs)
+                reroute = offRoute || destMoved
+            }
+            return NavStep.EmergencyLine(bearingToDest(), distToDest, distToDest / speedMPerSec, reroute)
         }
 
         // Close enough that road routing no longer helps: a live dashed line straight to the point.

@@ -263,6 +263,17 @@ class NavigationEngineTest {
         assertTrue(e.fix<NavStep.EmergencyLine>(north(1_100.0), now = t0 + 3_000).distM < 20.0)
     }
 
+    @Test fun anEmergencyTripOnARoadRoutesAgainWhenFarOffIt() {
+        val e = engine(emergency = true)
+        assertFalse(e.fix<NavStep.EmergencyLine>(north(500.0)).reroute)                          // on the road
+        assertTrue(e.fix<NavStep.EmergencyLine>(north(500.0), east(300.0), now = t0 + 3_000).reroute)   // 300 m off it
+    }
+
+    @Test fun anEmergencyStraightLineNeverReroutes() {
+        val e = engine(emergency = true, route = listOf(14.500 to 121.0, destLat to destLon))
+        assertFalse(e.fix<NavStep.EmergencyLine>(north(500.0), east(300.0)).reroute)
+    }
+
     // ── NavText and ThrottledPosition ───────────────────────────────────────
 
     @Test fun figuresSwitchToKilometresAndRoundHalfUp() {

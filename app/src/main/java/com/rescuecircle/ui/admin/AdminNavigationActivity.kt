@@ -5,8 +5,12 @@ import com.rescuecircle.routing.graph.PlaceLabel
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.location.Location
-import android.location.LocationListener
-import android.location.LocationManager
+import android.os.Looper
+import com.google.android.gms.location.LocationCallback
+import com.google.android.gms.location.LocationRequest
+import com.google.android.gms.location.LocationResult
+import com.google.android.gms.location.LocationServices
+import com.google.android.gms.location.Priority
 import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
@@ -34,16 +38,21 @@ import kotlinx.coroutines.launch
 
 /** Below this speed the GPS bearing is noise, so the map keeps its last heading. */
 private const val MIN_HEADING_SPEED_M_S = 1.5f
+/** A fix this close to the road route is drawn on it; further out it is shown where it really is. */
+private const val SNAP_M = 25.0
 
 /**
  * Guides the responder to the incident. The decisions for each GPS fix (arrived, walking, emergency
  * line, on the road, off route, reroute) are [NavigationEngine]'s; [NavMap] draws, [NavText] words
  * the figures. This class connects them to the screen, the GPS and Firestore.
  */
-class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
+class AdminNavigationActivity : LocationAwareAdminActivity() {
 
     private lateinit var b: ActivityAdminNavigationBinding
-    private lateinit var locationManager: LocationManager
+    private val fused by lazy { LocationServices.getFusedLocationProviderClient(this) }
+    private val locationCallback = object : LocationCallback() {
+        override fun onLocationResult(result: LocationResult) { result.lastLocation?.let(::onLocationChanged) }
+    }
     private lateinit var engine: NavigationEngine
     private lateinit var navMap: NavMap
     private val routing by lazy { RoutingService.create(applicationContext) }
@@ -58,6 +67,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     private var incidentDocId = ""
     /** The emergency route follows roads (more than the straight-line fallback's two points). */
     private var roadEmergency = false
+    private var isEmergency = false
     private var incidentIsSos = false
     @Volatile private var markingDone = false
 
@@ -95,6 +105,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         reporterUserId = request.userId
         sinceMs = request.sinceMs
         val isEmergencyDirect = request.isEmergencyDirect
+        isEmergency = isEmergencyDirect
         roadEmergency = isEmergencyDirect && request.routePoints.size > 2
 
         engine = NavigationEngine(
@@ -125,7 +136,6 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         b.btnCloseNav.setOnClickListener { finish() }
         b.btnMarkDoneNav.setOnClickListener { markDoneAndClose() }
 
-        locationManager = getSystemService(LOCATION_SERVICE) as LocationManager
         ensureLocationReady()
         startLiveDestinationListener()
     }
@@ -189,24 +199,30 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
     @SuppressLint("MissingPermission")
     private fun startLocationUpdates() {
-        try {
-            locationManager.requestLocationUpdates(
-                LocationManager.GPS_PROVIDER, 3000L, 5f, this)
-            locationManager.requestLocationUpdates(
-                LocationManager.NETWORK_PROVIDER, 5000L, 10f, this)
-        } catch (_: Exception) {}
+        // one fused stream (GPS + sensors) replaces the separate GPS and network listeners that made the pin hop
+        fused.requestLocationUpdates(
+            LocationRequest.Builder(Priority.PRIORITY_HIGH_ACCURACY, 1_000L).setMinUpdateIntervalMillis(1_000L).setMinUpdateDistanceMeters(1f).build(),
+            locationCallback, Looper.getMainLooper())
+            .addOnFailureListener { showMessage("Location unavailable — check Google Play services and Location settings", long = true) }
     }
 
-    override fun onLocationChanged(location: Location) {
+    private fun onLocationChanged(location: Location) {
         val now = System.currentTimeMillis()
         val step = engine.onFix(
             location.latitude, location.longitude,
             if (location.hasAccuracy()) location.accuracy else null, now
         ) ?: return   // a coarse fix, ignored
 
-        navMap.moveAdmin(engine.lat, engine.lon)
+        // On a road route the pin sits on the road when the fix is within GPS noise of it; the engine keeps the raw fix for off-route checks
+        val onRoad = if (step is NavStep.OnRoad || (step is NavStep.EmergencyLine && roadEmergency))
+            RouteProgress.closest(engine.routePoints, engine.lat, engine.lon)?.takeIf { it.distM <= SNAP_M } else null
+        navMap.moveAdmin(onRoad?.lat ?: engine.lat, onRoad?.lon ?: engine.lon)
         // Face the way the responder is moving; a standing or crawling fix has no reliable bearing
-        if (location.hasBearing() && location.hasSpeed() && location.speed > MIN_HEADING_SPEED_M_S) {
+        if (onRoad != null) {
+            // GPS bearing is erratic when slow; the road segment's own direction keeps the map aligned with the road
+            val (a, b2) = engine.routePoints[onRoad.segment] to engine.routePoints[onRoad.segment + 1]
+            navMap.faceHeading(com.rescuecircle.utils.GeoUtils.bearingDegrees(a.first, a.second, b2.first, b2.second))
+        } else if (location.hasBearing() && location.hasSpeed() && location.speed > MIN_HEADING_SPEED_M_S) {
             navMap.faceHeading(location.bearing.toDouble())
         }
         writeResponderPositionIfDue(now)
@@ -221,7 +237,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
                     b.tvNavStatus.text = "On scene"
                     navMap.clearLines()
                     updateDistanceEta(0.0, 0.0)
-                    stopLocationUpdates()
+                    // updates keep running: one stray fix within 8 m must not freeze the pin for good
                 } else {
                     navMap.clearLines()   // the trail from where the trip began is of no use at the incident
                     b.tvNavInstruction.text = "Arrived at incident!"
@@ -232,7 +248,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
 
             is NavStep.EmergencyLine -> {
                 showEmergencyLine(engine.lat, engine.lon, step.distM, step.bearingDeg, step.etaSec)
-                if (roadEmergency) trimPassedRoute()
+                if (roadEmergency) { if (step.reroute) triggerReroute() else trimPassedRoute() }
             }
 
             is NavStep.WalkingLine -> showWalkingLine(step)
@@ -292,7 +308,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         etaSec: Double = distM / engine.speedMPerSec
     ) {
         if (!roadEmergency) navMap.showDirectLine(fromLat, fromLon, engine.destLat, engine.destLon, "#FF3D00", floatArrayOf(26f, 16f))
-        b.tvNavInstruction.text = NavText.emergencyInstruction(bearingDeg, distM)
+        if (!engine.rerouting) b.tvNavInstruction.text = NavText.emergencyInstruction(bearingDeg, distM)   // keep "Recalculating…" on screen
         // The route's own speed already reflects the emergency speed baked in by DirectLineRouteProvider
         updateDistanceEta(distM, etaSec)
     }
@@ -306,15 +322,22 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         val fromLat = engine.lat
         val fromLon = engine.lon
         lifecycleScope.launch {
-            val newRoute = routing.getRoute(fromLat, fromLon, toLat, toLon)
+            // an emergency trip is rerouted on the rule-free roads, not the normal ones
+            val newRoute = if (isEmergency) routing.emergencyRoute(fromLat, fromLon, toLat, toLon)
+                           else routing.getRoute(fromLat, fromLon, toLat, toLon)
             val now = System.currentTimeMillis()
             if (newRoute != null) {
                 val leftWalking = engine.rerouteSucceeded(
                     newRoute.points, newRoute.distanceM, newRoute.durationSec, toLat, toLon, now)
                 if (leftWalking) navMap.clearDirectLine()   // a fresh road route replaces the dashed walking line
                 navMap.dimRoute(false)
-                navMap.drawRoute(engine.routePoints)
-                b.tvNavStatus.text = "Responding to incident..."
+                if (isEmergency) {
+                    roadEmergency = newRoute.points.size > 2   // outside the bundled map it is only the straight line
+                    navMap.clearLines()   // the other kind of line (dashed vs road) would otherwise stay under the new one
+                }
+                if (isEmergency && !roadEmergency) navMap.showDirectLine(fromLat, fromLon, toLat, toLon, "#FF3D00", floatArrayOf(26f, 16f))
+                else navMap.drawRoute(engine.routePoints)
+                b.tvNavStatus.text = if (isEmergency) "EMERGENCY — rerouted" else "Responding to incident..."
                 showMessage(when {
                     newRoute.isCached -> "Offline — following the saved route"
                     newRoute.source == LocalGraphRouteProvider.SOURCE -> "Offline — route from the built-in road map"
@@ -336,7 +359,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
     }
 
     private fun stopLocationUpdates() {
-        try { locationManager.removeUpdates(this) } catch (_: Exception) {}
+        try { fused.removeLocationUpdates(locationCallback) } catch (_: Exception) {}
     }
 
     override fun onResume() {
@@ -344,12 +367,12 @@ class AdminNavigationActivity : LocationAwareAdminActivity(), LocationListener {
         b.navMapView.onResume()
         // Coming back from Settings after toggling Location — proceed if it's on now,
         // ask again if it's still off.
-        if (::locationManager.isInitialized) ensureLocationReady()
+        ensureLocationReady()
     }
     override fun onPause()  { super.onPause();  b.navMapView.onPause() }
     override fun onDestroy() {
         super.onDestroy()
-        if (::locationManager.isInitialized) stopLocationUpdates()
+        stopLocationUpdates()
         liveDestSubscription?.cancel()
     }
 }
