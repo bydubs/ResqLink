@@ -348,4 +348,13 @@
     <string name="e_g_penicillin_peanuts">e.g. Penicillin, Peanuts...</string>
     <string name="emergency_contact_3">EMERGENCY CONTACT</string>
     <string name="save_changes">Save Changes</string>
+    <string name="emergency_contacts_title">EMERGENCY CONTACTS</string>
+    <string name="hotlines_title">HOTLINES</string>
+    <string name="add_emergency_contact">Add an emergency contact</string>
+    <string name="last_sos">Last SOS: %1$s, %2$s</string>
+    <string name="no_sos_yet">No SOS sent yet</string>
+    <string name="hotline_emergency">Emergency</string>
+    <string name="hotline_police">Police</string>
+    <string name="hotline_fire">Fire</string>
+    <string name="hotline_red_cross">Red Cross</string>
 </resources>

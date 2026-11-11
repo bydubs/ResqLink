@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The thin line that shows the home panel scrolls. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android">
+    <solid android:color="#80FFFFFF" />
+    <corners android:radius="2dp" />
+    <size android:width="4dp" />
+</shape>

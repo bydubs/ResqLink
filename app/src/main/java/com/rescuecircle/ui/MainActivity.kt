@@ -5,6 +5,10 @@ import com.rescuecircle.routing.graph.PlaceLabel
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.view.ViewGroup
+import com.rescuecircle.databinding.ItemCallRowBinding
+import com.rescuecircle.ui.admin.ccAgo
 import android.content.IntentFilter
 import android.app.AlertDialog
 import android.os.Build
@@ -101,6 +105,7 @@ class MainActivity : AppCompatActivity() {
         startSosStatusListener()
         refreshSyncState()
         refreshGreeting()
+        refreshCallRows()
     }
 
     override fun onPause() {
@@ -153,6 +158,35 @@ class MainActivity : AppCompatActivity() {
         b.tvCurrentAddress.text = if (accuracyM != null && accuracyM > 0f) "$place · ±${accuracyM.toInt()} m" else place
     }
 
+    /** The saved emergency contacts and the common hotlines as one-tap rows. A tap opens the dialer; nothing is called by itself. */
+    private fun refreshCallRows() {
+        b.llContacts.removeAllViews()
+        val contacts = prefs.getAllEmergencyContacts()
+        if (contacts.isEmpty()) {
+            addCallRow(b.llContacts, getString(R.string.add_emergency_contact), "") {
+                startActivity(Intent(this, UserInfoActivity::class.java).putExtra("is_edit_mode", true))
+            }
+        }
+        contacts.forEach { (name, number) -> addCallRow(b.llContacts, name.ifBlank { number }, number) { dial(number) } }
+        if (b.llHotlines.childCount == 0) {
+            HOTLINES.forEach { (label, number) -> addCallRow(b.llHotlines, getString(label), number) { dial(number) } }
+        }
+    }
+
+    private fun addCallRow(into: ViewGroup, title: String, number: String, onClick: () -> Unit) {
+        val row = ItemCallRowBinding.inflate(layoutInflater, into, false)
+        row.tvCallName.text = title
+        row.tvCallNumber.text = number
+        row.tvCallNumber.visibility = if (number.isEmpty()) android.view.View.GONE else android.view.View.VISIBLE
+        row.root.setOnClickListener { onClick() }
+        into.addView(row.root)
+    }
+
+    private fun dial(number: String) {
+        try { startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:$number"))) }
+        catch (_: Exception) { showTopMessage("Could not open dialer") }
+    }
+
     // ── Listen to user's own SOS status in Firestore ─────────────────────────
     private fun startSosStatusListener() {
         sosStatusSubscription?.cancel()
@@ -162,6 +196,9 @@ class MainActivity : AppCompatActivity() {
             showTopMessage("⚠️ Can't check your SOS status right now ${ErrorText.of(e)}", long = true)
         }) { requests ->
             android.util.Log.i("MainActivity", "SOS status: ${requests.size} request(s), statuses=${requests.map { it.status?.raw }}")
+            val lastSos = requests.maxByOrNull { it.timestamp }
+            b.tvLastSos.text = lastSos?.let { getString(R.string.last_sos, it.statusOrPending.displayName, ccAgo(System.currentTimeMillis() - it.timestamp)) }
+                ?: getString(R.string.no_sos_yet)
             responder = null
             when (val action = SosStatusReaction.of(SosStatus.from(requests, System.currentTimeMillis()), SyncMonitor.status(this).hasPendingSos)) {
                 is SosStatusReaction.Action.ShowResponder -> responder = action.responder
@@ -306,3 +343,8 @@ class MainActivity : AppCompatActivity() {
         if (lat != 0.0) homeMap.focusOn(lat, lon)
     }
 }
+
+/** The numbers on the home panel; the same ones the Hotlines screen dials. */
+private val HOTLINES = listOf(
+    R.string.hotline_emergency to "911", R.string.hotline_police to "117",
+    R.string.hotline_fire to "160", R.string.hotline_red_cross to "143")
