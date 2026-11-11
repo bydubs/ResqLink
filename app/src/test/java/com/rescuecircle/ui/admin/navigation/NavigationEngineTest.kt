@@ -263,6 +263,16 @@ class NavigationEngineTest {
         assertTrue(e.fix<NavStep.EmergencyLine>(north(1_100.0), now = t0 + 3_000).distM < 20.0)
     }
 
+    @Test fun aNewRouteStartingOnARoadFarAwayDoesNotAskForAnotherWhileStandingThere() {
+        val e = engine()
+        e.fix<NavStep.OnRoad>(north(300.0), east(40.0))
+        e.rerouteStarted(t0); e.rerouteSucceeded(road, 1_100.0, 110.0, destLat, destLon, t0 + 500)   // the road is 40 m away
+        val still = (1..4).map { e.fix<NavStep.OnRoad>(north(300.0), east(40.0), now = t0 + 20_000L + it * 3_000L).reroute }
+        assertEquals(listOf(false, false, false, false), still)
+        val further = (1..3).map { e.fix<NavStep.OnRoad>(north(300.0), east(80.0), now = t0 + 40_000L + it * 3_000L).reroute }
+        assertEquals(listOf(false, false, true), further)   // 40 m beyond where it was made
+    }
+
     @Test fun anEmergencyTripOnARoadRoutesAgainWhenFarOffIt() {
         val e = engine(emergency = true)
         assertFalse(e.fix<NavStep.EmergencyLine>(north(500.0)).reroute)                          // on the road

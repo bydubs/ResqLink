@@ -48,9 +48,15 @@ class RoutingTest {
         RouteResult(pts.toList(), 500.0, 60.0, emptyList())
 
     @Test fun connectedToPrependsAndAppendsWhenSnappedAway() {
-        val snapped = route(14.5560 to 121.0210, 14.5570 to 121.0230)
+        val snapped = route(a.first + 0.00009 to a.second, 14.5570 to 121.0230)   // starts about 10 m from A
         val c = snapped.connectedTo(a.first, a.second, b.first, b.second)
         assertEquals(listOf(a) + snapped.points + listOf(b), c.points)
+    }
+
+    @Test fun connectedToLeavesAFarStartAloneSoNoLineCutsAcrossBuildings() {
+        val snapped = route(14.5560 to 121.0210, 14.5570 to 121.0230)   // starts about 190 m from A
+        val c = snapped.connectedTo(a.first, a.second, b.first, b.second)
+        assertEquals(snapped.points + listOf(b), c.points)
     }
 
     @Test fun connectedToSkipsEndsAlreadyOnPoint() {
@@ -189,7 +195,7 @@ class RoutingTest {
     }
 
     @Test fun serviceConnectsEndsOfProviderResult() = runBlocking {
-        val snapped = route(14.5560 to 121.0210, 14.5570 to 121.0230)
+        val snapped = route(a.first + 0.00009 to a.second, 14.5570 to 121.0230)
         val r = RoutingService(listOf(Stub("one", snapped))).getRoute(a.first, a.second, b.first, b.second)!!
         assertEquals(a, r.points.first())
         assertEquals(b, r.points.last())

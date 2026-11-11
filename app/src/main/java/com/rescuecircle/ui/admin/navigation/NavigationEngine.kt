@@ -87,6 +87,9 @@ class NavigationEngine(
     /** No usable start point or no route was handed in: compute one on the first real fix. */
     private var needsInitialReroute = !emergency && ((startLat == 0.0 && startLon == 0.0) || routePoints.isEmpty())
 
+    /** How far from the route the responder was when it was made (see [offRouteM]). */
+    private var startGapM = 0.0
+
     /** A reroute is running. */
     var rerouting = false
         private set
@@ -121,7 +124,7 @@ class NavigationEngine(
             // A road emergency route (more than the straight line's two points) is rerouted like a normal one
             var reroute = false
             if (!rerouting && routePoints.size > 2) {
-                val offRoute = policy.checkOffRoute(RouteProgress.distanceToRoute(routePoints, lat, lon), accuracyM, nowMs)
+                val offRoute = policy.checkOffRoute(offRouteM(), accuracyM, nowMs)
                 val destMoved = policy.checkDestinationDrift(
                     GeoUtils.distanceMeters(routeDestLat, routeDestLon, destLat, destLon), nowMs)
                 reroute = offRoute || destMoved
@@ -141,7 +144,7 @@ class NavigationEngine(
         // Off the route → re-route (the destination moving also counts, even with no live update)
         var reroute = false
         if (!rerouting && routePoints.isNotEmpty()) {
-            val offRoute = policy.checkOffRoute(RouteProgress.distanceToRoute(routePoints, lat, lon), accuracyM, nowMs)
+            val offRoute = policy.checkOffRoute(offRouteM(), accuracyM, nowMs)
             val destMoved = policy.checkDestinationDrift(
                 GeoUtils.distanceMeters(routeDestLat, routeDestLon, destLat, destLon), nowMs)
             reroute = offRoute || destMoved
@@ -157,6 +160,16 @@ class NavigationEngine(
             etaSec = remaining / speedMPerSec,
             reroute = reroute
         )
+    }
+
+    /**
+     * Metres off the route beyond how far off it the responder already was when it was made: a new route can start
+     * on a road 40 m away, and standing there must not ask for another route. Reaching the road lowers the allowance.
+     */
+    private fun offRouteM(): Double {
+        val d = RouteProgress.distanceToRoute(routePoints, lat, lon)
+        startGapM = minOf(startGapM, d)
+        return d - startGapM
     }
 
     private fun walkingLine(distToDest: Double): NavStep.WalkingLine {
@@ -199,6 +212,7 @@ class NavigationEngine(
         policy.finished(true, nowMs)
         routeDestLat = forLat; routeDestLon = forLon
         routePoints = points
+        startGapM = RouteProgress.distanceToRoute(points, lat, lon)
         if (distanceM > 0.0 && durationSec > 0.0) speedMPerSec = distanceM / durationSec
         rerouting = false
         val leftWalking = mode == NavMode.WALKING

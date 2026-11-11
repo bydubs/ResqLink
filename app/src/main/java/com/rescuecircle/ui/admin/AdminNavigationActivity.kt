@@ -41,6 +41,8 @@ import kotlinx.coroutines.launch
 private const val MIN_HEADING_SPEED_M_S = 1.5f
 /** A fix this close to the road route is drawn on it; further out it is shown where it really is. */
 private const val SNAP_M = 25.0
+/** Log tag; positions are never logged, only distances and angles. */
+private const val TAG = "RCNav"
 
 /**
  * Guides the responder to the incident. The decisions for each GPS fix (arrived, walking, emergency
@@ -56,8 +58,9 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
     }
     private lateinit var engine: NavigationEngine
     private lateinit var navMap: NavMap
-    private val compass by lazy { Compass(this) { navMap.setFacing(it) } }
+    private val compass by lazy { Compass(this) { navMap.setFacing(it); logCompass(it) } }
     private var hasCompass = false
+    private var lastCompassLogAt = 0L
     private val routing by lazy { RoutingService.create(applicationContext) }
 
     // Tracking already requested and confirmed this permission before Navigation can ever be
@@ -214,7 +217,9 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
         val step = engine.onFix(
             location.latitude, location.longitude,
             if (location.hasAccuracy()) location.accuracy else null, now
-        ) ?: return   // a coarse fix, ignored
+        ) ?: return Unit.also { Log.d(TAG, "fix ignored, accuracy ${location.accuracy} m") }   // a coarse fix
+        Log.d(TAG, "fix acc=${if (location.hasAccuracy()) location.accuracy else -1f} m, ${RouteProgress.distanceToRoute(engine.routePoints, engine.lat, engine.lon).toInt()} m from route, step=${step.javaClass.simpleName}" +
+            when (step) { is NavStep.OnRoad -> " reroute=${step.reroute}"; is NavStep.EmergencyLine -> " reroute=${step.reroute}"; else -> "" })
 
         // On a road route the pin sits on the road when the fix is within GPS noise of it; the engine keeps the raw fix for off-route checks
         val onRoad = if (step is NavStep.OnRoad || (step is NavStep.EmergencyLine && roadEmergency))
@@ -324,7 +329,16 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
 
     private fun showMessage(msg: String, long: Boolean = false) = showTopMessage(b.root, msg, long)
 
+    /** One line every 2 s: the logs are read off the phone after a walk, with no screen to match them to. */
+    private fun logCompass(deg: Float) {
+        val now = System.currentTimeMillis()
+        if (now - lastCompassLogAt < 2_000L) return
+        lastCompassLogAt = now
+        Log.d(TAG, "compass ${deg.toInt()} deg")
+    }
+
     private fun triggerReroute() {
+        Log.d(TAG, "reroute started, emergency=$isEmergency")
         val (toLat, toLon) = engine.rerouteStarted(System.currentTimeMillis())
         b.tvNavInstruction.text = "Recalculating route…"
         b.tvNavStatus.text = "Off route — finding new path"
@@ -335,6 +349,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
             val newRoute = if (isEmergency) routing.emergencyRoute(fromLat, fromLon, toLat, toLon)
                            else routing.getRoute(fromLat, fromLon, toLat, toLon)
             val now = System.currentTimeMillis()
+            Log.d(TAG, if (newRoute != null) "reroute ok, ${newRoute.points.size} points, source=${newRoute.source}" else "reroute failed")
             if (newRoute != null) {
                 val leftWalking = engine.rerouteSucceeded(
                     newRoute.points, newRoute.distanceM, newRoute.durationSec, toLat, toLon, now)

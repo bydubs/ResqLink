@@ -20,7 +20,10 @@ internal fun RouteResult.connectedTo(
     val pts = points.toMutableList()
 
     val first = pts.first()
-    if (GeoUtils.distanceMeters(fromLat, fromLon, first.first, first.second) > SNAP_TOLERANCE_M) {
+    // shortcut: a longer gap would be drawn as a straight line through whatever lies between (buildings), so the
+    // line then starts on the road; upgrade by routing the gap on foot
+    val gap = GeoUtils.distanceMeters(fromLat, fromLon, first.first, first.second)
+    if (gap > SNAP_TOLERANCE_M && gap <= MAX_START_GAP_M) {
         pts.add(0, fromLat to fromLon)
     }
 
@@ -34,3 +37,6 @@ internal fun RouteResult.connectedTo(
 
 /** Ends closer than this to the requested A/B are treated as already on the point. */
 private const val SNAP_TOLERANCE_M = 1.0
+
+/** The responder's own point is joined to the route's start only when it is this close. */
+private const val MAX_START_GAP_M = 20.0
