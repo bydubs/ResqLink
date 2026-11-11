@@ -285,12 +285,15 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- Under the buttons, seen once the panel is pulled up: where you are, your last SOS, who to call -->
+        <!-- Under the buttons, seen once the panel is pulled up: where you are, your last SOS, who to call. The bottom margin is the panel's expanded offset: the panel is screen-tall and pushed down by it, so without it the last rows sit below the screen. -->
         <androidx.core.widget.NestedScrollView
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
+            android:layout_marginBottom="167dp"
             android:fadeScrollbars="false"
+            android:fadingEdgeLength="36dp"
+            android:requiresFadingEdge="vertical"
             android:overScrollMode="never"
             android:scrollbarSize="4dp"
             android:scrollbarStyle="outsideOverlay"
