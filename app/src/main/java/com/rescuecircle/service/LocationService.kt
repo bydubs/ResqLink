@@ -444,11 +444,9 @@ class LocationService : Service() {
             val fix = bestLocation.resolve()
             Log.d(TAG, "triggerSingleSos location: $fix")
             val place = fix?.let { resolvePlaceName(it.latitude, it.longitude) }
-            val found = fix?.let {
+            val barangay = fix?.let {
                 BarangayNumbers.numberFor(barangayNumbers, CoverageArea.barangays(this@LocationService), it.latitude, it.longitude)
             }
-            val typed = prefs.getAdminNumber().takeIf { it.isNotBlank() }
-            val barangay = if (typed != null) (found?.first ?: "Barangay") to typed else found
 
             // Texts, then Firestore or the offline queue (see SosDispatcher)
             val outcome = sosDispatcher.dispatch(SosDispatcher.Request(
