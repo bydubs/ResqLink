@@ -55,6 +55,36 @@ class LateSosTest {
         assertNull(lateSosCatchUp(copyWith("pending")))
     }
 
+    // ── Listed once ─────────────────────────────────────────────────────────
+
+    private fun row(id: String, at: Long, userId: String, source: String? = null, status: String = "pending") =
+        Report.fromMap(id, true, buildMap {
+            put("userId", userId); put("userName", "Byron"); put("latitude", lat); put("longitude", lon)
+            put("timestamp", at); put("status", status); source?.let { put("source", it) }
+        })
+
+    @Test fun anOfflineSosIsListedOnceAsItsCopy() {
+        val rows = listOf(row("own", t0, "uid1"), row("copy", t0 + 5_000, "+639498444257", "sms_received")).latestOpenPerSender()
+        assertEquals(listOf("copy"), rows.map { it.id })
+    }
+
+    @Test fun anOriginalWhoseCopyIsNotListedStays() {
+        assertEquals(listOf("own"), listOf(row("own", t0, "uid1")).latestOpenPerSender().map { it.id })
+    }
+
+    @Test fun twoOfflineSosPressedCloseTogetherAreListedAsTheirTwoCopies() {
+        val rows = listOf(
+            row("own1", t0, "uid1"), row("copy1", t0 + 5_000, "+639498444257", "sms_received"),
+            row("own2", t0 + 60_000, "uid1"), row("copy2", t0 + 65_000, "+639498444257", "sms_received")
+        ).latestOpenPerSender()
+        assertEquals(listOf("copy2"), rows.map { it.id })   // the same phone: the sender rule keeps its newest open one
+    }
+
+    @Test fun aLaterSosFromTheSamePlaceIsNotHiddenByAnEarlierCopy() {
+        val rows = listOf(row("copy", t0, "+639498444257", "sms_received", "completed"), row("own", t0 + 10 * 60_000, "uid1")).latestOpenPerSender()
+        assertEquals(setOf("copy", "own"), rows.map { it.id }.toSet())   // pressed 10 minutes after the text: a new SOS
+    }
+
     @Test fun anOrdinaryReportIsNeverACopy() {
         assertNull(lateSosTwin(sos("own", t0), listOf(sos("other", t0 + 5_000, "completed"))))
     }

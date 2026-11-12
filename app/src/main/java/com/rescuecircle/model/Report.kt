@@ -162,7 +162,19 @@ data class Report(
  * What the Command Center does to it reaches the sender's other open requests too (see the repository's writes).
  */
 fun List<Report>.latestOpenPerSender(): List<Report> {
+    val rows = withoutLateOriginals()
     fun open(r: Report) = r.userId != null && r.status != ReportStatus.COMPLETED
-    val newest = filter(::open).groupBy { listOf(it.isSos, it.userId) }.mapValues { (_, v) -> v.maxBy { it.timestamp } }
-    return filter { !open(it) || newest.getValue(listOf(it.isSos, it.userId)) === it }
+    val newest = rows.filter(::open).groupBy { listOf(it.isSos, it.userId) }.mapValues { (_, v) -> v.maxBy { it.timestamp } }
+    return rows.filter { !open(it) || newest.getValue(listOf(it.isSos, it.userId)) === it }
+}
+
+/**
+ * An SOS pressed offline is on the server twice: the text copy an admin phone saved, and the original that arrives when the
+ * sender is back online (see [lateSosTwin]). They are different senders (a phone number and an account), so the sender rule
+ * above cannot join them; this lists the copy only. An original whose copy is not in the list stays.
+ */
+private fun List<Report>.withoutLateOriginals(): List<Report> {
+    val copies = filter { it.isSos && it.source == SosSource.SMS.raw }
+    if (copies.isEmpty()) return this
+    return filterNot { r -> r.isSos && r.source == null && lateSosTwin(r, copies.filter { it.userName == r.userName }) != null }
 }
