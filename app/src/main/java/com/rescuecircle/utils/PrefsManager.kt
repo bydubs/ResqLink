@@ -9,6 +9,10 @@ class PrefsManager(context: Context) {
     fun saveDisplayName(name: String) = p.edit().putString("display_name", name).apply()
     fun getDisplayName(): String      = p.getString("display_name", "User") ?: "User"
 
+    /** Whether the latest SOS went out by text to somebody, which the home card says while it is still waiting to upload. */
+    fun setSosTexted(texted: Boolean) = p.edit().putBoolean("sos_texted", texted).apply()
+    fun isSosTexted(): Boolean = p.getBoolean("sos_texted", false)
+
     fun savePhone(phone: String)      = p.edit().putString("phone", phone).apply()
     fun getPhone(): String           = p.getString("phone", "") ?: ""
 

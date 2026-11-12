@@ -12,7 +12,9 @@ data class SyncStatus(
     /** The last upload attempt failed even though a connection existed (server error, flaky link). */
     val lastAttemptFailed: Boolean = false,
     /** Seconds until the next automatic retry, when one is scheduled. */
-    val retryInSec: Long? = null
+    val retryInSec: Long? = null,
+    /** The waiting SOS also went out by text, so people were told even though it is not on the server yet. */
+    val sosTexted: Boolean = false
 ) {
     enum class State {
         /** Nothing waiting. */
@@ -38,7 +40,7 @@ data class SyncStatus(
     /** Big text for the status card while an SOS is waiting. */
     fun sosHeadline(): String = when (state) {
         State.SENDING -> "Sending SOS…"
-        else -> "SOS Not Sent Yet"
+        else -> if (sosTexted) "SOS Sent by SMS" else "SOS Not Sent Yet"
     }
 
     /** What is waiting and what happens next, e.g. "1 SOS waiting · will send when you're online". */
@@ -46,7 +48,7 @@ data class SyncStatus(
         val what = waitingText()
         return when (state) {
             State.SYNCED -> ""
-            State.WAITING_FOR_NETWORK -> "$what · saved on this phone, will send when you're online"
+            State.WAITING_FOR_NETWORK -> "$what · " + if (sosTexted) "texted, will upload when you're online" else "saved on this phone, will send when you're online"
             State.SENDING -> "$what · uploading now"
             State.RETRYING -> "$what · couldn't reach the server" +
                 (retryInSec?.let { ", retrying in ${it.coerceAtLeast(0)} s" } ?: ", retrying")

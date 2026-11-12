@@ -25,7 +25,8 @@ object SyncMonitor {
             pendingReports = OfflineQueueManager.getPendingReports(ctx).size,
             online = isOnline(ctx),
             lastAttemptFailed = lastAttemptFailed,
-            retryInSec = retryIn
+            retryInSec = retryIn,
+            sosTexted = PrefsManager(ctx).isSosTexted()
         )
     }
 

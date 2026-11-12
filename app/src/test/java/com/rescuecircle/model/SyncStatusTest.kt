@@ -52,6 +52,13 @@ class SyncStatusTest {
         assertEquals("Sending SOS…", status(sos = 1).sosHeadline())
     }
 
+    @Test fun anSosThatWentOutByTextSaysSoWhileItWaitsToUpload() {
+        val texted = SyncStatus(1, 0, online = false, sosTexted = true)
+        assertEquals("SOS Sent by SMS", texted.sosHeadline())
+        assertEquals("1 SOS waiting · texted, will upload when you're online", texted.detail())
+        assertEquals("SOS Not Sent Yet", SyncStatus(1, 0, online = false, sosTexted = false).sosHeadline())
+    }
+
     @Test fun detailExplainsWhatHappensNext() {
         assertEquals("1 SOS waiting · saved on this phone, will send when you're online",
             status(sos = 1, online = false).detail())

@@ -190,7 +190,7 @@ class CcMonitorActivity : AppCompatActivity() {
     }
 
     private fun caseTitle(r: Report): String =
-        if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel
+        r.ccTitle()
 
     private fun drawList(shown: List<Report>, now: Long) {
         b.caseList.removeAllViews()

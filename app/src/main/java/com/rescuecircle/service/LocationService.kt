@@ -66,7 +66,7 @@ class LocationService : Service() {
     private val handler    = Handler(Looper.getMainLooper())
     private val sosLimiter = SosRateLimiter()
     private val sosDispatcher = SosDispatcher(
-        sendSms  = { number, message -> SmsHelper.sendSms(this, number, message) },
+        sendSms  = { number, message -> if (!SmsHelper.sendSms(this, number, message)) throw java.io.IOException("text not sent") },
         submit   = { sos -> FirebaseRepository.submitSos(sos) },
         queue    = { sos -> OfflineQueueManager.queueSos(this, sos); handler.post { onSosQueued() } },
         isOnline = { isNetworkAvailable() }
@@ -455,6 +455,8 @@ class LocationService : Service() {
                 contacts = emergencyContacts, uid = uid, fix = fix, place = place, nowMs = now, barangay = barangay,
                 commandCenter = BuildConfig.CMD_SMS_NUMBER.takeIf { it.isNotBlank() }
             ))
+            prefs.setSosTexted(sosDispatcher.textsSent > 0)
+            handler.post { broadcastSync() }   // the home card says "sent by SMS" only once the texts are known
             if (BuildConfig.DEBUG) Log.d(TAG, "SOS dispatched: $outcome")
         }
 

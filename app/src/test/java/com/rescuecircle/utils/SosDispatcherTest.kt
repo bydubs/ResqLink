@@ -59,6 +59,15 @@ class SosDispatcherTest {
 
     // ── Texts ───────────────────────────────────────────────────────────────
 
+    @Test fun itCountsTheTextsThatWentOutSoTheCardCanSaySentBySms() {
+        val h = Harness(smsFailsFor = setOf("+63922"))
+        run(h, request(contacts = listOf("Maria Santos" to "+63911", "Pedro Reyes" to "+63922")))
+        assertEquals(1, h.dispatcher.textsSent)                 // one went, one failed
+        val none = Harness(smsFailsFor = setOf("+63911"))
+        run(none, request(contacts = listOf("Maria Santos" to "+63911")))
+        assertEquals(0, none.dispatcher.textsSent)              // nobody was told: the card must stay "Not Sent Yet"
+    }
+
     @Test fun textsEveryContactWithTheirOwnName() {
         val h = Harness()
         run(h, request(contacts = listOf("Maria Santos" to "+63911", "Pedro Reyes" to "+63922", "Ana Cruz" to "+63933")))

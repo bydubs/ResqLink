@@ -189,7 +189,7 @@ class CcReportsActivity : AppCompatActivity() {
             c.tvStatus.text = tab.label; c.tvStatus.setTextColor(color)
             c.dotStatus.backgroundTintList = android.content.res.ColorStateList.valueOf(color)
             c.tvAgency.text = if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department)
-            c.tvTitle.text = if (r.isSos) r.description?.takeIf { it.isNotBlank() } ?: "SOS request" else r.typeLabel
+            c.tvTitle.text = r.ccTitle()
             val place = { PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }) }
             // The archive card names who it was for and the barangay; the others show where it happened
             c.tvAddress.text = if (tab == Tab.COMPLETED)

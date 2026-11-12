@@ -42,6 +42,12 @@ import kotlinx.coroutines.launch
 import java.util.Calendar
 
 /** A request nobody has acted on for [Report.EXPIRY_MS] stays listed here, tagged, since only the Command Center can route it. */
+/** The row title the Command Center lists: for an SOS the sender's name first, so a text from an offline sender says who it is. */
+internal fun Report.ccTitle(): String =
+    if (!isSos) typeLabel
+    else listOfNotNull(userName?.trim()?.takeIf { it.isNotEmpty() && !it.equals("Unknown", ignoreCase = true) },
+        description?.takeIf { it.isNotBlank() } ?: "SOS request").joinToString(" · ")
+
 internal fun Report.ccAge(now: Long): String = ccAgo(now - timestamp) + if (isExpired(now)) " · overdue" else ""
 
 /** "2 min ago" the way the Command Center design writes it. */
@@ -166,7 +172,7 @@ class CommandCenterActivity : AppCompatActivity() {
         open.forEach { r ->
             val row = ItemCcaRequestBinding.inflate(layoutInflater, b.requestList, false)
             row.tvAgency.text = if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department)
-            row.tvTitle.text = if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") else r.typeLabel
+            row.tvTitle.text = r.ccTitle()
             row.tvAddress.text = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
             row.tvAgo.text = r.ccAge(now) + if (r.isRouted) (if (r.sentTo.isNotEmpty()) " · Sent" else " · Assigned") else ""
             row.root.setOnClickListener { startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r)) }
@@ -186,7 +192,7 @@ class CommandCenterActivity : AppCompatActivity() {
         }
         NotificationSheet.show(this, "Notifications", SosCodeSaver.notices(this) + admins + open.map { r ->
             Notice(if (r.isSos) "SOS" else Agency.codeOf(r.label ?: r.department),
-                if (r.isSos) (r.description?.takeIf { it.isNotBlank() } ?: "SOS request") else r.typeLabel,
+                r.ccTitle(),
                 PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation }), r.ccAge(now), r.isSos || r.isExpired(now)) {
                 startActivity(CcExtras.intent(this, CcExtras.screenFor(r, me), r))
             }

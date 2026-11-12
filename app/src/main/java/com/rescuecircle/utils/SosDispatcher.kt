@@ -19,6 +19,10 @@ class SosDispatcher(
     private val queue: (OfflineQueueManager.OfflineSos) -> Unit,
     private val isOnline: () -> Boolean
 ) {
+    /** How many texts of the latest [dispatch] were handed over without an error; 0 means nobody was told by text. */
+    @Volatile var textsSent = 0
+        private set
+
     class Request(
         val displayName: String,
         val reason: String,
@@ -49,6 +53,7 @@ class SosDispatcher(
     }
 
     suspend fun dispatch(r: Request): Outcome {
+        textsSent = 0
         val outcome = textContactsAndStore(r)
         // A countermeasure for being offline: when the SOS had to be queued (no internet, or the write
         // failed), the barangay is told by text as well. Online, the admins already see it.
@@ -71,7 +76,7 @@ class SosDispatcher(
         val done = r.contacts.map { digits(it.second) }.toMutableSet()
         targets.forEach { (who, number) ->
             if (!done.add(digits(number))) return@forEach
-            try { sendSms(number, msg) }
+            try { sendSms(number, msg); textsSent++ }
             catch (e: Exception) { Log.e(TAG, "SMS to $who failed: ${e.message}") }
         }
     }
@@ -95,7 +100,7 @@ class SosDispatcher(
                 templateIndex = idx,
                 locationLink = location) + r.countSuffix + (code?.let { " $it" } ?: "")
             // One failing text must not stop the others, or the Firestore record
-            try { sendSms(contactNum, msg) }
+            try { sendSms(contactNum, msg); textsSent++ }
             catch (e: Exception) { Log.e(TAG, "SMS to a contact failed: ${e.message}") }
         }
 
