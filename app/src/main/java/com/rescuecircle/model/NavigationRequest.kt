@@ -32,7 +32,11 @@ data class NavigationRequest(
      */
     val isEmergencyDirect: Boolean,
     /** When the incident was filed; the reporter's live positions older than this are ignored. */
-    val sinceMs: Long = 0L
+    val sinceMs: Long = 0L,
+    /** The phone number of an SOS that came in by text, and the names for its reply texts; null when there is nobody to text. */
+    val replyNumber: String? = null,
+    val senderName: String? = null,
+    val responderFirst: String? = null
 ) : Parcelable {
     companion object {
         const val EXTRA_KEY = "navigation_request"

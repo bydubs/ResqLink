@@ -72,7 +72,7 @@ class SmsReceiver : BroadcastReceiver() {
         ResponderText.parse(body.toString())?.let { heard ->
             val prefs = PrefsManager(context)
             if (prefs.isEmergencyMode() || SyncMonitor.status(context).hasPendingSos) {
-                prefs.setSmsResponder(heard.responder, heard.eta, System.currentTimeMillis())
+                prefs.setSmsResponder(heard.stage, heard.responder, heard.eta, System.currentTimeMillis())
                 context.sendBroadcast(Intent(ACTION_SMS_RESPONDER).setPackage(context.packageName))
             }
             return

@@ -13,16 +13,20 @@ class PrefsManager(context: Context) {
     fun setSosTexted(texted: Boolean) = p.edit().putBoolean("sos_texted", texted).apply()
     fun isSosTexted(): Boolean = p.getBoolean("sos_texted", false)
 
-    /** A responder heard of by text while offline (the app cannot read the server): name, ETA and when the text came. */
-    fun setSmsResponder(name: String?, eta: String, atMs: Long) =
-        p.edit().putString("sms_responder", name ?: "").putString("sms_responder_eta", eta).putLong("sms_responder_at", atMs).apply()
-    fun clearSmsResponder() = p.edit().remove("sms_responder").remove("sms_responder_eta").remove("sms_responder_at").apply()
-    /** (name or null, eta) of the text-announced responder, or null when there is none or it is older than [maxAgeMs]. */
-    fun getSmsResponder(nowMs: Long, maxAgeMs: Long = 3 * 60 * 60_000L): Pair<String?, String>? {
+    /** A responder heard of by text while offline (the app cannot read the server): which step, name, ETA and when the text came. */
+    class SmsResponder(val stage: ResponderText.Stage, val name: String?, val eta: String?, val atMs: Long)
+
+    fun setSmsResponder(stage: ResponderText.Stage, name: String?, eta: String?, atMs: Long) =
+        p.edit().putString("sms_stage", stage.name).putString("sms_responder", name ?: "").putString("sms_responder_eta", eta ?: "")
+            .putLong("sms_responder_at", atMs).apply()
+    fun clearSmsResponder() = p.edit().remove("sms_stage").remove("sms_responder").remove("sms_responder_eta").remove("sms_responder_at").apply()
+    /** The text-announced responder, or null when there is none or it is too old: "resolved" stays up 10 minutes, the others 3 hours. */
+    fun getSmsResponder(nowMs: Long): SmsResponder? {
         val at = p.getLong("sms_responder_at", 0L)
-        val eta = p.getString("sms_responder_eta", null) ?: return null
-        if (at == 0L || nowMs - at > maxAgeMs) return null
-        return (p.getString("sms_responder", "")?.takeIf { it.isNotEmpty() }) to eta
+        val stage = runCatching { ResponderText.Stage.valueOf(p.getString("sms_stage", "") ?: "") }.getOrNull() ?: return null
+        val maxAge = if (stage == ResponderText.Stage.DONE) 10 * 60_000L else 3 * 60 * 60_000L
+        if (at == 0L || nowMs - at > maxAge) return null
+        return SmsResponder(stage, p.getString("sms_responder", "")?.takeIf { it.isNotEmpty() }, p.getString("sms_responder_eta", "")?.takeIf { it.isNotEmpty() }, at)
     }
 
     fun savePhone(phone: String)      = p.edit().putString("phone", phone).apply()

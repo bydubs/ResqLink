@@ -40,10 +40,20 @@ class ResponderTextTest {
 
     @Test fun theReplyTextIsReadBackWithResponderAndEta() {
         val full = ResponderText.parse(ResponderText.message("Irene Macaburas", "Byron", 470.0))!!
-        assertEquals("Byron", full.responder); assertEquals("about 8 min", full.eta)
+        assertEquals(ResponderText.Stage.ON_THE_WAY, full.stage); assertEquals("Byron", full.responder); assertEquals("about 8 min", full.eta)
         val noName = ResponderText.parse(ResponderText.message(null, null, 3900.0))!!
         assertNull(noName.responder); assertEquals("about 1 hr 5 min", noName.eta)
         assertNull(ResponderText.parse("Help is coming soon"))                                   // not our reply
         assertNull(ResponderText.parse("Ref ABCD-EFGH  needs help"))
+    }
+
+    @Test fun arrivalAndDoneTextsAreReadBackAsTheirOwnStep() {
+        val here = ResponderText.parse(ResponderText.arrived("Louise mac", "Byron"))!!
+        assertEquals(ResponderText.Stage.ARRIVED, here.stage); assertEquals("Byron", here.responder)
+        assertEquals("Louise, help has arrived: Byron is on scene. ResQLink", ResponderText.arrived("Louise mac", "Byron"))
+        val done = ResponderText.parse(ResponderText.done("Louise mac", "Byron"))!!
+        assertEquals(ResponderText.Stage.DONE, done.stage); assertEquals("Byron", done.responder)
+        assertEquals(ResponderText.Stage.DONE, ResponderText.parse(ResponderText.done(null, null))!!.stage)
+        assertNull(ResponderText.parse(ResponderText.done(null, null))!!.responder)
     }
 }

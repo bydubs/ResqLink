@@ -39,6 +39,7 @@ import com.rescuecircle.utils.AssetUtils
 import com.rescuecircle.utils.FirebaseRepository
 import com.rescuecircle.utils.NotificationHelper
 import com.rescuecircle.utils.PrefsManager
+import com.rescuecircle.utils.ResponderText
 import com.rescuecircle.utils.SyncMonitor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -212,7 +213,7 @@ class MainActivity : AppCompatActivity() {
                 is SosStatusReaction.Action.ShowResponder -> responder = action.responder
                 SosStatusReaction.Action.EmergencyOn -> prefs.setEmergencyMode(true)
                 SosStatusReaction.Action.AllClear -> {
-                    prefs.clearSmsResponder()
+                    if (prefs.getSmsResponder(System.currentTimeMillis())?.stage != ResponderText.Stage.DONE) prefs.clearSmsResponder()   // the "resolved" card keeps its few minutes
                     prefs.setEmergencyMode(false)
                     homeMap.clearSos()
                 }
@@ -224,9 +225,10 @@ class MainActivity : AppCompatActivity() {
 
     /** The responder a text told this phone about while it could not reach the server, while its own SOS is still open. */
     private fun responderFromText(): StatusCard.Responder? {
-        if (!prefs.isEmergencyMode() && !SyncMonitor.status(this).hasPendingSos) return null
-        val (name, eta) = prefs.getSmsResponder(System.currentTimeMillis()) ?: return null
-        return StatusCard.Responder(name ?: "A responder", eta + " away")
+        val heard = prefs.getSmsResponder(System.currentTimeMillis()) ?: return null
+        // "Resolved" is shown for its own few minutes; the other steps only while this phone's SOS is still open
+        if (heard.stage != ResponderText.Stage.DONE && !prefs.isEmergencyMode() && !SyncMonitor.status(this).hasPendingSos) return null
+        return StatusCard.Responder(heard.name ?: StatusCard.A_RESPONDER, heard.eta?.let { "$it away" } ?: "", heard.stage)
     }
 
     /** Draws the status indicator from the current responder, upload state and emergency mode. */

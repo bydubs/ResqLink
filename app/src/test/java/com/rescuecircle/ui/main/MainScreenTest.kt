@@ -197,4 +197,15 @@ class MainScreenTest {
         assertFalse(Glide.shouldGlide(0.0))      // already there
         assertFalse(Glide.shouldGlide(400.0))    // a fix that was lost and found: do not slide across the map
     }
+
+    @Test fun aResponderOnSceneAndAResolvedSosGetTheirOwnCards() {
+        val sync = SyncStatus(1, 0, online = false)
+        val here = StatusCard.from(sync, true, StatusCard.Responder("Byron", "", com.rescuecircle.utils.ResponderText.Stage.ARRIVED))
+        assertEquals("Responder On Scene", here.headline); assertEquals("Byron is at your location", here.subtitle)
+        val done = StatusCard.from(sync, true, StatusCard.Responder("Byron", "", com.rescuecircle.utils.ResponderText.Stage.DONE))
+        assertEquals("SOS Resolved", done.headline); assertEquals(StatusCard.GREEN, done.colorArgb)
+        assertTrue(done.subtitle.startsWith("Completed by Byron"))
+        val unnamed = StatusCard.from(sync, true, StatusCard.Responder(StatusCard.A_RESPONDER, "", com.rescuecircle.utils.ResponderText.Stage.DONE))
+        assertTrue(unnamed.subtitle.startsWith("Completed ·"))
+    }
 }

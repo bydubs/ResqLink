@@ -480,6 +480,11 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
      * Tells the sender of an SOS that came in by text, who may be offline and cannot see the app's status, that help is coming:
      * the responder's first name and the route's ETA. Once per SOS; the sender's own screen covers an online one.
      */
+    /** This admin's first name for the texts: the account's, else the stored one from the admins list; null when there is none. */
+    private fun responderFirstName(): String? =
+        (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName?.takeIf { it.isNotBlank() } ?: AdminScope.name(this))
+            ?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
+
     private fun textSenderOnTheWay(report: Report, etaSec: Double) {
         val number = ResponderText.numberFor(report) ?: return
         val prefs = getSharedPreferences("admin_prefs", MODE_PRIVATE)
@@ -490,7 +495,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             return
         }
         // The account may have no name of its own; the admin's name from their Firestore document is what the dashboard greets them with
-        val first = (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName?.takeIf { it.isNotBlank() } ?: AdminScope.name(this))?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
+        val first = responderFirstName()
         // Marked done only when the text was handed over, so a failed one is tried again on the next Respond.
         if (SmsHelper.sendSms(this, number, ResponderText.message(report.userName, first, etaSec)))
             prefs.edit().putStringSet("eta_texted", done + report.key).apply()
@@ -541,7 +546,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 // Walk mode (< 15 m) uses the direct line but not the emergency-drive behaviour;
                 // Navigation then switches to walking on its own
                 isEmergencyDirect = selection.mode == RouteMode.EMERGENCY && !walkSuggested,
-                sinceMs = item.timestamp
+                sinceMs = item.timestamp,
+                replyNumber = ResponderText.numberFor(item.report),
+                senderName = item.report.userName,
+                responderFirst = responderFirstName()
             ))
         })
     }

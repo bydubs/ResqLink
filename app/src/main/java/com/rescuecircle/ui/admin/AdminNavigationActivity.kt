@@ -1,6 +1,8 @@
 package com.rescuecircle.ui.admin
 
 import com.rescuecircle.utils.ErrorText
+import com.rescuecircle.utils.SmsHelper
+import com.rescuecircle.utils.ResponderText
 import com.rescuecircle.routing.graph.PlaceLabel
 import android.annotation.SuppressLint
 import android.content.Intent
@@ -70,6 +72,9 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
 
     // Incident to mark done
     private var incidentDocId = ""
+    private var replyNumber: String? = null
+    private var senderName: String? = null
+    private var responderFirst: String? = null
     /** The emergency route follows roads (more than the straight-line fallback's two points). */
     private var roadEmergency = false
     private var isEmergency = false
@@ -106,6 +111,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
         }
 
         incidentDocId = request.docId
+        replyNumber = request.replyNumber; senderName = request.senderName; responderFirst = request.responderFirst
         incidentIsSos = request.isSos
         reporterUserId = request.userId
         sinceMs = request.sinceMs
@@ -172,8 +178,23 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
         }
     }
 
+    /**
+     * Texts the SOS's sender (an SOS that came in by text, so it may be offline and cannot see the app) one update, once per step
+     * and SOS. Marked sent only when the text was handed over, so a failed one is tried again; never asks for the permission here.
+     */
+    private fun textSender(step: String, message: String) {
+        val number = replyNumber ?: return
+        val prefs = getSharedPreferences("admin_prefs", MODE_PRIVATE)
+        val key = "$step:$incidentDocId"
+        val done = prefs.getStringSet("step_texted", emptySet()).orEmpty()
+        if (key in done) return
+        if (androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.SEND_SMS) != android.content.pm.PackageManager.PERMISSION_GRANTED) return
+        if (SmsHelper.sendSms(this, number, message)) prefs.edit().putStringSet("step_texted", done + key).apply()
+    }
+
     private fun markDoneAndClose() {
         if (incidentDocId.isBlank()) { finish(); return }
+        textSender("done", ResponderText.done(senderName, responderFirst))
         b.btnMarkDoneNav.isEnabled = false
         markingDone = true   // stop responder position writes from racing the completion
         lifecycleScope.launch {
@@ -238,6 +259,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
             NavStep.InitialReroute -> triggerReroute()
 
             is NavStep.Arrived -> {
+                textSender("arrived", ResponderText.arrived(senderName, responderFirst))
                 if (step.emergency) {
                     // Direct-line emergency route: nothing further to follow, stop as before
                     b.tvNavInstruction.text = "Arrived at incident!"
