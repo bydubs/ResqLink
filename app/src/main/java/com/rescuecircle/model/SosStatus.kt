@@ -36,7 +36,7 @@ sealed class SosStatus {
                 ?: open.maxByOrNull { it.timestamp }
             return when (latest?.status) {
                 ReportStatus.RESPONDING -> Responding(
-                    responderName = latest.responderName ?: "Responder",
+                    responderName = latest.responderName?.takeIf { it.isNotBlank() } ?: "Responder",
                     responderLat  = latest.responderLat,
                     responderLon  = latest.responderLon
                 )

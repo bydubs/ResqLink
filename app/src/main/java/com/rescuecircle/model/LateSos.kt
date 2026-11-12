@@ -17,12 +17,19 @@ internal fun lateSosCatchUp(twin: Report): Map<String, Any>? = when (twin.status
     ReportStatus.ACKNOWLEDGED, ReportStatus.COMPLETED -> mapOf("status" to twin.statusOrPending.raw)
     ReportStatus.RESPONDING -> buildMap {
         put("status", ReportStatus.RESPONDING.raw)
-        put("responderName", twin.responderName ?: "Responder")
+        put("responderName", twin.responderName?.takeIf { it.isNotBlank() } ?: "Responder")
         twin.responderLat?.let { put("responderLat", it) }
         twin.responderLon?.let { put("responderLon", it) }
     }
     else -> null
 }
+
+/**
+ * What to write to a late [sos] given its [twin]: the twin's catch-up, but nothing when the late SOS is already responding and the
+ * twin still is (it would be the same write every time), so only a finish (or a first response) reaches it.
+ */
+internal fun lateSosUpdate(sos: Report, twin: Report): Map<String, Any>? =
+    lateSosCatchUp(twin)?.takeUnless { sos.statusOrPending == ReportStatus.RESPONDING && it["status"] == ReportStatus.RESPONDING.raw }
 
 /**
  * An SOS pressed with no internet is texted (an admin phone saves that text as an SMS-source copy, which then gets handled)

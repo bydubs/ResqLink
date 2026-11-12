@@ -489,7 +489,8 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             Toast.makeText(this, "Texting is not allowed, so the sender is not told you are coming", Toast.LENGTH_LONG).show()
             return
         }
-        val first = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
+        // The account may have no name of its own; the admin's name from their Firestore document is what the dashboard greets them with
+        val first = (com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName ?: AdminScope.name(this))?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
         // Marked done only when the text was handed over, so a failed one is tried again on the next Respond.
         if (SmsHelper.sendSms(this, number, ResponderText.message(report.userName, first, etaSec)))
             prefs.edit().putStringSet("eta_texted", done + report.key).apply()
@@ -513,8 +514,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         }
         // Mark as responding in Firestore so the user sees "Incoming Responder"
         val adminName = com.google.firebase.auth.FirebaseAuth.getInstance()
-            .currentUser?.displayName
-            ?: getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", "Responder")
+            .currentUser?.displayName?.takeIf { it.isNotBlank() }
+            ?: AdminScope.name(this)
+            ?: getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", null)?.takeIf { it.isNotBlank() }
             ?: "Responder"
         lifecycleScope.launch {
             try {

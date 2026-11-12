@@ -56,6 +56,11 @@ class SosStatusTest {
         assertEquals(SosStatus.Pending, SosStatus.from(listOf(sos("pending", now - Report.EXPIRY_MS + 60_000L)), now))
     }
 
+    @Test fun aBlankResponderNameShowsAsResponder() {
+        val r = SosStatus.from(listOf(sos("responding", 5, mapOf("responderName" to "")))) as SosStatus.Responding
+        assertEquals("Responder", r.responderName)
+    }
+
     @Test fun aRespondingRequestNeverExpires() {
         val now = 10 * Report.EXPIRY_MS
         assertTrue(SosStatus.from(listOf(sos("responding", 5)), now) is SosStatus.Responding)

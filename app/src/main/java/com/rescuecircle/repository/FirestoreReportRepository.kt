@@ -10,7 +10,7 @@ import com.rescuecircle.model.LiveLocation
 import android.util.Log
 import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.SosSource
-import com.rescuecircle.model.lateSosCatchUp
+import com.rescuecircle.model.lateSosUpdate
 import com.rescuecircle.model.lateSosTwin
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
@@ -300,12 +300,20 @@ class FirestoreReportRepository(
     /**
      * An SOS pressed offline is texted and also queued: an admin phone saves the text as an SMS copy that gets handled, and the
      * queued original reaches the server later as a second, pending request. A late SOS that matches an already-handled copy
-     * (see [lateSosTwin]) takes its status, so it does not come back as new work. Each SOS is checked once per run; this one
+     * (see [lateSosTwin]) takes its status, so it does not come back as new work, and when the copy is completed later the original is finished too. Each SOS is checked at most every [SETTLE_RECHECK_MS]; this one
      * document only, because the repeats rule would also close the sender's other open requests.
      */
+    private fun dueForSettle(key: String): Boolean {
+        val now = System.currentTimeMillis()
+        var due = false
+        settleChecked.compute(key) { _, last -> if (last == null || now - last >= SETTLE_RECHECK_MS) { due = true; now } else last }
+        return due
+    }
+
     private fun settleLateSos(list: List<Report>) {
         list.filter { it.source == null && it.hasLocation && !it.userName.isNullOrBlank() &&
-                (it.statusOrPending == ReportStatus.PENDING || it.statusOrPending == ReportStatus.IMMEDIATE) && settleChecked.add(it.key) }
+                (it.statusOrPending == ReportStatus.PENDING || it.statusOrPending == ReportStatus.IMMEDIATE || it.statusOrPending == ReportStatus.RESPONDING) &&
+                dueForSettle(it.key) }
             .forEach { sos ->
                 AppScope.launch {
                     try {
@@ -313,11 +321,9 @@ class FirestoreReportRepository(
                             .whereEqualTo("source", SosSource.SMS.raw)   // shortcut: all text copies, matched by first name here; index the first name if they pile up
                             .get().await().documents.map { Report.fromDocument(it, isSos = true) }
                             .filter { SosCode.sameFirstName(it.userName, sos.userName) }
-                        val fields = lateSosTwin(sos, copies)?.let(::lateSosCatchUp) ?: return@launch
+                        val fields = lateSosTwin(sos, copies)?.let { lateSosUpdate(sos, it) } ?: return@launch
                         db.collection(Report.SOS_COLLECTION).document(sos.id).update(fields).await()
                     } catch (e: Exception) {
-                        // Offline: look again next time. A refusal by the rules will not change, so it is not retried on every update.
-                        if ((e as? FirebaseFirestoreException)?.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) settleChecked.remove(sos.key)
                         Log.w("LateSos", "Could not settle ${sos.key}: ${e.message}")
                     }
                 }
@@ -325,8 +331,10 @@ class FirestoreReportRepository(
     }
 
     private companion object {
-        /** SOS already checked by this process, so the many admin listeners do not each query for the same one. */
-        val settleChecked: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+        /** When each late SOS was last checked by this process, so the many admin listeners do not each query for the same one at every update. */
+        val settleChecked = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        /** A responding original is looked at again after this long, because its text copy may be completed in the meantime. */
+        const val SETTLE_RECHECK_MS = 15_000L
         const val SERVER_WAIT_MS = 6_000L
         const val PAGE = 50L
         const val ACTIVE_PAGE = 20L

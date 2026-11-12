@@ -88,4 +88,18 @@ class LateSosTest {
     @Test fun anOrdinaryReportIsNeverACopy() {
         assertNull(lateSosTwin(sos("own", t0), listOf(sos("other", t0 + 5_000, "completed"))))
     }
+
+    @Test fun aRespondingOriginalIsFinishedWhenItsCopyIsCompletedLater() {
+        val responding = sos("own", t0, "responding")
+        assertEquals(mapOf("status" to "completed"), lateSosUpdate(responding, copyWith("completed")))
+    }
+
+    @Test fun aRespondingOriginalIsNotRewrittenWhileItsCopyIsStillResponding() {
+        assertNull(lateSosUpdate(sos("own", t0, "responding"), copyWith("responding", name = "Byron")))
+        assertEquals("responding", lateSosUpdate(sos("own", t0), copyWith("responding", name = "Byron"))!!["status"])   // a pending one does take it
+    }
+
+    @Test fun aBlankResponderNameBecomesResponder() {
+        assertEquals("Responder", lateSosCatchUp(copyWith("responding", name = ""))!!["responderName"])
+    }
 }
