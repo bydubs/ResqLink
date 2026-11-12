@@ -191,4 +191,10 @@ class MainScreenTest {
         assertEquals(14.6, p.lat, 0.0); assertEquals(12.0, p.radiusM, 0.0)
         assertEquals(14.6, SosHold.pin(null, 14.6, 121.1, 12f, hold = true).lat, 0.0)   // no SOS point to hold
     }
+
+    @Test fun theDotGlidesOverAStepButJumpsOverAFirstFixOrALongJump() {
+        assertTrue(Glide.shouldGlide(8.0))
+        assertFalse(Glide.shouldGlide(0.0))      // already there
+        assertFalse(Glide.shouldGlide(400.0))    // a fix that was lost and found: do not slide across the map
+    }
 }

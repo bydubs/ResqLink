@@ -30,6 +30,7 @@ import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.service.LocationService
+import com.rescuecircle.ui.admin.navigation.Compass
 import com.rescuecircle.ui.main.MainMap
 import com.rescuecircle.ui.main.PermissionFlow
 import com.rescuecircle.ui.main.SosStatusReaction
@@ -61,6 +62,10 @@ class MainActivity : AppCompatActivity() {
     private val repository: ReportRepository by lazy { FirestoreReportRepository() }
     private var sosStatusSubscription: Subscription? = null
     private lateinit var gpsReceiver: BroadcastReceiver
+
+    /** The phone's compass, for the beam on the user's dot; on only while the screen is. */
+    private val compass by lazy { Compass(this) { homeMap.setFacing(it) } }
+    private var compassOn = false
 
     /** The responder on the way to this user's SOS, if any; takes priority on the status card. */
     private var responder: StatusCard.Responder? = null
@@ -112,6 +117,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
+        compass.stop(); compassOn = false; homeMap.setFacing(null)
         b.mapView.onPause()
         syncHandler.removeCallbacks(syncTicker)
     }
@@ -328,6 +334,7 @@ class MainActivity : AppCompatActivity() {
                         val lat = intent.getDoubleExtra("latitude", 0.0)
                         val lon = intent.getDoubleExtra("longitude", 0.0)
                         homeMap.onPosition(lat, lon, accuracy, source, holdAtSos = SyncMonitor.status(this@MainActivity).hasPendingSos)
+                        if (!compassOn) compassOn = compass.start(lat, lon)   // needs a position to turn magnetic north into true north
                         showCurrentPlace(lat, lon, accuracy)
                     }
                     LocationService.ACTION_SYNC_CHANGED -> refreshSyncState()

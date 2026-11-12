@@ -2,6 +2,8 @@ package com.rescuecircle.ui.main
 
 import android.content.Context
 import android.graphics.Color
+import android.animation.ValueAnimator
+import android.graphics.Canvas
 import android.graphics.DashPathEffect
 import android.view.MotionEvent
 import android.view.ViewGroup
@@ -10,6 +12,7 @@ import com.rescuecircle.R
 import com.rescuecircle.map.MapConfig
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
+import org.osmdroid.views.Projection
 import org.osmdroid.views.overlay.Marker
 import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
@@ -29,6 +32,11 @@ class MainMap(
     private var sosMarker: Marker? = null
     private var sosTrackLines: List<Polyline> = emptyList()
     private var accuracyCircle: Polygon? = null
+    private var beam: BeamMarker? = null
+    /** Where the dot and circle are drawn now, and the circle's radius; the glide starts from here. */
+    private var shown: GeoPoint? = null
+    private var shownRadiusM = 0.0
+    private var glide: ValueAnimator? = null
     /** Where the current SOS was pressed, or null when none is active. */
     private var sosPoint: Pair<Double, Double>? = null
     private val trail = SosTrail()
@@ -71,7 +79,49 @@ class MainMap(
             map.overlays.add(this)
         }.also { myMarker = it }
         marker.position = GeoPoint(lat, lon)
+        beam?.position = marker.position
         map.invalidate()
+    }
+
+    /** The way the phone faces, degrees clockwise from true north, or null when there is no compass: the beam shows only with one. */
+    fun setFacing(deg: Float?) {
+        val b = beam ?: BeamMarker(map).apply {
+            icon = ContextCompat.getDrawable(context, R.drawable.dot_map_beam)
+            setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
+            setInfoWindow(null)
+            setOnMarkerClickListener { _, _ -> false }
+            // Under the dot, over the circle: the circle sits at index 0
+            map.overlays.add(minOf(1, map.overlays.size), this)
+        }.also { beam = it }
+        if (b.facing == deg) return
+        b.facing = deg
+        b.setVisible(deg != null)
+        myMarker?.position?.let { b.position = it }
+        map.invalidate()
+    }
+
+    /** Moves the dot, its circle and the beam to [lat],[lon] and [radiusM], gliding there unless it is a first fix or a long jump. */
+    private fun moveTo(lat: Double, lon: Double, radiusM: Double) {
+        val from = shown
+        val fromRadius = shownRadiusM
+        glide?.cancel()
+        if (from == null || !Glide.shouldGlide(from.distanceToAsDouble(GeoPoint(lat, lon)))) {
+            showMe(lat, lon); showAccuracy(lat, lon, radiusM.toFloat())
+            shown = GeoPoint(lat, lon); shownRadiusM = radiusM
+            return
+        }
+        glide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = Glide.DURATION_MS
+            addUpdateListener {
+                val k = it.animatedFraction
+                val la = from.latitude + (lat - from.latitude) * k
+                val lo = from.longitude + (lon - from.longitude) * k
+                val r = fromRadius + (radiusM - fromRadius) * k
+                showMe(la, lo); showAccuracy(la, lo, r.toFloat())
+                shown = GeoPoint(la, lo); shownRadiusM = r
+            }
+            start()
+        }
     }
 
     /** The soft circle around the pin: as wide as the fix can be off, so a rough position looks rough and a good one tight. */
@@ -90,8 +140,7 @@ class MainMap(
     fun onPosition(lat: Double, lon: Double, accuracyM: Float, source: String, holdAtSos: Boolean = false) {
         // [holdAtSos]: the SOS has not reached the server, so the pin stays where it was pressed and only the circle grows
         val pin = SosHold.pin(sosPoint, lat, lon, accuracyM, holdAtSos)
-        showMe(pin.lat, pin.lon)
-        showAccuracy(pin.lat, pin.lon, pin.radiusM.toFloat())
+        moveTo(pin.lat, pin.lon, pin.radiusM)
         // Bring the map to the user once, on the first real position (see FirstFix)
         if (firstFix.shouldCenter(lat, lon)) map.controller.animateTo(GeoPoint(lat, lon))
         // The SOS pin stays put where it was pressed — don't follow the live position.
@@ -159,6 +208,16 @@ class MainMap(
 
     /** Brings the map back to ([lat], [lon]) at street zoom, wherever it was panned or zoomed to. */
     fun recenter(lat: Double, lon: Double) { map.controller.animateTo(GeoPoint(lat, lon), 17.0, 600L) }
+
+    /** The beam: turns against the map's rotation so it points the way the phone faces even when the map is twisted. */
+    private class BeamMarker(map: MapView) : Marker(map) {
+        var facing: Float? = null
+        override fun draw(canvas: Canvas, pj: Projection) {
+            val f = facing ?: return
+            rotation = -pj.orientation - f
+            super.draw(canvas, pj)
+        }
+    }
 
     private companion object {
         /** Even a precise fix gets a visible ring; a hopeless one is not drawn wider than a city block cluster. */

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The direction beam on the user's own dot: a soft cone pointing up (north) from the dot's centre; the map turns it to the way the phone faces. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="120dp"
+    android:height="120dp"
+    android:viewportWidth="120"
+    android:viewportHeight="120">
+    <path
+        android:fillColor="#551A73E8"
+        android:pathData="M60,60 L30,14 A52,52 0 0 1 90,14 Z" />
+</vector>

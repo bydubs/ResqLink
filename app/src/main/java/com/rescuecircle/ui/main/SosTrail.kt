@@ -57,6 +57,13 @@ object SosHold {
         else Pin(lat, lon, accuracyM.toDouble())
 }
 
+/** When the user's pin glides to a new fix, and how long it takes. */
+object Glide {
+    const val DURATION_MS = 500L
+    /** A step of a few metres glides, which hides GPS jitter; a first fix or a long jump (a fix that was lost and found) just appears. */
+    fun shouldGlide(distanceM: Double): Boolean = distanceM in 0.3..150.0
+}
+
 /** How the user's own map pin looks, by where the position came from. */
 object MyMarkerStyle {
     class Style(val alpha: Float, val title: String)
