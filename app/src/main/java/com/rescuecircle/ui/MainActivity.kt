@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import com.google.android.material.bottomsheet.BottomSheetBehavior
 import android.view.ViewGroup
 import com.rescuecircle.databinding.ItemCallRowBinding
 import com.rescuecircle.ui.admin.ccAgo
@@ -93,6 +94,7 @@ class MainActivity : AppCompatActivity() {
         setupSosButton()
         setupReportButton()
         setupHotlinesButton()
+        setupPanelScrollLine()
         setupHeader()
         setupGpsReceiver()
         permissions.start()
@@ -252,6 +254,21 @@ class MainActivity : AppCompatActivity() {
         b.cardReport.setOnClickListener {
             startActivity(Intent(this, ReportIncidentActivity::class.java))
         }
+    }
+
+    /** The lists under the buttons (and their scroll line) fade in as the panel is pulled up, so a pulled-down panel shows no stray bar at the screen edge. */
+    private fun setupPanelScrollLine() {
+        b.homeScroll.alpha = 0f
+        BottomSheetBehavior.from(b.homePanel).addBottomSheetCallback(object : BottomSheetBehavior.BottomSheetCallback() {
+            // a panel restored already pulled up gets no slide events, so the settled states set it too
+            override fun onStateChanged(sheet: android.view.View, newState: Int) {
+                if (newState == BottomSheetBehavior.STATE_EXPANDED) b.homeScroll.alpha = 1f
+                if (newState == BottomSheetBehavior.STATE_COLLAPSED) b.homeScroll.alpha = 0f
+            }
+            override fun onSlide(sheet: android.view.View, slideOffset: Float) {
+                b.homeScroll.alpha = ((slideOffset - 0.3f) / 0.4f).coerceIn(0f, 1f)
+            }
+        })
     }
 
     private fun setupHotlinesButton() {

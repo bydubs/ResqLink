@@ -136,7 +136,7 @@
         android:focusable="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        app:behavior_expandedOffset="167dp"
+        app:behavior_expandedOffset="@dimen/home_panel_offset"
         app:behavior_fitToContents="false"
         app:behavior_hideable="false"
         app:behavior_peekHeight="224dp"
@@ -285,12 +285,26 @@
             </FrameLayout>
         </LinearLayout>
 
-        <!-- Under the buttons, seen once the panel is pulled up: where you are, your last SOS, who to call. The bottom margin is the panel's expanded offset: the panel is screen-tall and pushed down by it, so without it the last rows sit below the screen. -->
+        <!-- Where you are: outside the scrolling part so it still shows when the panel is pulled down -->
+        <TextView
+            android:id="@+id/tvCurrentAddress"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="14dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:paddingHorizontal="20dp"
+            android:textColor="@color/white"
+            android:textSize="15sp"
+            android:textStyle="bold" />
+
+        <!-- Under the buttons, seen once the panel is pulled up: your last SOS, who to call. The bottom margin is the panel's expanded offset: the panel is screen-tall and pushed down by it, so without it the last rows sit below the screen. -->
         <androidx.core.widget.NestedScrollView
+            android:id="@+id/homeScroll"
             android:layout_width="match_parent"
             android:layout_height="0dp"
             android:layout_weight="1"
-            android:layout_marginBottom="167dp"
+            android:layout_marginBottom="@dimen/home_panel_offset"
             android:fadeScrollbars="false"
             android:fadingEdgeLength="36dp"
             android:requiresFadingEdge="vertical"
@@ -307,14 +321,6 @@
                 android:paddingHorizontal="20dp"
                 android:paddingTop="18dp"
                 android:paddingBottom="24dp">
-
-                <TextView
-                    android:id="@+id/tvCurrentAddress"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:textColor="@color/white"
-                    android:textSize="15sp"
-                    android:textStyle="bold" />
 
                 <TextView
                     android:id="@+id/tvLastSos"

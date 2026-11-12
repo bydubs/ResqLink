@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- How far below the top the user's home panel sits when pulled up. The panel is screen-tall, so its scroll area needs the same bottom margin. -->
+    <dimen name="home_panel_offset">167dp</dimen>
+</resources>
