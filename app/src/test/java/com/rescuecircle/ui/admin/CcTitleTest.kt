@@ -11,7 +11,7 @@ class CcTitleTest {
     })
 
     @Test fun anSosRowNamesItsSenderFirst() {
-        assertEquals("Byron · SMS SOS (offline sender)", sos("Byron", "SMS SOS (offline sender)").ccTitle())
+        assertEquals("Byron · SMS SOS", sos("Byron", "SMS SOS (offline sender)").ccTitle())
     }
 
     @Test fun anUnknownOrMissingNameIsLeftOut() {

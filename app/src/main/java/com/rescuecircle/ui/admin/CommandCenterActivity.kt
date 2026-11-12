@@ -46,7 +46,7 @@ import java.util.Calendar
 internal fun Report.ccTitle(): String =
     if (!isSos) typeLabel
     else listOfNotNull(userName?.trim()?.takeIf { it.isNotEmpty() && !it.equals("Unknown", ignoreCase = true) },
-        description?.takeIf { it.isNotBlank() } ?: "SOS request").joinToString(" · ")
+        description?.removeSuffix(" (offline sender)")?.takeIf { it.isNotBlank() } ?: "SOS request").joinToString(" · ")   // the name already says it is a sender; the bracket only made the row wrap
 
 internal fun Report.ccAge(now: Long): String = ccAgo(now - timestamp) + if (isExpired(now)) " · overdue" else ""
 
