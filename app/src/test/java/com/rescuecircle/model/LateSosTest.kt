@@ -39,6 +39,22 @@ class LateSosTest {
         assertEquals("copy2", lateSosTwin(late2, listOf(first, second))?.id)   // so it is not completed with the first
     }
 
+    private fun copyWith(status: String, name: String? = null, la: Double? = null) = Report.fromMap("c", true, buildMap {
+        put("userName", "Byron"); put("latitude", lat); put("longitude", lon); put("timestamp", t0); put("status", status); put("source", "sms_received")
+        name?.let { put("responderName", it) }; la?.let { put("responderLat", it); put("responderLon", lon) }
+    })
+
+    @Test fun aFinishedCopyGivesItsStatusAndARespondingOneGivesTheResponder() {
+        assertEquals(mapOf("status" to "completed"), lateSosCatchUp(copyWith("completed")))
+        assertEquals(mapOf("status" to "responding", "responderName" to "Rina", "responderLat" to 14.55, "responderLon" to lon),
+            lateSosCatchUp(copyWith("responding", "Rina", 14.55)))
+        assertEquals(mapOf("status" to "responding", "responderName" to "Responder"), lateSosCatchUp(copyWith("responding")))
+    }
+
+    @Test fun aCopyStillWaitingGivesNothing() {
+        assertNull(lateSosCatchUp(copyWith("pending")))
+    }
+
     @Test fun anOrdinaryReportIsNeverACopy() {
         assertNull(lateSosTwin(sos("own", t0), listOf(sos("other", t0 + 5_000, "completed"))))
     }

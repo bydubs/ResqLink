@@ -9,7 +9,10 @@ import com.rescuecircle.model.LiveLocation
 import android.util.Log
 import com.rescuecircle.model.RelayedSos
 import com.rescuecircle.model.SosSource
+import com.rescuecircle.model.lateSosCatchUp
 import com.rescuecircle.model.lateSosTwin
+import com.google.firebase.firestore.DocumentReference
+import com.google.firebase.firestore.DocumentSnapshot
 import com.rescuecircle.utils.AppScope
 import kotlinx.coroutines.launch
 import com.rescuecircle.model.Report
@@ -223,9 +226,24 @@ class FirestoreReportRepository(
         val older = if (uid == null) emptyList() else
             db.collection(report.collection).whereEqualTo("userId", uid).get().await().documents
                 .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw }
-        (older.map { it.reference } + self).chunked(500).forEach { refs ->
+        (older.map { it.reference } + lateOriginals(doc) + self).chunked(500).forEach { refs ->
             db.batch().also { batch -> refs.forEach { batch.update(it, fields) } }.commit().await()
         }
+    }
+
+    /**
+     * The queued originals of an SMS copy ([lateSosTwin]): an SOS pressed offline reaches the server twice, so what an admin does
+     * to the copy (respond, complete, ...) must reach the original too, and the sender's banner follows. Only originals whose
+     * closest copy is this one, so two SOS pressed close together each follow their own.
+     */
+    private suspend fun lateOriginals(copy: DocumentSnapshot): List<DocumentReference> {
+        if (copy.reference.parent.id != Report.SOS_COLLECTION || copy.getString("source") != SosSource.SMS.raw) return emptyList()
+        val name = copy.getString("userName") ?: return emptyList()
+        val sameName = db.collection(Report.SOS_COLLECTION).whereEqualTo("userName", name).get().await().documents
+        val copies = sameName.filter { it.getString("source") == SosSource.SMS.raw }.map { Report.fromDocument(it, isSos = true) }
+        return sameName.filter { it.getString("source") == null && it.getString("status") != ReportStatus.COMPLETED.raw }
+            .filter { lateSosTwin(Report.fromDocument(it, isSos = true), copies)?.id == copy.id }
+            .map { it.reference }
     }
 
     override suspend fun getUserPhone(userId: String): String? =
@@ -277,8 +295,8 @@ class FirestoreReportRepository(
                         val copies = db.collection(Report.SOS_COLLECTION)
                             .whereEqualTo("source", SosSource.SMS.raw).whereEqualTo("userName", sos.userName)
                             .get().await().documents.map { Report.fromDocument(it, isSos = true) }
-                        val twin = lateSosTwin(sos, copies)?.takeIf { it.statusOrPending.isResolved } ?: return@launch
-                        db.collection(Report.SOS_COLLECTION).document(sos.id).update("status", twin.statusOrPending.raw).await()
+                        val fields = lateSosTwin(sos, copies)?.let(::lateSosCatchUp) ?: return@launch
+                        db.collection(Report.SOS_COLLECTION).document(sos.id).update(fields).await()
                     } catch (e: Exception) {
                         settleChecked.remove(sos.key)   // offline or refused: look again next time
                         Log.w("LateSos", "Could not settle ${sos.key}: ${e.message}")

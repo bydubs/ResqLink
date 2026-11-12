@@ -10,6 +10,21 @@ private const val SKEW_MS = 30_000L
 private const val MAX_DELAY_MS = 60 * 60_000L
 
 /**
+ * What a late SOS takes from its SMS copy [twin] when it arrives: a finished status, or "responding" with the responder
+ * (so the sender's banner shows "Incoming Responder"). Null while the copy is still waiting, so there is nothing to take.
+ */
+internal fun lateSosCatchUp(twin: Report): Map<String, Any>? = when (twin.statusOrPending) {
+    ReportStatus.ACKNOWLEDGED, ReportStatus.COMPLETED -> mapOf("status" to twin.statusOrPending.raw)
+    ReportStatus.RESPONDING -> buildMap {
+        put("status", ReportStatus.RESPONDING.raw)
+        put("responderName", twin.responderName ?: "Responder")
+        twin.responderLat?.let { put("responderLat", it) }
+        twin.responderLon?.let { put("responderLon", it) }
+    }
+    else -> null
+}
+
+/**
  * An SOS pressed with no internet is texted (an admin phone saves that text as an SMS-source copy, which then gets handled)
  * and also queued, so it reaches the server later as a second, pending request. This finds the copy a late [sos] belongs to
  * among [candidates] (SMS-source SOS under the same name): the closest in time within [MAX_DISTANCE_M] and the delay above, or
