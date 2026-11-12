@@ -21,5 +21,5 @@ object ResponderText {
     }
 
     fun message(firstName: String?, etaSec: Double): String =
-        "Help is on the way" + (firstName?.let { ": $it" } ?: "") + ", ${eta(etaSec)} away. RescueCircle"
+        "Help is on the way" + (firstName?.let { ": $it" } ?: "") + ", ${eta(etaSec)} away. ResQLink"
 }

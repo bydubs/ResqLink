@@ -25,7 +25,7 @@ class ResponderTextTest {
     }
 
     @Test fun messageNamesTheResponderWhenKnown() {
-        assertEquals("Help is on the way: Byron, about 8 min away. RescueCircle", ResponderText.message("Byron", 470.0))
-        assertEquals("Help is on the way, about 8 min away. RescueCircle", ResponderText.message(null, 470.0))
+        assertEquals("Help is on the way: Byron, about 8 min away. ResQLink", ResponderText.message("Byron", 470.0))
+        assertEquals("Help is on the way, about 8 min away. ResQLink", ResponderText.message(null, 470.0))
     }
 }
