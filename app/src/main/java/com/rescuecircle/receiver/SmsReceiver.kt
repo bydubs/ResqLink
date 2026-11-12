@@ -13,6 +13,7 @@ import com.rescuecircle.model.SosSource
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.utils.AppScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.rescuecircle.BuildConfig
 import com.rescuecircle.utils.FirebaseRepository
@@ -40,6 +41,8 @@ class SmsReceiver : BroadcastReceiver() {
 
     companion object {
         private const val TAG = "SmsReceiver"
+        /** 5 tries, waiting 5, 10, 20 and 40 s between them: about 75 s of weak signal is ridden out. */
+        private const val MAX_SAVE_TRIES = 5
         const val ACTION_SMS_RESCUE = "com.rescuecircle.SMS_RESCUE"
     }
 
@@ -82,24 +85,31 @@ class SmsReceiver : BroadcastReceiver() {
             if (parts != null && relayer != null && phone.isNotEmpty() && lat in -90.0..90.0 && lon in -180.0..180.0 &&
                 isNetworkAvailable(context)) {
                 AppScope.launch {
-                    try {
-                        // Only an approved admin's phone may save a relayed SOS (firestore.rules)
-                        if (!FirebaseRepository.isAdmin()) return@launch
-                        // RelayGuard drops repeats and per-sender floods (a text can claim to be from anyone)
-                        if (!RelayGuard.shared.tryRelay(phone, RelayGuard.fingerprint(lat, lon), System.currentTimeMillis())) return@launch
-                        repository.saveRelayedSos(RelayedSos(
-                            userId    = phone.take(128),        // use sender phone as id
-                            userName  = name.take(100),
-                            latitude  = lat,
-                            longitude = lon,
-                            reason    = "SMS SOS (offline sender)",
-                            timestamp = System.currentTimeMillis(),
-                            source    = SosSource.SMS,
-                            relayedBy = relayer
-                        ))
-                        Log.i(TAG, "Auto-saved offline SOS to Firestore")
-                    } catch (e: Exception) {
-                        Log.e(TAG, "Failed to auto-save SOS: ${e.message}")
+                    // The server can be out of reach for a moment even with a connection (weak data): try again a few times
+                    // rather than losing the SOS, which only exists as this text. The RelayGuard check comes after the read, so a retry is not a "repeat".
+                    var waitMs = 5_000L
+                    repeat(MAX_SAVE_TRIES) { attempt ->
+                        try {
+                            // Only an approved admin's phone may save a relayed SOS (firestore.rules)
+                            if (!FirebaseRepository.isAdmin()) return@launch
+                            // RelayGuard drops repeats and per-sender floods (a text can claim to be from anyone)
+                            if (!RelayGuard.shared.tryRelay(phone, RelayGuard.fingerprint(lat, lon), System.currentTimeMillis())) return@launch
+                            repository.saveRelayedSos(RelayedSos(
+                                userId    = phone.take(128),        // use sender phone as id
+                                userName  = name.take(100),
+                                latitude  = lat,
+                                longitude = lon,
+                                reason    = "SMS SOS (offline sender)",
+                                timestamp = System.currentTimeMillis(),
+                                source    = SosSource.SMS,
+                                relayedBy = relayer
+                            ))
+                            Log.i(TAG, "Auto-saved offline SOS to Firestore")
+                            return@launch
+                        } catch (e: Exception) {
+                            Log.e(TAG, "Failed to auto-save SOS (try ${attempt + 1} of $MAX_SAVE_TRIES): ${e.message}")
+                            if (attempt < MAX_SAVE_TRIES - 1) { delay(waitMs); waitMs *= 2 }
+                        }
                     }
                 }
             }
