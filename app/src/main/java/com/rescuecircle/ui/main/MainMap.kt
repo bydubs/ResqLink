@@ -116,7 +116,7 @@ class MainMap(
         }.also { sosMarker = it }
         marker.position = pt
         marker.title = "🚨 SOS Sent — ${displayName()}"
-        marker.icon = ContextCompat.getDrawable(context, android.R.drawable.ic_dialog_alert)
+        marker.icon = ContextCompat.getDrawable(context, R.drawable.ic_sos_marker)
 
         // Zoom map to SOS location
         map.controller.animateTo(pt)
