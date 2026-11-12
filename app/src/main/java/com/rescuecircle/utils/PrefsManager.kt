@@ -20,7 +20,7 @@ class PrefsManager(context: Context) {
         p.edit().putString("sms_stage", stage.name).putString("sms_responder", name ?: "").putString("sms_responder_eta", eta ?: "")
             .putLong("sms_responder_at", atMs).apply()
     fun clearSmsResponder() = p.edit().remove("sms_stage").remove("sms_responder").remove("sms_responder_eta").remove("sms_responder_at").apply()
-    /** The text-announced responder, or null when there is none or it is too old: "resolved" stays up 10 minutes, the others 3 hours. */
+    /** The text-announced responder, or null when there is none or it is too old: "resolved" stays up 10 minutes while the phone is offline (back online the server's All Clear replaces it), the others 3 hours. */
     fun getSmsResponder(nowMs: Long): SmsResponder? {
         val at = p.getLong("sms_responder_at", 0L)
         val stage = runCatching { ResponderText.Stage.valueOf(p.getString("sms_stage", "") ?: "") }.getOrNull() ?: return null

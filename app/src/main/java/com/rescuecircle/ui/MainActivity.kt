@@ -213,7 +213,7 @@ class MainActivity : AppCompatActivity() {
                 is SosStatusReaction.Action.ShowResponder -> responder = action.responder
                 SosStatusReaction.Action.EmergencyOn -> prefs.setEmergencyMode(true)
                 SosStatusReaction.Action.AllClear -> {
-                    if (prefs.getSmsResponder(System.currentTimeMillis())?.stage != ResponderText.Stage.DONE) prefs.clearSmsResponder()   // the "resolved" card keeps its few minutes
+                    prefs.clearSmsResponder()   // the server confirms it is over, so back online the "resolved" card gives way to All Clear
                     prefs.setEmergencyMode(false)
                     homeMap.clearSos()
                 }
@@ -340,7 +340,14 @@ class MainActivity : AppCompatActivity() {
                         showCurrentPlace(lat, lon, accuracy)
                     }
                     LocationService.ACTION_SYNC_CHANGED -> refreshSyncState()
-                    SmsReceiver.ACTION_SMS_RESPONDER -> renderStatusCard()
+                    SmsReceiver.ACTION_SMS_RESPONDER -> {
+                        // "Resolved" by text: this SOS is over, so its pin and trail go now, not when the server is next reachable
+                        if (prefs.getSmsResponder(System.currentTimeMillis())?.stage == ResponderText.Stage.DONE) {
+                            homeMap.clearSos()
+                            prefs.setEmergencyMode(false)
+                        }
+                        renderStatusCard()
+                    }
                     SmsReceiver.ACTION_SMS_RESCUE -> {
                         val lat  = intent.getDoubleExtra("latitude",  0.0)
                         val lon  = intent.getDoubleExtra("longitude", 0.0)
