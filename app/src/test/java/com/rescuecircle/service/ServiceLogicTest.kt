@@ -413,6 +413,12 @@ class ServiceLogicTest {
         assertEquals(gps, runBlocking { resolver(active = gps, osThrows = true).resolve() })
     }
 
+    @Test fun aRecentButCoarseFixIsNotTrustedSoANewOneIsAskedFor() {
+        val coarse = LocationModel(14.1, 121.0, 800f, now - 5_000)   // a network guess, ±800 m
+        assertEquals(gps, runBlocking { resolver(coarse, null, null, gps).resolve() })
+        assertEquals(coarse, runBlocking { resolver(coarse, null, null, null).resolve() })   // still better than nothing
+    }
+
     @Test fun noLocationAnywhereGivesNull() {
         assertNull(runBlocking { resolver().resolve() })
     }

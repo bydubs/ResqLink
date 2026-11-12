@@ -108,7 +108,7 @@ class NavigationEngineTest {
 
     @Test fun leavingTheRoadAsksForAnotherRouteOnTheThirdFix() {
         val e = engine()
-        val flags = (0..2).map { i -> e.fix<NavStep.OnRoad>(north(300.0), east(90.0), now = t0 + i * 3_000L).reroute }
+        val flags = (0..2).map { i -> e.fix<NavStep.OnRoad>(north(300.0), east(20.0), now = t0 + i * 3_000L).reroute }
         assertEquals(listOf(false, false, true), flags)
     }
 
@@ -203,8 +203,8 @@ class NavigationEngineTest {
         assertEquals(NavMode.WALKING, e.mode)
     }
 
-    @Test fun justOutside15MetresStillFollowsTheRoad() {
-        assertTrue(engine().onFix(north(roadLength - 20.0), 121.0, 5f, t0) is NavStep.OnRoad)
+    @Test fun justOutside50MetresStillFollowsTheRoad() {
+        assertTrue(engine().onFix(north(roadLength - 60.0), 121.0, 5f, t0) is NavStep.OnRoad)
     }
 
     @Test fun onlyTheFirstWalkingFixIsMarkedAsJustEntered() {
@@ -213,19 +213,19 @@ class NavigationEngineTest {
         assertFalse(e.fix<NavStep.WalkingLine>(north(roadLength - 10.0), now = t0 + 3_000).justEntered)
     }
 
-    @Test fun walkingModeIsKeptUntilMoreThan30MetresAway() {
+    @Test fun walkingModeIsKeptUntilMoreThan70MetresAway() {
         val e = engine()
-        e.fix<NavStep.WalkingLine>(north(roadLength - 12.0))
-        assertTrue(e.onFix(north(roadLength - 25.0), 121.0, 5f, t0 + 3_000) is NavStep.WalkingLine)   // 25 m: still walking
-        assertTrue(e.onFix(north(roadLength - 29.0), 121.0, 5f, t0 + 6_000) is NavStep.WalkingLine)
-        val back = e.fix<NavStep.OnRoad>(north(roadLength - 40.0), now = t0 + 9_000)                 // 40 m: back on the road
+        e.fix<NavStep.WalkingLine>(north(roadLength - 45.0))
+        assertTrue(e.onFix(north(roadLength - 60.0), 121.0, 5f, t0 + 3_000) is NavStep.WalkingLine)   // 60 m: still walking
+        assertTrue(e.onFix(north(roadLength - 69.0), 121.0, 5f, t0 + 6_000) is NavStep.WalkingLine)
+        val back = e.fix<NavStep.OnRoad>(north(roadLength - 80.0), now = t0 + 9_000)                 // 80 m: back on the road
         assertTrue(back.leftWalking)
         assertEquals(NavMode.ROAD_ROUTE, e.mode)
     }
 
     @Test fun hoveringAroundTheEnterThresholdDoesNotFlap() {
         val e = engine()
-        val modes = listOf(14.0, 16.0, 14.5, 18.0, 13.0, 17.0, 14.0).mapIndexed { i, d ->
+        val modes = listOf(48.0, 52.0, 48.5, 56.0, 47.0, 53.0, 48.0).mapIndexed { i, d ->
             e.onFix(north(roadLength - d), 121.0, 5f, t0 + i * 3_000L)!!::class.simpleName
         }
         assertEquals(setOf("WalkingLine"), modes.toSet())
@@ -269,8 +269,8 @@ class NavigationEngineTest {
         e.rerouteStarted(t0); e.rerouteSucceeded(road, 1_100.0, 110.0, destLat, destLon, t0 + 500)   // the road is 40 m away
         val still = (1..4).map { e.fix<NavStep.OnRoad>(north(300.0), east(40.0), now = t0 + 20_000L + it * 3_000L).reroute }
         assertEquals(listOf(false, false, false, false), still)
-        val further = (1..3).map { e.fix<NavStep.OnRoad>(north(300.0), east(80.0), now = t0 + 40_000L + it * 3_000L).reroute }
-        assertEquals(listOf(false, false, true), further)   // 40 m beyond where it was made
+        val further = (1..3).map { e.fix<NavStep.OnRoad>(north(300.0), east(60.0), now = t0 + 40_000L + it * 3_000L).reroute }
+        assertEquals(listOf(false, false, true), further)   // 20 m beyond where it was made
     }
 
     @Test fun anEmergencyTripOnARoadRoutesAgainWhenFarOffIt() {
@@ -318,5 +318,14 @@ class NavigationEngineTest {
         w.shouldWrite(14.5, 121.0, 1_000)
         assertFalse(w.shouldWrite(14.50010, 121.0, 2_000))          // 11 m
         assertTrue(w.shouldWrite(14.50020, 121.0, 3_000))           // 22 m from the written one, though only 11 m from the last fix
+    }
+}
+
+class SnapRadiusTest {
+    @Test fun theRadiusIsTheFixErrorBetween8And25Metres() {
+        assertEquals(8.0, snapRadiusM(3f), 0.0)       // a precise fix still snaps within GPS noise
+        assertEquals(15.0, snapRadiusM(15f), 0.0)
+        assertEquals(25.0, snapRadiusM(120f), 0.0)    // a poor fix never snaps further than 25 m
+        assertEquals(25.0, snapRadiusM(null), 0.0)    // unknown accuracy keeps the old radius
     }
 }

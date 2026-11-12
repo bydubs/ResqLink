@@ -11,6 +11,7 @@ import com.rescuecircle.map.MapConfig
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.MapView
 import org.osmdroid.views.overlay.Marker
+import org.osmdroid.views.overlay.Polygon
 import org.osmdroid.views.overlay.Polyline
 import org.osmdroid.views.overlay.gestures.RotationGestureOverlay
 
@@ -26,7 +27,8 @@ class MainMap(
 ) {
     private var myMarker: Marker? = null
     private var sosMarker: Marker? = null
-    private var sosTrackLine: Polyline? = null
+    private var sosTrackLines: List<Polyline> = emptyList()
+    private var accuracyCircle: Polygon? = null
     private val trail = SosTrail()
     private val firstFix = FirstFix()
     private var rotationOverlay: RotationGestureOverlay? = null
@@ -70,9 +72,22 @@ class MainMap(
         map.invalidate()
     }
 
+    /** The soft circle around the pin: as wide as the fix can be off, so a rough position looks rough and a good one tight. */
+    private fun showAccuracy(lat: Double, lon: Double, accuracyM: Float) {
+        val circle = accuracyCircle ?: Polygon(map).apply {
+            fillPaint.color = Color.parseColor("#331A73E8")
+            outlinePaint.color = Color.parseColor("#661A73E8")
+            outlinePaint.strokeWidth = 2f
+            setOnClickListener { _, _, _ -> false }   // not a tap target: the pin stays the one to tap
+            map.overlays.add(0, this)   // under the pin and the trail
+        }.also { accuracyCircle = it }
+        circle.points = Polygon.pointsAsCircle(GeoPoint(lat, lon), accuracyM.toDouble().coerceIn(MIN_CIRCLE_M, MAX_CIRCLE_M))
+    }
+
     /** A new position from the location service: move the pin, style it by source, and extend the SOS trail. */
     fun onPosition(lat: Double, lon: Double, accuracyM: Float, source: String) {
         showMe(lat, lon)
+        showAccuracy(lat, lon, accuracyM)
         // Bring the map to the user once, on the first real position (see FirstFix)
         if (firstFix.shouldCenter(lat, lon)) map.controller.animateTo(GeoPoint(lat, lon))
         // The SOS pin stays put where it was pressed — don't follow the live position.
@@ -91,8 +106,8 @@ class MainMap(
         val pt = GeoPoint(lat, lon)
 
         // Fresh SOS — clear any leftover trail from a previous one.
-        sosTrackLine?.let { map.overlays.remove(it) }
-        sosTrackLine = null
+        sosTrackLines.forEach { map.overlays.remove(it) }
+        sosTrackLines = emptyList()
         trail.start(lat, lon)
 
         val marker = sosMarker ?: Marker(map).apply {
@@ -110,24 +125,26 @@ class MainMap(
     }
 
     private fun redrawTrail() {
-        sosTrackLine?.let { map.overlays.remove(it) }
-        val line = Polyline(map).apply {
-            setPoints(trail.points.map { GeoPoint(it.first, it.second) })
-            outlinePaint.color       = Color.parseColor("#FFAB00")
-            outlinePaint.strokeWidth = 6f
-            outlinePaint.pathEffect  = DashPathEffect(floatArrayOf(12f, 10f), 0f)
+        sosTrackLines.forEach { map.overlays.remove(it) }
+        // One line per unbroken piece, so a jump of the fix is a gap, not a straight line across the map
+        sosTrackLines = trail.segments.filter { it.size > 1 }.map { piece ->
+            Polyline(map).apply {
+                setPoints(piece.map { GeoPoint(it.first, it.second) })
+                outlinePaint.color       = Color.parseColor("#FFAB00")
+                outlinePaint.strokeWidth = 6f
+                outlinePaint.pathEffect  = DashPathEffect(floatArrayOf(12f, 10f), 0f)
+                // Under the SOS pin/marker overlays so the pin stays on top.
+                map.overlays.add(0, this)
+            }
         }
-        sosTrackLine = line
-        // Under the SOS pin/marker overlays so the pin stays on top.
-        map.overlays.add(0, line)
     }
 
     /** Clears the fixed SOS pin and its breadcrumb trail once the emergency is resolved. */
     fun clearSos() {
         sosMarker?.let { map.overlays.remove(it) }
         sosMarker = null
-        sosTrackLine?.let { map.overlays.remove(it) }
-        sosTrackLine = null
+        sosTrackLines.forEach { map.overlays.remove(it) }
+        sosTrackLines = emptyList()
         trail.clear()
         map.invalidate()
     }
@@ -136,4 +153,10 @@ class MainMap(
 
     /** Brings the map back to ([lat], [lon]) at street zoom, wherever it was panned or zoomed to. */
     fun recenter(lat: Double, lon: Double) { map.controller.animateTo(GeoPoint(lat, lon), 17.0, 600L) }
+
+    private companion object {
+        /** Even a precise fix gets a visible ring; a hopeless one is not drawn wider than a city block cluster. */
+        const val MIN_CIRCLE_M = 5.0
+        const val MAX_CIRCLE_M = 1_000.0
+    }
 }

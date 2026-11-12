@@ -8,13 +8,20 @@ import com.rescuecircle.routing.graph.BundledRoadGraph
 import com.rescuecircle.routing.graph.LocalGraphRouteProvider
 import com.rescuecircle.routing.graph.LocalGraphTravelTimeProvider
 import com.rescuecircle.utils.AppScope
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
+import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.withTimeoutOrNull
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
 
 /**
- * Single entry point for routing. Tries [providers] in order until one returns a road route,
+ * Single entry point for routing. Takes the first road route from the network [providers], the next one joining if the first is slow or fails (the offline map last),
  * and snaps the ends of whatever it gets onto the real A/B points.
  *
  * The direct line is separate from the chain: it never fails and is not a road route, so it is
@@ -29,6 +36,8 @@ class RoutingService(
     private val cache: RouteCache? = null,
     /** How long a network provider gets before the next one takes over; the offline map is never limited. */
     private val networkTimeoutMs: Long = NETWORK_TIMEOUT_MS,
+    /** How long the first network provider is alone before the next one is also asked (sooner if it fails). */
+    private val hedgeMs: Long = HEDGE_MS,
     private val ruleFree: LocalGraphRouteProvider? = null
 ) {
 
@@ -52,18 +61,38 @@ class RoutingService(
             Log.w(TAG, "getRoute skipped — destination is 0,0 (no GPS fix yet)")
             return null
         }
-        for (provider in providers) {
-            val result = if (provider.name == LocalGraphRouteProvider.SOURCE) {
-                provider.route(fromLat, fromLon, toLat, toLon)
-            } else {
-                withDeadline { provider.route(fromLat, fromLon, toLat, toLon) }
+        // The first road route wins. The next provider is asked as soon as the one before fails, or after [hedgeMs] of silence, so a slow
+        // or refused one costs little (one after the other, two stuck ones took 14 s). The offline map is the fallback.
+        val network = providers.filter { it.name != LocalGraphRouteProvider.SOURCE }
+        val local = providers.firstOrNull { it.name == LocalGraphRouteProvider.SOURCE }
+        val won = if (network.isEmpty()) null else coroutineScope {
+            val answers = Channel<Pair<RouteProvider, RouteResult?>>(network.size)
+            val answered = List(network.size) { CompletableDeferred<Unit>() }
+            network.forEachIndexed { i, p ->
+                launch {
+                    // Each provider starts when the one before it has failed, or is still silent after [hedgeMs]: a slow one costs
+                    // little, and the quota-limited routers are not both hit on every request
+                    if (i > 0) withTimeoutOrNull(hedgeMs) { answered[i - 1].await() }
+                    val r = withDeadline { p.route(fromLat, fromLon, toLat, toLon) }
+                    if (r == null) answered[i].complete(Unit)   // only a failure releases the next one early
+                    answers.send(p to r)
+                }
             }
-            if (result != null) {
-                val connected = result.connectedTo(fromLat, fromLon, toLat, toLon).copy(source = result.source ?: provider.name)
-                cache?.put(toLat, toLon, connected)
-                return connected
+            var first: Pair<RouteProvider, RouteResult>? = null
+            repeat(network.size) {
+                if (first == null) {
+                    val (p, r) = answers.receive()
+                    if (r != null) first = p to r else Log.i(TAG, "${p.name} had no route")
+                }
             }
-            Log.i(TAG, "${provider.name} had no route — trying next provider")
+            coroutineContext.job.cancelChildren()   // the slower ones are not waited for
+            first
+        } ?: local?.route(fromLat, fromLon, toLat, toLon)?.let { local to it }
+        if (won != null) {
+            val (provider, result) = won
+            val connected = result.connectedTo(fromLat, fromLon, toLat, toLon).copy(source = result.source ?: provider.name)
+            cache?.put(toLat, toLon, connected)
+            return connected
         }
         Log.e(TAG, "All routing providers failed")
         val saved = cache?.get(fromLat, fromLon, toLat, toLon)?.connectedTo(fromLat, fromLon, toLat, toLon)
@@ -151,6 +180,7 @@ class RoutingService(
     companion object {
         private const val TAG = "Routing"
         private const val NETWORK_TIMEOUT_MS = 7_000L
+        private const val HEDGE_MS = 2_000L
         private const val ORS_BASE_URL = "https://api.openrouteservice.org/"
 
         /** The production chain: ORS (if keyed), then OSRM, then the bundled road map. */

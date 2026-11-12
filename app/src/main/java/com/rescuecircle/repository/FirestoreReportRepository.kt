@@ -1,6 +1,7 @@
 package com.rescuecircle.repository
 
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.FirebaseFirestoreException
 import com.google.firebase.firestore.Query
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.FieldValue
@@ -14,6 +15,9 @@ import com.rescuecircle.model.lateSosTwin
 import com.google.firebase.firestore.DocumentReference
 import com.google.firebase.firestore.DocumentSnapshot
 import com.rescuecircle.utils.AppScope
+import com.rescuecircle.utils.SosCode
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
@@ -162,7 +166,7 @@ class FirestoreReportRepository(
         "responderName" to responderName,
         "responderLat"  to responderLat,
         "responderLon"  to responderLon
-    ))
+    ), reopen = false)
 
     override suspend fun updateResponderPosition(report: Report, lat: Double, lon: Double) {
         db.collection(report.collection).document(report.id)
@@ -218,16 +222,26 @@ class FirestoreReportRepository(
      * Writes [fields] to [report] and to every other open request of the same sender and kind. The list shows one
      * row per sender, so what the Command Center does to it must hold for the repeats hidden behind it, newer or older. The
      * report may be only an id (Navigation), so the sender is read from its document. One batch, or a few for a very long list.
+     * With [reopen] false (Respond), a report that is already completed is left alone and [RequestAlreadyCompleted] is thrown.
      */
-    private suspend fun updateWithRepeats(report: Report, fields: Map<String, Any>) {
+    private suspend fun updateWithRepeats(report: Report, fields: Map<String, Any>, reopen: Boolean = true) {
         val self = db.collection(report.collection).document(report.id)
-        val doc = self.get().await()
-        val uid = doc.getString("userId")
-        val older = if (uid == null) emptyList() else
-            db.collection(report.collection).whereEqualTo("userId", uid).get().await().documents
-                .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw }
-        (older.map { it.reference } + lateOriginals(doc) + self).chunked(500).forEach { refs ->
-            db.batch().also { batch -> refs.forEach { batch.update(it, fields) } }.commit().await()
+        // The three server reads run side by side, not one after the other: each is a round trip, and this is what the admin waits on
+        val refs = coroutineScope {
+            val doc = async { self.get().await() }
+            val uid = report.userId ?: doc.await().getString("userId")   // an id-only report (Navigation) has no sender yet
+            val older = async {
+                if (uid == null) emptyList() else
+                    db.collection(report.collection).whereEqualTo("userId", uid).get().await().documents
+                        .filter { it.id != report.id && it.getString("status") != ReportStatus.COMPLETED.raw }.map { it.reference }
+            }
+            val late = async { lateOriginals(doc.await()) }
+            // A stale Respond button must not turn a request that was just completed back into "responding": the sender's banner would stay on "Incoming Responder"
+            if (!reopen && doc.await().getString("status") == ReportStatus.COMPLETED.raw) throw RequestAlreadyCompleted()
+            older.await() + late.await() + self
+        }
+        refs.chunked(500).forEach { chunk ->
+            db.batch().also { batch -> chunk.forEach { batch.update(it, fields) } }.commit().await()
         }
     }
 
@@ -239,9 +253,12 @@ class FirestoreReportRepository(
     private suspend fun lateOriginals(copy: DocumentSnapshot): List<DocumentReference> {
         if (copy.reference.parent.id != Report.SOS_COLLECTION || copy.getString("source") != SosSource.SMS.raw) return emptyList()
         val name = copy.getString("userName") ?: return emptyList()
-        val sameName = db.collection(Report.SOS_COLLECTION).whereEqualTo("userName", name).get().await().documents
-        val copies = sameName.filter { it.getString("source") == SosSource.SMS.raw }.map { Report.fromDocument(it, isSos = true) }
-        return sameName.filter { it.getString("source") == null && it.getString("status") != ReportStatus.COMPLETED.raw }
+        // The copy has the first name only, the original the full name, in whatever capitals the profile has: so match by first
+        // name here, not by a Firestore name range. shortcut: reads every open SOS, fine for one command center's few; filter by area if they pile up.
+        val open = db.collection(Report.SOS_COLLECTION).whereIn("status", ReportStatus.activeStatuses.map { it.raw }).get().await().documents
+            .filter { SosCode.sameFirstName(it.getString("userName"), name) }
+        val copies = (open.filter { it.getString("source") == SosSource.SMS.raw && it.id != copy.id } + copy).map { Report.fromDocument(it, isSos = true) }
+        return open.filter { it.getString("source") == null }
             .filter { lateSosTwin(Report.fromDocument(it, isSos = true), copies)?.id == copy.id }
             .map { it.reference }
     }
@@ -293,12 +310,14 @@ class FirestoreReportRepository(
                 AppScope.launch {
                     try {
                         val copies = db.collection(Report.SOS_COLLECTION)
-                            .whereEqualTo("source", SosSource.SMS.raw).whereEqualTo("userName", sos.userName)
+                            .whereEqualTo("source", SosSource.SMS.raw)   // shortcut: all text copies, matched by first name here; index the first name if they pile up
                             .get().await().documents.map { Report.fromDocument(it, isSos = true) }
+                            .filter { SosCode.sameFirstName(it.userName, sos.userName) }
                         val fields = lateSosTwin(sos, copies)?.let(::lateSosCatchUp) ?: return@launch
                         db.collection(Report.SOS_COLLECTION).document(sos.id).update(fields).await()
                     } catch (e: Exception) {
-                        settleChecked.remove(sos.key)   // offline or refused: look again next time
+                        // Offline: look again next time. A refusal by the rules will not change, so it is not retried on every update.
+                        if ((e as? FirebaseFirestoreException)?.code != FirebaseFirestoreException.Code.PERMISSION_DENIED) settleChecked.remove(sos.key)
                         Log.w("LateSos", "Could not settle ${sos.key}: ${e.message}")
                     }
                 }

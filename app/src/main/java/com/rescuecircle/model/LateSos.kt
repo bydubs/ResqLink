@@ -6,8 +6,8 @@ import kotlin.math.abs
 private const val MAX_DISTANCE_M = 25.0
 /** The copy is stamped with the receiving phone's clock, so it may look this much earlier than the press. */
 private const val SKEW_MS = 30_000L
-/** A text can wait for a signal; past this it is another SOS. */
-private const val MAX_DELAY_MS = 60 * 60_000L
+/** A text can wait for a signal; past this it is another SOS. shortcut: no "queued" flag on the original (the rules whitelist its fields), so a window; add the flag if a text waits longer. */
+private const val MAX_DELAY_MS = 10 * 60_000L
 
 /**
  * What a late SOS takes from its SMS copy [twin] when it arrives: a finished status, or "responding" with the responder

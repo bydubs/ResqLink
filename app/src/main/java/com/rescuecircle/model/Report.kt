@@ -1,5 +1,6 @@
 package com.rescuecircle.model
 
+import com.rescuecircle.utils.SosCode
 import com.google.firebase.firestore.DocumentSnapshot
 import com.rescuecircle.utils.GeoUtils
 
@@ -176,5 +177,5 @@ fun List<Report>.latestOpenPerSender(): List<Report> {
 private fun List<Report>.withoutLateOriginals(): List<Report> {
     val copies = filter { it.isSos && it.source == SosSource.SMS.raw }
     if (copies.isEmpty()) return this
-    return filterNot { r -> r.isSos && r.source == null && lateSosTwin(r, copies.filter { it.userName == r.userName }) != null }
+    return filterNot { r -> r.isSos && r.source == null && lateSosTwin(r, copies.filter { SosCode.sameFirstName(it.userName, r.userName) }) != null }
 }

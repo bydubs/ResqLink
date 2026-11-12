@@ -11,6 +11,9 @@ import com.rescuecircle.model.Verification
  * Where the admin screens get reports from and change them. Screens depend on this interface,
  * not on Firestore, so query details live in one place and tests can substitute a fake.
  */
+/** Respond was asked for a request someone has already completed; nothing was written. */
+class RequestAlreadyCompleted : Exception("This request is already completed")
+
 interface ReportRepository {
     /** Reports matching [filter], newest first. Throws if the data source can't be reached. */
     suspend fun getReports(filter: ReportFilter): List<Report>

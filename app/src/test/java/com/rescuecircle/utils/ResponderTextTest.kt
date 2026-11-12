@@ -25,7 +25,16 @@ class ResponderTextTest {
     }
 
     @Test fun messageNamesTheResponderWhenKnown() {
-        assertEquals("Help is on the way: Byron, about 8 min away. ResQLink", ResponderText.message("Byron", 470.0))
-        assertEquals("Help is on the way, about 8 min away. ResQLink", ResponderText.message(null, 470.0))
+        assertEquals("Help is on the way: Byron, about 8 min away. ResQLink", ResponderText.message(null, "Byron", 470.0))
+        assertEquals("Help is on the way, about 8 min away. ResQLink", ResponderText.message(null, null, 470.0))
+    }
+
+    @Test fun aNameThatIsNotKnownIsLeftOutOfTheGreeting() {
+        assertEquals("Help is on the way: Byron, about 8 min away. ResQLink", ResponderText.message("Unknown", "Byron", 470.0))
+        assertEquals("Help is on the way: Byron, about 8 min away. ResQLink", ResponderText.message("  ", "Byron", 470.0))
+    }
+
+    @Test fun messageNamesTheSenderWhenKnown() {
+        assertEquals("Irene, help is on the way: Byron, about 8 min away. ResQLink", ResponderText.message("Irene Macaburas", "Byron", 470.0))
     }
 }

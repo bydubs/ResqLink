@@ -35,12 +35,11 @@ import com.rescuecircle.ui.admin.navigation.NavStep
 import com.rescuecircle.ui.admin.navigation.NavText
 import com.rescuecircle.ui.admin.navigation.NavigationEngine
 import com.rescuecircle.ui.admin.navigation.ThrottledPosition
+import com.rescuecircle.ui.admin.navigation.snapRadiusM
 import kotlinx.coroutines.launch
 
 /** Below this speed the GPS bearing is noise, so the map keeps its last heading. */
 private const val MIN_HEADING_SPEED_M_S = 1.5f
-/** A fix this close to the road route is drawn on it; further out it is shown where it really is. */
-private const val SNAP_M = 25.0
 /** Log tag; positions are never logged, only distances and angles. */
 private const val TAG = "RCNav"
 
@@ -223,7 +222,7 @@ class AdminNavigationActivity : LocationAwareAdminActivity() {
 
         // On a road route the pin sits on the road when the fix is within GPS noise of it; the engine keeps the raw fix for off-route checks
         val onRoad = if (step is NavStep.OnRoad || (step is NavStep.EmergencyLine && roadEmergency))
-            RouteProgress.closest(engine.routePoints, engine.lat, engine.lon)?.takeIf { it.distM <= SNAP_M } else null
+            RouteProgress.closest(engine.routePoints, engine.lat, engine.lon)?.takeIf { it.distM <= snapRadiusM(if (location.hasAccuracy()) location.accuracy else null) } else null
         navMap.moveAdmin(onRoad?.lat ?: engine.lat, onRoad?.lon ?: engine.lon)
         // Face the way the responder is moving; a standing or crawling fix has no reliable bearing
         if (onRoad != null) {

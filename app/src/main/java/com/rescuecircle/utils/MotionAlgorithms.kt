@@ -71,11 +71,11 @@ class ShakeAlgorithm {
     }
 
     companion object {
-        // Raised from 12 m/s² (~1.22 g), which ordinary walking, a bumpy ride or pocketing the phone could
-        // repeat seven times; a deliberate shake still passes easily
-        const val SHAKE_THRESHOLD_G = 16.0f / 9.8f   // ~1.63 g
+        // Raised from 12 m/s² (~1.22 g), then from 16 (~1.63 g): walking, a bumpy ride, pocketing the phone or
+        // swinging it up and down like a door could repeat seven times; a deliberate shake still passes easily
+        const val SHAKE_THRESHOLD_G = 20.0f / 9.8f   // ~2.04 g
         const val SLOP_TIME_MS = 500L
-        const val COUNT_RESET_TIME_MS = 3000L
+        const val COUNT_RESET_TIME_MS = 1000L   // a real shake counts every 0.5-0.7 s; a slow swing is slower than that
         const val MIN_SHAKES = 7
     }
 }

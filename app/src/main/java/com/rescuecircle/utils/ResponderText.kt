@@ -20,6 +20,7 @@ object ResponderText {
         }
     }
 
-    fun message(firstName: String?, etaSec: Double): String =
-        "Help is on the way" + (firstName?.let { ": $it" } ?: "") + ", ${eta(etaSec)} away. ResQLink"
+    /** [sender] is the person who sent the SOS, so the text says whose request it answers. */
+    fun message(sender: String?, firstName: String?, etaSec: Double): String =
+        (sender?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() && !it.equals("Unknown", ignoreCase = true) }?.let { "$it, h" } ?: "H") + "elp is on the way" + (firstName?.let { ": $it" } ?: "") + ", ${eta(etaSec)} away. ResQLink"
 }

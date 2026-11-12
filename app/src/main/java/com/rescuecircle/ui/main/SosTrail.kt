@@ -7,8 +7,14 @@ import com.rescuecircle.utils.GeoUtils
  * (it does not follow the live position); movement afterwards is recorded here instead, so
  * responders can see where the user has been without the pin jumping around.
  */
-class SosTrail(private val minMoveM: Double = 10.0) {
+class SosTrail(private val minMoveM: Double = 10.0, private val maxStepM: Double = 200.0) {
     private val pts = mutableListOf<Pair<Double, Double>>()
+    /** Indexes in [pts] where a new piece begins: a step this long is a jump of the fix, not walking, so no line joins it. */
+    private val breaks = mutableSetOf<Int>()
+
+    /** The trail as unbroken pieces, to draw one line each. */
+    val segments: List<List<Pair<Double, Double>>> get() =
+        pts.indices.groupBy { i -> breaks.count { it <= i } }.values.map { idx -> idx.map { pts[it] } }
 
     val points: List<Pair<Double, Double>> get() = pts
     /** True once an SOS has been started and not yet cleared. */
@@ -16,19 +22,21 @@ class SosTrail(private val minMoveM: Double = 10.0) {
 
     /** A fresh SOS: forget any earlier trail and start at the press point. */
     fun start(lat: Double, lon: Double) {
-        pts.clear()
+        pts.clear(); breaks.clear()
         pts.add(lat to lon)
     }
 
     /** Adds a point if the user moved at least [minMoveM] since the last one; false if ignored. */
     fun add(lat: Double, lon: Double): Boolean {
         val last = pts.lastOrNull() ?: return false
-        if (GeoUtils.distanceMeters(last.first, last.second, lat, lon) < minMoveM) return false
+        val moved = GeoUtils.distanceMeters(last.first, last.second, lat, lon)
+        if (moved < minMoveM) return false
+        if (moved > maxStepM) breaks.add(pts.size)
         pts.add(lat to lon)
         return true
     }
 
-    fun clear() = pts.clear()
+    fun clear() { pts.clear(); breaks.clear() }
 }
 
 /** How the user's own map pin looks, by where the position came from. */

@@ -133,7 +133,7 @@ class NavigationEngine(
         }
 
         // Close enough that road routing no longer helps: a live dashed line straight to the point.
-        // Hysteresis (enter at 15 m, leave past 30 m) stops it flapping at the edge.
+        // Hysteresis (enter at 50 m, leave past 70 m) stops it flapping at the edge.
         val previous = if (mode == NavMode.WALKING) ProximityMode.WALKING else ProximityMode.ROAD_ROUTE
         if (nextProximityMode(previous, distToDest, WALK_MODE_ENTER_M, WALKING_MODE_EXIT_M) == ProximityMode.WALKING) {
             return walkingLine(distToDest)
@@ -230,7 +230,7 @@ class NavigationEngine(
 
     companion object {
         const val ARRIVAL_THRESHOLD_M = 8.0
-        const val WALKING_MODE_EXIT_M = 30.0
+        const val WALKING_MODE_EXIT_M = 70.0
         const val WALKING_SPEED_M_PER_SEC = 1.4   // ~5 km/h on foot
         const val MIN_FIX_ACCURACY_M = 50.0
         /** Used until the route's own speed is known. */

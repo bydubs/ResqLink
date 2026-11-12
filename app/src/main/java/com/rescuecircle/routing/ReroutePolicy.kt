@@ -5,7 +5,7 @@ package com.rescuecircle.routing
  * rules can be unit-tested without a phone driving off a route.
  *
  * It exists to stop three problems the old single-fix check had:
- *  - one noisy GPS fix more than 30 m from the road triggered a reroute;
+ *  - one noisy GPS fix more than 10 m from the road triggered a reroute;
  *  - a failing reroute (offline, rate-limited) was retried on the very next fix, every few seconds;
  *  - a destination that drifted slowly was never followed, because each live update was compared
  *    with the previous update rather than with the destination the current route was made for.
@@ -16,7 +16,7 @@ package com.rescuecircle.routing
  * each failure and resets after a success.
  */
 class ReroutePolicy(
-    private val offRouteThresholdM: Double = 30.0,
+    private val offRouteThresholdM: Double = 10.0,
     private val confirmFixes: Int = 3,
     private val immediateFactor: Double = 3.0,
     private val destinationDriftM: Double = 40.0,

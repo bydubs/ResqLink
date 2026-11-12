@@ -58,7 +58,9 @@ class LocationService : Service() {
     private lateinit var shakeDetector:    ShakeDetector
 
     // Read on every use, not cached: the profile can be edited while this service is running
-    private val displayName:     String get() = prefs.getDisplayName()
+    // The saved name is "User" until the profile is filled in; the signed-in account's name is the better one to put in an SOS
+    private val displayName:     String get() = prefs.getDisplayName().takeUnless { it.isBlank() || it == "User" }
+        ?: FirebaseAuth.getInstance().currentUser?.displayName?.takeIf { it.isNotBlank() } ?: "User"
     @Volatile private var currentFix: LocationModel? = null   // always the freshest GPS fix
 
     private val handler    = Handler(Looper.getMainLooper())

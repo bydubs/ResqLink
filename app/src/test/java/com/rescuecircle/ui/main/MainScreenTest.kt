@@ -119,6 +119,15 @@ class MainScreenTest {
         assertFalse(t.active); assertFalse(t.add(14.6, 121.0))
     }
 
+    @Test fun aJumpOfTheFixBreaksTheLineInsteadOfJoiningAcrossIt() {
+        val t = SosTrail(10.0, 200.0); t.start(14.5, 121.0)
+        t.add(14.5002, 121.0); t.add(14.5004, 121.0)            // walking, ~22 m steps
+        t.add(14.52, 121.0)                                     // a ~2 km jump
+        t.add(14.5202, 121.0)
+        assertEquals(listOf(3, 2), t.segments.map { it.size })
+        assertEquals(5, t.points.size)                          // nothing is thrown away
+    }
+
     @Test fun aNewSosForgetsTheOldTrail() {
         val t = SosTrail(); t.start(14.5, 121.0); t.add(14.51, 121.0)
         t.start(14.6, 121.1)

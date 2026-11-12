@@ -153,15 +153,15 @@ class RouteProgressTest {
         val policy = ReroutePolicy()
         for (i in 0..40) {
             val lat = 14.500 + i * 0.0001
-            assertFalse(offRoute(policy, lat, 121.0 + 0.0002, 8f, t0 + i * 3_000L))   // ~22 m lane offset
+            assertFalse(offRoute(policy, lat, 121.0 + 0.00007, 8f, t0 + i * 3_000L))   // ~6.5 m lane offset
         }
     }
 
     @Test fun leavingTheRouteRerouteAfterThreeFixes() {
         val policy = ReroutePolicy()
-        // Turns east off the road at 14.502; fixes every 3 s, drifting 40 m, then 50 m, then 60 m away (past 30 m, short of 90 m)
-        val results = listOf(0.00037, 0.00046, 0.00056).mapIndexed { i, east ->
-            offRoute(policy, 14.502, 121.0 + east, 8f, t0 + i * 3_000L)
+        // Turns east off the road at 14.502; fixes every 3 s, drifting 12 m, then 15 m, then 20 m away (past 10 m, short of the 30 m that reroutes at once)
+        val results = listOf(0.000125, 0.00015, 0.00019).mapIndexed { i, east ->
+            offRoute(policy, 14.502, 121.0 + east, 4f, t0 + i * 3_000L)   // a good fix: the 10 m base threshold applies
         }
         assertEquals(listOf(false, false, true), results)
     }

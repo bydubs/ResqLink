@@ -81,7 +81,7 @@ class MotionAlgorithmsTest {
 
     // ── Shake ───────────────────────────────────────────────────────────────
 
-    private val hard = 2.0f     // g, clearly above the ~1.63 g threshold
+    private val hard = 2.5f     // g, clearly above the ~2.04 g threshold
     private val calm = 1.0f
 
     private fun shakes(s: ShakeAlgorithm, count: Int, start: Long, gap: Long): Boolean {
@@ -112,6 +112,12 @@ class MotionAlgorithmsTest {
         repeat(40) { assertFalse(s.onSample(1.4f, 10_000L + it * 600)) }
     }
 
+    @Test fun aSlowUpAndDownSwingDoesNotTrigger() {
+        val s = ShakeAlgorithm()
+        // Phone flat, swung like a door: a hard peak only every 1.2 s, slower than a shake
+        repeat(40) { assertFalse(s.onSample(hard, 10_000L + it * 1_200)) }
+    }
+
     @Test fun readingsCloserThanTheSlopAreOneShake() {
         val s = ShakeAlgorithm()
         // A rattle of 50 samples 20 ms apart is a single shake, nowhere near 7
@@ -121,10 +127,10 @@ class MotionAlgorithmsTest {
     @Test fun aLongPauseStartsTheCountAgain() {
         val s = ShakeAlgorithm()
         for (i in 0 until 5) s.onSample(hard, 10_000L + i * 600)             // five shakes, the last at 12_400…
-        assertFalse(s.onSample(hard, 15_900))                                // …3.5 s of nothing, then this is shake 1 of a new count
-        assertFalse(s.onSample(hard, 16_500))                                // shake 2
-        for (i in 0 until 4) assertFalse(s.onSample(hard, 17_100L + i * 600))   // shakes 3 to 6
-        assertTrue(s.onSample(hard, 17_100L + 4 * 600))                      // shake 7: five more after the pause were needed
+        assertFalse(s.onSample(hard, 13_900))                                // …1.5 s of nothing, then this is shake 1 of a new count
+        assertFalse(s.onSample(hard, 14_500))                                // shake 2
+        for (i in 0 until 4) assertFalse(s.onSample(hard, 15_100L + i * 600))   // shakes 3 to 6
+        assertTrue(s.onSample(hard, 15_100L + 4 * 600))                      // shake 7: five more after the pause were needed
     }
 
     @Test fun theCountResetsAfterATrigger() {
@@ -137,7 +143,7 @@ class MotionAlgorithmsTest {
     @Test fun aGapJustUnderTheResetTimeKeepsCounting() {
         val s = ShakeAlgorithm()
         for (i in 0 until 3) s.onSample(hard, 10_000L + i * 600)             // last at 11_200
-        for (i in 0 until 3) assertFalse(s.onSample(hard, 11_200L + 2_900 + i * 600))   // 2.9 s pause, then 3 more: 6 total
-        assertTrue(s.onSample(hard, 11_200L + 2_900 + 3 * 600))              // the 7th
+        for (i in 0 until 3) assertFalse(s.onSample(hard, 11_200L + 900 + i * 600))   // 0.9 s pause, then 3 more: 6 total
+        assertTrue(s.onSample(hard, 11_200L + 900 + 3 * 600))              // the 7th
     }
 }

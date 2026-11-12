@@ -219,7 +219,8 @@ object SmsHelper {
         })
 
     // ── Send SMS (auto-splits if > 160 chars) ─────────────────────────────────
-    fun sendSms(context: Context, phone: String, message: String) {
+    /** True when the system accepted the text for sending; false when it threw (a send failing later is not seen here). */
+    fun sendSms(context: Context, phone: String, message: String): Boolean {
         try {
             val sm    = getSmsManager(context)
             val parts = sm.divideMessage(message)
@@ -227,8 +228,10 @@ object SmsHelper {
             if (parts.size == 1) sm.sendTextMessage(phone, null, message, sent[0], null)
             else sm.sendMultipartTextMessage(phone, null, parts, sent, null)
             if (BuildConfig.DEBUG) Log.d(TAG, "SMS -> $phone (${parts.size} part(s)): $message")
+            return true
         } catch (e: Exception) {
             Log.e(TAG, "SMS failed: ${e.message}")
+            return false
         }
     }
 

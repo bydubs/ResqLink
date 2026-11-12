@@ -69,6 +69,9 @@ object SosCode {
 
     private val CODE = Regex("""(?i)\bref[:#]?\s*((?:[A-Z0-9]{4}-)+[A-Z0-9]{1,4})(?![A-Z0-9-])""")
 
+    /** True when [a] and [b] start with the same first name as a code would carry it: an SOS text has only that, the queued copy the full name. */
+    fun sameFirstName(a: String?, b: String?): Boolean = a != null && b != null && cleanName(a).let { it.isNotEmpty() && it == cleanName(b) }
+
     /** The first word of [name] in plain A-Z/0-9 (accents dropped), cut to [MAX_NAME]. */
     private fun cleanName(name: String): String =
         Normalizer.normalize(name.trim().split(Regex("\\s+")).firstOrNull().orEmpty(), Normalizer.Form.NFD)

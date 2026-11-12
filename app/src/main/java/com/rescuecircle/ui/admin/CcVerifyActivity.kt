@@ -188,9 +188,10 @@ class CcVerifyActivity : AppCompatActivity() {
                 coroutineScope {
                     val verified = async { repository.setVerification(r, result, note, uid) }
                     val labelled = chosen?.let { async { repository.setLabel(r, it.department) } }
-                    verified.await(); labelled?.await()
+                    // Closing a false alarm touches other fields, so it runs alongside, not after
+                    val closed = if (result == Verification.FALSE_ALARM) async { repository.markCompleted(r) } else null
+                    verified.await(); labelled?.await(); closed?.await()
                 }
-                if (result == Verification.FALSE_ALARM) repository.markCompleted(r)
                 // A false alarm is closed, so nothing is left to do on its request page: the Command Center goes back to the Monitor
                 if (result == Verification.FALSE_ALARM && AdminScope.isCommandCenter(this@CcVerifyActivity)) {
                     startActivity(Intent(this@CcVerifyActivity, CommandCenterActivity::class.java)

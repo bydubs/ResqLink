@@ -101,16 +101,16 @@ class ProximityModeTest {
         }
     }
 
-    @Test fun walkModeIsSuggestedOnlyUnderFifteenMetres() {
+    @Test fun walkModeIsSuggestedOnlyUnderFiftyMetres() {
         assertTrue(shouldSuggestWalkMode(0.0))
-        assertTrue(shouldSuggestWalkMode(14.9))
-        assertFalse(shouldSuggestWalkMode(15.0))
+        assertTrue(shouldSuggestWalkMode(49.9))
+        assertFalse(shouldSuggestWalkMode(50.0))
         assertFalse(shouldSuggestWalkMode(120.0))
     }
 
     @Test fun theSuggestionThresholdIsTheSameAsWhereNavigationEntersWalkMode() {
-        assertEquals(15.0, WALK_MODE_ENTER_M, 0.0)
+        assertEquals(50.0, WALK_MODE_ENTER_M, 0.0)
         assertEquals(ProximityMode.WALKING,
-            nextProximityMode(ProximityMode.ROAD_ROUTE, WALK_MODE_ENTER_M, WALK_MODE_ENTER_M, 30.0))
+            nextProximityMode(ProximityMode.ROAD_ROUTE, WALK_MODE_ENTER_M, WALK_MODE_ENTER_M, 70.0))
     }
 }

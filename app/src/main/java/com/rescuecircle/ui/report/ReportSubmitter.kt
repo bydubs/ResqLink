@@ -65,7 +65,7 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
                 if (answered == null) {
                     Toast.makeText(
                         activity,
-                        "📶 Waiting for internet to submit your report. It is saved on this phone and will send by itself.",
+                        "📶 Still sending your report (the server is slow to answer). It is saved on this phone and will send by itself.",
                         Toast.LENGTH_LONG
                     ).show()
                     activity.finish()
@@ -98,7 +98,8 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
         OfflineQueueManager.queueReport(activity, report)
 
         val emergencyPhone = prefs.getEmergencyNumber()
-        if (emergencyPhone.isNotBlank()) {
+        val texted = emergencyPhone.isNotBlank()
+        if (texted) {
             SmsHelper.sendReportSms(
                 context     = activity,
                 phone       = emergencyPhone,
@@ -113,7 +114,8 @@ class ReportSubmitter(private val activity: AppCompatActivity, private val prefs
 
         Toast.makeText(
             activity,
-            "📵 Waiting for internet to submit your report.\nIt is saved on this phone and will send by itself.\nAn SMS was sent to your emergency contact.",
+            "📵 No internet. Your report is saved on this phone and will send by itself." +
+                if (texted) "\nAn SMS was sent to your emergency contact." else "",
             Toast.LENGTH_LONG
         ).show()
         activity.finish()

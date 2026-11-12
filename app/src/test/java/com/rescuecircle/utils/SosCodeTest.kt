@@ -1,6 +1,7 @@
 package com.rescuecircle.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -63,5 +64,12 @@ class SosCodeTest {
         assertNull(SosCode.decode("Ana needs help at 14.59950, 120.98420"))
         assertNull(SosCode.decode("Ref ABCD-EFGH"))
         assertNull(SosCode.decode(""))
+    }
+
+    @Test fun aTextCarryingTheFirstNameMatchesTheFullName() {
+        assertTrue(SosCode.sameFirstName("Irene", "Irene Macaburas"))
+        assertFalse(SosCode.sameFirstName("Irene", "Ian Macaburas"))
+        assertFalse(SosCode.sameFirstName("", "  "))   // no name on either side is not a match
+        assertFalse(SosCode.sameFirstName(null, "Irene"))
     }
 }

@@ -30,6 +30,7 @@ import com.rescuecircle.utils.SmsHelper
 import com.rescuecircle.model.ResponderOrder
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
+import com.rescuecircle.repository.RequestAlreadyCompleted
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.routing.RouteFormat
 import com.rescuecircle.routing.RoutingService
@@ -125,6 +126,9 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         super.onCreate(savedInstanceState)
         PlaceLabel.preload(this)
         MapConfig.apply(this)
+        // Asked here, not in Respond: Respond opens the navigation screen at once and would take the dialog down with it.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED)
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.SEND_SMS), 5502)
         b = ActivityAdminTrackingBinding.inflate(layoutInflater)
         setContentView(b.root)
 
@@ -482,13 +486,13 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         val done = prefs.getStringSet("eta_texted", emptySet()).orEmpty()
         if (report.key in done) return
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.SEND_SMS), 5502)   // ignored here: it works from the next Respond
-            Toast.makeText(this, "Allow texting, so the sender is told you are coming", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Texting is not allowed, so the sender is not told you are coming", Toast.LENGTH_LONG).show()
             return
         }
         val first = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
-        SmsHelper.sendSms(this, number, ResponderText.message(first, etaSec))
-        prefs.edit().putStringSet("eta_texted", (done + report.key).toList().takeLast(100).toSet()).apply()
+        // Marked done only when the text was handed over, so a failed one is tried again on the next Respond.
+        if (SmsHelper.sendSms(this, number, ResponderText.message(report.userName, first, etaSec)))
+            prefs.edit().putStringSet("eta_texted", done + report.key).apply()
     }
 
     private fun respondNow() {
@@ -517,6 +521,7 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
                 repository.markResponding(item.report, adminName, gps.lat, gps.lon)
                 textSenderOnTheWay(item.report, result.durationSec)
             }
+            catch (e: RequestAlreadyCompleted) { showMessage("That request is already completed") }
             catch (e: Exception) { Log.e("AdminTracking", "Respond update failed: ${e.message}") }
         }
         startActivity(Intent(this, AdminNavigationActivity::class.java).apply {

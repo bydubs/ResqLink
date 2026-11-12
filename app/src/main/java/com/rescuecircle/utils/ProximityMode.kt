@@ -5,12 +5,12 @@ package com.rescuecircle.utils
  * line to the destination. Extracted as a plain, no-Android-deps function specifically so the
  * hysteresis behavior (entering Walking at one threshold, only exiting past a wider one) is
  * unit-testable — it previously lived inline inside AdminNavigationActivity.onLocationChanged,
- * where it could only be verified by physically walking a phone through the 15m/30m boundary.
+ * where it could only be verified by physically walking a phone through the 50m/70m boundary.
  */
 enum class ProximityMode { ROAD_ROUTE, WALKING }
 
 /** Distance to the destination at which navigation switches to walk mode. */
-const val WALK_MODE_ENTER_M = 15.0
+const val WALK_MODE_ENTER_M = 50.0
 
 /** Tracking suggests walk mode when the responder is already closer than [WALK_MODE_ENTER_M]. */
 fun shouldSuggestWalkMode(distanceM: Double): Boolean = distanceM < WALK_MODE_ENTER_M

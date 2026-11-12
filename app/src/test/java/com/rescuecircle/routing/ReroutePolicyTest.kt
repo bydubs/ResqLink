@@ -8,7 +8,7 @@ import org.junit.Test
 class ReroutePolicyTest {
 
     private val t0 = 1_000_000L
-    private fun policy() = ReroutePolicy()   // 50 m, 3 fixes, 3x immediate, 40 m drift, 15 s cooldown
+    private fun policy() = ReroutePolicy()   // 10 m, 3 fixes, 3x (30 m) immediate, 40 m drift, 15 s cooldown
 
     // ── Off route needs confirming ──────────────────────────────────────────
 
@@ -19,20 +19,20 @@ class ReroutePolicyTest {
 
     @Test fun singleNoisyFixDoesNotReroute() {
         val p = policy()
-        assertFalse(p.checkOffRoute(80.0, 5f, t0))
+        assertFalse(p.checkOffRoute(20.0, 5f, t0))
         assertFalse(p.checkOffRoute(5.0, 5f, t0 + 3_000))     // back on the road
-        assertFalse(p.checkOffRoute(80.0, 5f, t0 + 6_000))    // the earlier miss was forgotten
+        assertFalse(p.checkOffRoute(20.0, 5f, t0 + 6_000))    // the earlier miss was forgotten
     }
 
     @Test fun threeOffRouteFixesInARowReroute() {
         val p = policy()
-        assertFalse(p.checkOffRoute(80.0, 5f, t0))
-        assertFalse(p.checkOffRoute(85.0, 5f, t0 + 3_000))
-        assertTrue(p.checkOffRoute(90.0, 5f, t0 + 6_000))
+        assertFalse(p.checkOffRoute(20.0, 5f, t0))
+        assertFalse(p.checkOffRoute(22.0, 5f, t0 + 3_000))
+        assertTrue(p.checkOffRoute(25.0, 5f, t0 + 6_000))
     }
 
     @Test fun veryFarOffRouteReroutesImmediately() {
-        assertTrue(policy().checkOffRoute(160.0, 5f, t0))   // > 3 x 50 m
+        assertTrue(policy().checkOffRoute(160.0, 5f, t0))   // > 3 x 10 m
     }
 
     @Test fun poorAccuracyWidensTheThreshold() {
@@ -43,9 +43,9 @@ class ReroutePolicyTest {
 
     @Test fun unknownAccuracyUsesTheBaseThreshold() {
         val p = policy()
-        assertFalse(p.checkOffRoute(80.0, null, t0))
-        assertFalse(p.checkOffRoute(80.0, null, t0 + 1))
-        assertTrue(p.checkOffRoute(80.0, null, t0 + 2))
+        assertFalse(p.checkOffRoute(20.0, null, t0))
+        assertFalse(p.checkOffRoute(20.0, null, t0 + 1))
+        assertTrue(p.checkOffRoute(20.0, null, t0 + 2))
     }
 
     // ── Cooldown and backoff ────────────────────────────────────────────────
@@ -105,12 +105,12 @@ class ReroutePolicyTest {
 
     @Test fun startingARerouteForgetsEarlierOffRouteFixes() {
         val p = policy()
-        p.checkOffRoute(80.0, 5f, t0)
-        p.checkOffRoute(80.0, 5f, t0 + 1)
+        p.checkOffRoute(20.0, 5f, t0)
+        p.checkOffRoute(20.0, 5f, t0 + 1)
         p.started(t0 + 2); p.finished(true, t0 + 2)
         // After the cooldown the count starts again from zero: two fixes aren't enough
-        assertFalse(p.checkOffRoute(80.0, 5f, t0 + 20_000))
-        assertFalse(p.checkOffRoute(80.0, 5f, t0 + 20_001))
-        assertTrue(p.checkOffRoute(80.0, 5f, t0 + 20_002))
+        assertFalse(p.checkOffRoute(20.0, 5f, t0 + 20_000))
+        assertFalse(p.checkOffRoute(20.0, 5f, t0 + 20_001))
+        assertTrue(p.checkOffRoute(20.0, 5f, t0 + 20_002))
     }
 }
