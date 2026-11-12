@@ -6,7 +6,12 @@ import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.FieldValue
 import com.rescuecircle.model.IncidentType
 import com.rescuecircle.model.LiveLocation
+import android.util.Log
 import com.rescuecircle.model.RelayedSos
+import com.rescuecircle.model.SosSource
+import com.rescuecircle.model.lateSosTwin
+import com.rescuecircle.utils.AppScope
+import kotlinx.coroutines.launch
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.ReportFilter
 import com.rescuecircle.model.ReportStatus
@@ -69,7 +74,9 @@ class FirestoreReportRepository(
             .whereEqualTo("status", ReportStatus.PENDING.raw)
             .addSnapshotListener { snap, err ->
                 if (err != null) { onError(err); return@addSnapshotListener }
-                onChange((snap?.documents ?: emptyList()).map { Report.fromDocument(it, isSos = true) }.newestFirst())
+                val list = (snap?.documents ?: emptyList()).map { Report.fromDocument(it, isSos = true) }.newestFirst()
+                settleLateSos(list)
+                onChange(list)
             }
         return Subscription { registration.remove() }
     }
@@ -82,7 +89,9 @@ class FirestoreReportRepository(
             .whereIn("status", ReportStatus.activeStatuses.map { it.raw })
             .addSnapshotListener { snap, err ->
                 if (err != null) { onError(err); return@addSnapshotListener }
-                onChange((snap?.documents ?: emptyList()).map { Report.fromDocument(it, isSos = true) }.newestFirst())
+                val list = (snap?.documents ?: emptyList()).map { Report.fromDocument(it, isSos = true) }.newestFirst()
+                settleLateSos(list)
+                onChange(list)
             }
         return Subscription { registration.remove() }
     }
@@ -253,7 +262,34 @@ class FirestoreReportRepository(
         return if (sortClientSide) reports.newestFirst() else reports
     }
 
+    /**
+     * An SOS pressed offline is texted and also queued: an admin phone saves the text as an SMS copy that gets handled, and the
+     * queued original reaches the server later as a second, pending request. A late SOS that matches an already-handled copy
+     * (see [lateSosTwin]) takes its status, so it does not come back as new work. Each SOS is checked once per run; this one
+     * document only, because the repeats rule would also close the sender's other open requests.
+     */
+    private fun settleLateSos(list: List<Report>) {
+        list.filter { it.source == null && it.hasLocation && !it.userName.isNullOrBlank() &&
+                (it.statusOrPending == ReportStatus.PENDING || it.statusOrPending == ReportStatus.IMMEDIATE) && settleChecked.add(it.key) }
+            .forEach { sos ->
+                AppScope.launch {
+                    try {
+                        val copies = db.collection(Report.SOS_COLLECTION)
+                            .whereEqualTo("source", SosSource.SMS.raw).whereEqualTo("userName", sos.userName)
+                            .get().await().documents.map { Report.fromDocument(it, isSos = true) }
+                        val twin = lateSosTwin(sos, copies)?.takeIf { it.statusOrPending.isResolved } ?: return@launch
+                        db.collection(Report.SOS_COLLECTION).document(sos.id).update("status", twin.statusOrPending.raw).await()
+                    } catch (e: Exception) {
+                        settleChecked.remove(sos.key)   // offline or refused: look again next time
+                        Log.w("LateSos", "Could not settle ${sos.key}: ${e.message}")
+                    }
+                }
+            }
+    }
+
     private companion object {
+        /** SOS already checked by this process, so the many admin listeners do not each query for the same one. */
+        val settleChecked: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
         const val SERVER_WAIT_MS = 6_000L
         const val PAGE = 50L
         const val ACTIVE_PAGE = 20L
