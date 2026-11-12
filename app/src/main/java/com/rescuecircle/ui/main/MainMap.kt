@@ -29,6 +29,8 @@ class MainMap(
     private var sosMarker: Marker? = null
     private var sosTrackLines: List<Polyline> = emptyList()
     private var accuracyCircle: Polygon? = null
+    /** Where the current SOS was pressed, or null when none is active. */
+    private var sosPoint: Pair<Double, Double>? = null
     private val trail = SosTrail()
     private val firstFix = FirstFix()
     private var rotationOverlay: RotationGestureOverlay? = null
@@ -85,14 +87,16 @@ class MainMap(
     }
 
     /** A new position from the location service: move the pin, style it by source, and extend the SOS trail. */
-    fun onPosition(lat: Double, lon: Double, accuracyM: Float, source: String) {
-        showMe(lat, lon)
-        showAccuracy(lat, lon, accuracyM)
+    fun onPosition(lat: Double, lon: Double, accuracyM: Float, source: String, holdAtSos: Boolean = false) {
+        // [holdAtSos]: the SOS has not reached the server, so the pin stays where it was pressed and only the circle grows
+        val pin = SosHold.pin(sosPoint, lat, lon, accuracyM, holdAtSos)
+        showMe(pin.lat, pin.lon)
+        showAccuracy(pin.lat, pin.lon, pin.radiusM.toFloat())
         // Bring the map to the user once, on the first real position (see FirstFix)
         if (firstFix.shouldCenter(lat, lon)) map.controller.animateTo(GeoPoint(lat, lon))
         // The SOS pin stays put where it was pressed — don't follow the live position.
         // Record movement since then as a breadcrumb trail instead.
-        if (sosMarker != null && trail.add(lat, lon)) redrawTrail()
+        if (sosMarker != null && trail.add(lat, lon, accuracyM)) redrawTrail()
         myMarker?.apply {
             val style = MyMarkerStyle.of(source, accuracyM, displayName())
             alpha = style.alpha
@@ -109,6 +113,7 @@ class MainMap(
         sosTrackLines.forEach { map.overlays.remove(it) }
         sosTrackLines = emptyList()
         trail.start(lat, lon)
+        sosPoint = lat to lon
 
         val marker = sosMarker ?: Marker(map).apply {
             setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM)
@@ -141,6 +146,7 @@ class MainMap(
 
     /** Clears the fixed SOS pin and its breadcrumb trail once the emergency is resolved. */
     fun clearSos() {
+        sosPoint = null
         sosMarker?.let { map.overlays.remove(it) }
         sosMarker = null
         sosTrackLines.forEach { map.overlays.remove(it) }

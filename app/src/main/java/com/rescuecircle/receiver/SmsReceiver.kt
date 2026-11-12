@@ -13,6 +13,9 @@ import com.rescuecircle.model.SosSource
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.utils.AppScope
+import com.rescuecircle.utils.SyncMonitor
+import com.rescuecircle.utils.ResponderText
+import com.rescuecircle.utils.PrefsManager
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.rescuecircle.BuildConfig
@@ -44,6 +47,7 @@ class SmsReceiver : BroadcastReceiver() {
         /** 5 tries, waiting 5, 10, 20 and 40 s between them: about 75 s of weak signal is ridden out. */
         private const val MAX_SAVE_TRIES = 5
         const val ACTION_SMS_RESCUE = "com.rescuecircle.SMS_RESCUE"
+        const val ACTION_SMS_RESPONDER = "com.rescuecircle.SMS_RESPONDER"
     }
 
     @SuppressLint("NewApi")
@@ -62,6 +66,17 @@ class SmsReceiver : BroadcastReceiver() {
         }
 
         if (BuildConfig.DEBUG) Log.d(TAG, "SMS from $phone: $body")
+
+        // A responder's reply to this phone's own SOS: the app cannot reach the server offline, so the text is how it learns help is coming.
+        // Only while this phone has an SOS of its own open, so a text that merely says so changes nothing on its own.
+        ResponderText.parse(body.toString())?.let { heard ->
+            val prefs = PrefsManager(context)
+            if (prefs.isEmergencyMode() || SyncMonitor.status(context).hasPendingSos) {
+                prefs.setSmsResponder(heard.responder, heard.eta, System.currentTimeMillis())
+                context.sendBroadcast(Intent(ACTION_SMS_RESPONDER).setPackage(context.packageName))
+            }
+            return
+        }
 
         // The RESCUE protocol, or the "Ref ..." code every SOS text carries (see SosCode)
         val parts = SmsHelper.parseRescueSms(body.toString())

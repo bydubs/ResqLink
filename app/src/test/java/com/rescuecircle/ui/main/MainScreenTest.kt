@@ -106,6 +106,12 @@ class MainScreenTest {
         assertEquals(3, t.points.size)
     }
 
+    @Test fun aFixJumpingByNoMoreThanItsOwnErrorIsNotWalking() {
+        val t = SosTrail(10.0); t.start(14.5, 121.0)
+        assertFalse(t.add(14.5002, 121.0, 25f))                  // ~22 m on a ±25 m fix: noise, not a step
+        assertTrue(t.add(14.5004, 121.0, 25f))                   // ~44 m: further than the error, so it is a step
+    }
+
     @Test fun movementIsMeasuredFromTheLastRecordedPoint() {
         val t = SosTrail(10.0); t.start(14.5, 121.0)
         assertFalse(t.add(14.50007, 121.0))                      // ~7.8 m from the start
@@ -168,5 +174,21 @@ class MainScreenTest {
         assertFalse(PermissionPlan.needsBackgroundLocation(28, false))
         assertTrue(PermissionPlan.needsBackgroundLocation(29, false))
         assertFalse(PermissionPlan.needsBackgroundLocation(34, true))
+    }
+
+    // ── SosHold ─────────────────────────────────────────────────────────────
+
+    @Test fun whileAnSosWaitsThePinStaysAtThePressPointAndTheCircleWidensWithTheWalk() {
+        val spot = 14.5 to 121.0
+        val moved = SosHold.pin(spot, 14.50027, 121.0, 8f, hold = true)        // ~30 m north
+        assertEquals(14.5, moved.lat, 0.0); assertEquals(121.0, moved.lon, 0.0)
+        assertEquals(30.0, moved.radiusM, 1.5)
+        assertEquals(10.0, SosHold.pin(spot, 14.50003, 121.0, 10f, hold = true).radiusM, 0.0)   // barely moved: its own accuracy
+    }
+
+    @Test fun otherwiseThePinFollowsTheLiveFix() {
+        val p = SosHold.pin(14.5 to 121.0, 14.6, 121.1, 12f, hold = false)
+        assertEquals(14.6, p.lat, 0.0); assertEquals(12.0, p.radiusM, 0.0)
+        assertEquals(14.6, SosHold.pin(null, 14.6, 121.1, 12f, hold = true).lat, 0.0)   // no SOS point to hold
     }
 }

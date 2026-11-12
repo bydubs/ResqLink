@@ -206,6 +206,7 @@ class MainActivity : AppCompatActivity() {
                 is SosStatusReaction.Action.ShowResponder -> responder = action.responder
                 SosStatusReaction.Action.EmergencyOn -> prefs.setEmergencyMode(true)
                 SosStatusReaction.Action.AllClear -> {
+                    prefs.clearSmsResponder()
                     prefs.setEmergencyMode(false)
                     homeMap.clearSos()
                 }
@@ -215,9 +216,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** The responder a text told this phone about while it could not reach the server, while its own SOS is still open. */
+    private fun responderFromText(): StatusCard.Responder? {
+        if (!prefs.isEmergencyMode() && !SyncMonitor.status(this).hasPendingSos) return null
+        val (name, eta) = prefs.getSmsResponder(System.currentTimeMillis()) ?: return null
+        return StatusCard.Responder(name ?: "A responder", eta + " away")
+    }
+
     /** Draws the status indicator from the current responder, upload state and emergency mode. */
     private fun renderStatusCard() {
-        val card = StatusCard.from(SyncMonitor.status(this), prefs.isEmergencyMode(), responder)
+        val card = StatusCard.from(SyncMonitor.status(this), prefs.isEmergencyMode(), responder ?: responderFromText())
         b.statusCard.setCardBackgroundColor(card.colorArgb)
         b.tvStatusValue.text = card.headline
         b.imgStatusIcon.setImageResource(when (card.icon) {
@@ -319,10 +327,11 @@ class MainActivity : AppCompatActivity() {
                         android.util.Log.d("MainActivity", "📍 $source (±${accuracy.toInt()}m)")
                         val lat = intent.getDoubleExtra("latitude", 0.0)
                         val lon = intent.getDoubleExtra("longitude", 0.0)
-                        homeMap.onPosition(lat, lon, accuracy, source)
+                        homeMap.onPosition(lat, lon, accuracy, source, holdAtSos = SyncMonitor.status(this@MainActivity).hasPendingSos)
                         showCurrentPlace(lat, lon, accuracy)
                     }
                     LocationService.ACTION_SYNC_CHANGED -> refreshSyncState()
+                    SmsReceiver.ACTION_SMS_RESPONDER -> renderStatusCard()
                     SmsReceiver.ACTION_SMS_RESCUE -> {
                         val lat  = intent.getDoubleExtra("latitude",  0.0)
                         val lon  = intent.getDoubleExtra("longitude", 0.0)
@@ -337,6 +346,7 @@ class MainActivity : AppCompatActivity() {
             addAction(LocationService.ACTION_LOCATION_UPDATE)
             addAction(LocationService.ACTION_SYNC_CHANGED)
             addAction(SmsReceiver.ACTION_SMS_RESCUE)
+            addAction(SmsReceiver.ACTION_SMS_RESPONDER)
         }.also {
             // All actions are sent only by this app (setPackage), so don't export
             ContextCompat.registerReceiver(this, gpsReceiver, it, ContextCompat.RECEIVER_NOT_EXPORTED)

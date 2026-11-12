@@ -449,6 +449,7 @@ class LocationService : Service() {
                 BarangayNumbers.numberFor(BarangayNumbers.load(this@LocationService), CoverageArea.barangays(this@LocationService), it.latitude, it.longitude)
             }
 
+            prefs.clearSmsResponder()   // a new SOS has its own responder
             prefs.setSosTexted(false)   // until this SOS's own texts are counted, the card must not borrow "sent by SMS" from the last one
             // Texts, then Firestore or the offline queue (see SosDispatcher)
             val outcome = sosDispatcher.dispatch(SosDispatcher.Request(

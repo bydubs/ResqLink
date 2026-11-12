@@ -13,6 +13,18 @@ class PrefsManager(context: Context) {
     fun setSosTexted(texted: Boolean) = p.edit().putBoolean("sos_texted", texted).apply()
     fun isSosTexted(): Boolean = p.getBoolean("sos_texted", false)
 
+    /** A responder heard of by text while offline (the app cannot read the server): name, ETA and when the text came. */
+    fun setSmsResponder(name: String?, eta: String, atMs: Long) =
+        p.edit().putString("sms_responder", name ?: "").putString("sms_responder_eta", eta).putLong("sms_responder_at", atMs).apply()
+    fun clearSmsResponder() = p.edit().remove("sms_responder").remove("sms_responder_eta").remove("sms_responder_at").apply()
+    /** (name or null, eta) of the text-announced responder, or null when there is none or it is older than [maxAgeMs]. */
+    fun getSmsResponder(nowMs: Long, maxAgeMs: Long = 3 * 60 * 60_000L): Pair<String?, String>? {
+        val at = p.getLong("sms_responder_at", 0L)
+        val eta = p.getString("sms_responder_eta", null) ?: return null
+        if (at == 0L || nowMs - at > maxAgeMs) return null
+        return (p.getString("sms_responder", "")?.takeIf { it.isNotEmpty() }) to eta
+    }
+
     fun savePhone(phone: String)      = p.edit().putString("phone", phone).apply()
     fun getPhone(): String           = p.getString("phone", "") ?: ""
 

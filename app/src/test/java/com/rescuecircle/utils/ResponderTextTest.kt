@@ -37,4 +37,13 @@ class ResponderTextTest {
     @Test fun messageNamesTheSenderWhenKnown() {
         assertEquals("Irene, help is on the way: Byron, about 8 min away. ResQLink", ResponderText.message("Irene Macaburas", "Byron", 470.0))
     }
+
+    @Test fun theReplyTextIsReadBackWithResponderAndEta() {
+        val full = ResponderText.parse(ResponderText.message("Irene Macaburas", "Byron", 470.0))!!
+        assertEquals("Byron", full.responder); assertEquals("about 8 min", full.eta)
+        val noName = ResponderText.parse(ResponderText.message(null, null, 3900.0))!!
+        assertNull(noName.responder); assertEquals("about 1 hr 5 min", noName.eta)
+        assertNull(ResponderText.parse("Help is coming soon"))                                   // not our reply
+        assertNull(ResponderText.parse("Ref ABCD-EFGH  needs help"))
+    }
 }

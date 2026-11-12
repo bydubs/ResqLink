@@ -26,17 +26,35 @@ class SosTrail(private val minMoveM: Double = 10.0, private val maxStepM: Double
         pts.add(lat to lon)
     }
 
-    /** Adds a point if the user moved at least [minMoveM] since the last one; false if ignored. */
-    fun add(lat: Double, lon: Double): Boolean {
+    /**
+     * Adds a point if the user moved at least [minMoveM] since the last one, and more than the fix's own error ([accuracyM]):
+     * a phone standing still on a ±25 m fix jumps by that much from one reading to the next, and drawing those jumps scribbles
+     * a tangle of lines. False if ignored.
+     */
+    fun add(lat: Double, lon: Double, accuracyM: Float = 0f): Boolean {
         val last = pts.lastOrNull() ?: return false
         val moved = GeoUtils.distanceMeters(last.first, last.second, lat, lon)
-        if (moved < minMoveM) return false
+        if (moved < maxOf(minMoveM, accuracyM.toDouble())) return false
         if (moved > maxStepM) breaks.add(pts.size)
         pts.add(lat to lon)
         return true
     }
 
     fun clear() { pts.clear(); breaks.clear() }
+}
+
+/**
+ * Where the user's own pin and its soft circle go. While an SOS is still waiting to upload ([hold]), the pin stays on the spot the
+ * SOS was pressed and the circle widens to how far the phone has moved since, so a responder reads "somewhere inside this circle"
+ * and not a pin that wanders. Otherwise the pin follows the live fix with its own accuracy as the radius.
+ */
+object SosHold {
+    class Pin(val lat: Double, val lon: Double, val radiusM: Double)
+
+    fun pin(sos: Pair<Double, Double>?, lat: Double, lon: Double, accuracyM: Float, hold: Boolean): Pin =
+        if (hold && sos != null)
+            Pin(sos.first, sos.second, maxOf(accuracyM.toDouble(), GeoUtils.distanceMeters(sos.first, sos.second, lat, lon)))
+        else Pin(lat, lon, accuracyM.toDouble())
 }
 
 /** How the user's own map pin looks, by where the position came from. */

@@ -20,6 +20,14 @@ object ResponderText {
         }
     }
 
+    /** What a "help is on the way" text says: the responder's first name (null when it has none) and the ETA, e.g. "about 8 min". */
+    class Heard(val responder: String?, val eta: String)
+
+    private val HEARD = Regex("""help is on the way(?:: ([^,]+))?, (about [^.]+?) away\. ResQLink""", RegexOption.IGNORE_CASE)
+
+    /** The other end of [message]: null for any text that is not our reply. */
+    fun parse(text: String): Heard? = HEARD.find(text)?.let { Heard(it.groupValues[1].trim().ifEmpty { null }, it.groupValues[2].trim()) }
+
     /** [sender] is the person who sent the SOS, so the text says whose request it answers. */
     fun message(sender: String?, firstName: String?, etaSec: Double): String =
         (sender?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() && !it.equals("Unknown", ignoreCase = true) }?.let { "$it, h" } ?: "H") + "elp is on the way" + (firstName?.let { ": $it" } ?: "") + ", ${eta(etaSec)} away. ResQLink"
