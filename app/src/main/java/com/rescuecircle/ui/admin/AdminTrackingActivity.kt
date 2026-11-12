@@ -19,7 +19,14 @@ import com.rescuecircle.databinding.ItemIncidentPickerBinding
 import com.rescuecircle.map.MapConfig
 import com.rescuecircle.model.LiveLocation
 import com.rescuecircle.model.NavigationRequest
+import android.Manifest
+import android.content.pm.PackageManager
+import android.widget.Toast
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import com.rescuecircle.model.Report
+import com.rescuecircle.utils.ResponderText
+import com.rescuecircle.utils.SmsHelper
 import com.rescuecircle.model.ResponderOrder
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
@@ -465,6 +472,25 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
         }
     }
 
+    /**
+     * Tells the sender of an SOS that came in by text, who may be offline and cannot see the app's status, that help is coming:
+     * the responder's first name and the route's ETA. Once per SOS; the sender's own screen covers an online one.
+     */
+    private fun textSenderOnTheWay(report: Report, etaSec: Double) {
+        val number = ResponderText.numberFor(report) ?: return
+        val prefs = getSharedPreferences("admin_prefs", MODE_PRIVATE)
+        val done = prefs.getStringSet("eta_texted", emptySet()).orEmpty()
+        if (report.key in done) return
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.SEND_SMS) != PackageManager.PERMISSION_GRANTED) {
+            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.SEND_SMS), 5502)   // ignored here: it works from the next Respond
+            Toast.makeText(this, "Allow texting, so the sender is told you are coming", Toast.LENGTH_LONG).show()
+            return
+        }
+        val first = com.google.firebase.auth.FirebaseAuth.getInstance().currentUser?.displayName?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
+        SmsHelper.sendSms(this, number, ResponderText.message(first, etaSec))
+        prefs.edit().putStringSet("eta_texted", (done + report.key).toList().takeLast(100).toSet()).apply()
+    }
+
     private fun respondNow() {
         val current = plan
         val result = when (selection.mode) {
@@ -487,7 +513,10 @@ class AdminTrackingActivity : LocationAwareAdminActivity() {
             ?: getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", "Responder")
             ?: "Responder"
         lifecycleScope.launch {
-            try { repository.markResponding(item.report, adminName, gps.lat, gps.lon) }
+            try {
+                repository.markResponding(item.report, adminName, gps.lat, gps.lon)
+                textSenderOnTheWay(item.report, result.durationSec)
+            }
             catch (e: Exception) { Log.e("AdminTracking", "Respond update failed: ${e.message}") }
         }
         startActivity(Intent(this, AdminNavigationActivity::class.java).apply {
