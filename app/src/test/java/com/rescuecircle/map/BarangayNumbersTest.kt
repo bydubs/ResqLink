@@ -21,11 +21,11 @@ class BarangayNumbersTest {
         assertNull(BarangayNumbers.numberFor(m, listOf(a, b), 9.0, 9.0))    // outside every barangay
     }
 
-    @Test fun theBundledFileNamesAllTenBarangays() {
+    @Test fun theBundledFileNamesEveryBarangay() {
         fun obj(file: String) = com.google.gson.JsonParser.parseString(java.io.File("src/main/assets/$file").readText()).asJsonObject
         val names = obj("barangay_numbers.json").keySet().filter { !it.startsWith("_") }.toSet()
         val barangays = obj("barangays.json").getAsJsonArray("areas").map { it.asJsonObject.get("name").asString }
         assertEquals(barangays.toSet(), names)
-        assertEquals(10, names.size)
+        assertEquals(13, names.size)
     }
 }

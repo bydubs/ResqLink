@@ -14,15 +14,27 @@ import org.robolectric.annotation.Config
 class BarangaysAssetTest {
     private val areas get() = CoverageArea.barangays(ApplicationProvider.getApplicationContext())
 
-    @Test fun hasTheTenBarangaysOfPateros() {
-        assertEquals(10, areas.size)
+    // The Taguig barangays added for the demo; every other area is one of Pateros's ten.
+    private val taguig = setOf("Pembo", "Comembo", "Fort Bonifacio")
+
+    @Test fun hasTheTenBarangaysOfPaterosAndTheThreeTaguigOnes() {
+        assertEquals(13, areas.size)
+        assertEquals(10, areas.count { it.name !in taguig })
         assertTrue(areas.any { it.name == "Aguho" } && areas.any { it.name == "Tabacalera" })
+        assertEquals(taguig, areas.map { it.name }.filter { it in taguig }.toSet())
     }
 
     @Test fun centroidsAreInPateros() {
-        areas.forEach { a ->
+        areas.filter { it.name !in taguig }.forEach { a ->
             val (lat, lon) = Areas.centroid(a)!!
             assertTrue("${a.name} centroid out of Pateros", lat in 14.52..14.57 && lon in 121.05..121.08)
+        }
+    }
+
+    @Test fun aTaguigCentroidIsFoundInsideItsOwnBarangay() {
+        taguig.forEach { name ->
+            val (lat, lon) = Areas.centroid(areas.first { it.name == name })!!
+            assertTrue("$name centroid out of Taguig", lat in 14.52..14.57 && lon in 121.02..121.07)
         }
     }
 
