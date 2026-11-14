@@ -216,10 +216,17 @@ class CcMonitorActivity : AppCompatActivity() {
             row.tvCaseAddr.text = PlaceLabel.forAddress(r.address, r.latitude.takeIf { r.hasLocation }, r.longitude.takeIf { r.hasLocation })
             row.tvCaseAgo.text = "${AgeText.short(now - r.timestamp)} ago"
             row.root.setOnClickListener { open(r) }
-            if (CcExtras.screenFor(r, FirebaseRepository.currentUser?.uid) == CcMonitorActivity::class.java) {
-                row.tvCaseAssign.visibility = View.VISIBLE
-                row.tvCaseAssign.setOnClickListener { startActivity(CcExtras.intent(this, CcRequestActivity::class.java, r)) }
+            // Who has it: a blue box once it is sent to barangays or assigned to an admin, a grey one while nobody has it
+            val canAssign = CcExtras.screenFor(r, FirebaseRepository.currentUser?.uid) == CcMonitorActivity::class.java
+            val (text, boxBg, boxFg) = when {
+                r.sentTo.isNotEmpty() -> Triple(getString(R.string.case_sent_to, r.sentTo.joinToString(", ")), R.drawable.bg_ccb_status_blue, R.color.ccb_blue_fg)
+                r.assignedName != null -> Triple(getString(R.string.case_assigned_to, r.assignedName), R.drawable.bg_ccb_status_blue, R.color.ccb_blue_fg)
+                else -> Triple(getString(if (canAssign) R.string.case_unassigned_tap else R.string.case_unassigned), R.drawable.bg_ccb_status_grey, R.color.ccb_grey_fg)
             }
+            row.tvCaseAssign.text = text
+            row.tvCaseAssign.setBackgroundResource(boxBg)
+            row.tvCaseAssign.setTextColor(ContextCompat.getColor(this, boxFg))
+            if (canAssign) row.tvCaseAssign.setOnClickListener { startActivity(CcExtras.intent(this, CcRequestActivity::class.java, r)) }
             b.caseList.addView(row.root)
         }
     }

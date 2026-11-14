@@ -305,7 +305,10 @@
     <string name="send_sos_2">Send SOS?</string>
     <string name="your_emergency_contacts_and">Your emergency contacts and responders will get your live location.</string>
     <string name="view_report">View report</string>
-    <string name="assign_to_barangays">Assign to barangays  ›</string>
+    <string name="case_unassigned">Unassigned</string>
+    <string name="case_unassigned_tap">Unassigned  ›</string>
+    <string name="case_sent_to">Sent to %1$s</string>
+    <string name="case_assigned_to">Assigned to %1$s</string>
     <string name="home">Home</string>
     <string name="statistics">Statistics</string>
     <string name="paste_sos_code">Paste SOS code</string>

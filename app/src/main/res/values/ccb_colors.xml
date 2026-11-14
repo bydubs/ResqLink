@@ -14,5 +14,7 @@
     <color name="ccb_green_fg">#A6E06F</color>
     <color name="ccb_blue_bg">#1F3550</color>
     <color name="ccb_blue_fg">#9FC7FF</color>
+    <color name="ccb_grey_bg">#3A3F48</color>
+    <color name="ccb_grey_fg">#C3C8D0</color>
     <color name="ccb_live">#6FBF2E</color>
 </resources>
