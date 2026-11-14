@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>RescueCircle Command Center</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<section id="login">
+  <form id="loginForm" class="card">
+    <div class="logo">RC</div>
+    <h1>RescueCircle Command</h1>
+    <p class="muted">Command Center and barangay admin sign-in</p>
+    <input id="email" type="email" placeholder="Email" autocomplete="username" required>
+    <input id="password" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="btn dark">Sign in</button>
+    <p id="loginErr" class="err" role="alert"></p>
+  </form>
+</section>
+
+<div id="app" class="shell" hidden>
+  <aside class="side">
+    <div class="brand"><div class="logo">RC</div><div><strong>RescueCircle Command</strong><small>Emergency response</small></div></div>
+    <nav id="nav">
+      <div class="eyebrow">Operations</div>
+      <button data-p="queue" class="on"><i>▦</i>Emergency queue <span id="badge" class="badge">0</span></button>
+      <button data-p="dept"><i>⌂</i>Departments</button>
+      <button data-p="track"><i>◫</i>Live tracking</button>
+      <button data-p="done"><i>▤</i>Completed reports</button>
+      <div class="eyebrow cc">Administration</div>
+      <button data-p="users" class="cc"><i>☻</i>Users</button>
+      <button data-p="admins" class="cc"><i>☺</i>Admins</button>
+      <button data-p="stations" class="cc"><i>⚑</i>Stations</button>
+      <button data-p="numbers"><i>✆</i>SOS numbers</button>
+    </nav>
+    <div id="sys" class="sys"><span class="dot green"></span><span id="sysText">All systems operational</span><small id="sysTime"></small></div>
+  </aside>
+
+  <div class="content">
+    <header class="top">
+      <div><div id="eyebrow" class="eyebrow">Emergency operations</div><h1 id="title">Command overview</h1></div>
+      <div class="chip"><div class="avatar dark" id="avatar">AD</div><div><strong id="who">Admin</strong><small id="role"></small></div><button id="logout" class="btn ghost">Sign out</button></div>
+    </header>
+
+    <!-- Emergency queue -->
+    <section id="p-queue" class="page">
+      <div class="stats">
+        <div class="card stat"><span>Immediate response</span><i class="dot red"></i><b id="sImm">00</b><small id="sImmS"></small></div>
+        <div class="card stat"><span>Units responding</span><i class="dot blue"></i><b id="sResp">00</b><small id="sRespS"></small></div>
+        <div class="card stat"><span>Completed</span><i class="dot green"></i><b id="sDone">00</b><small id="sDoneS"></small></div>
+      </div>
+      <div class="split">
+        <div class="card">
+          <div class="cardhead"><div><h2>Requesting help</h2><p class="muted">Live incoming emergency requests</p></div>
+            <div class="pills"><button id="fActive" class="on">All requests</button><button id="fDone">Completed</button></div></div>
+          <div class="scroll"><table class="tbl"><thead><tr><th>Status</th><th>Citizen</th><th>Incident</th><th>Department</th><th>Location</th><th>Received</th></tr></thead><tbody id="rows"></tbody></table></div>
+        </div>
+        <div class="card" id="active"></div>
+      </div>
+    </section>
+
+    <!-- Departments -->
+    <section id="p-dept" class="page" hidden>
+      <div class="split dept">
+        <div class="card pad">
+          <h2>Select response unit</h2><p class="muted">Choose the best equipped department for this request.</p>
+          <div id="units" class="units"></div>
+        </div>
+        <div class="card dark pad" id="summary"></div>
+      </div>
+    </section>
+
+    <!-- Live tracking -->
+    <section id="p-track" class="page" hidden>
+      <div class="split track">
+        <div class="card pad" id="case"></div>
+        <div class="card pad mapcard"><div id="map"></div></div>
+      </div>
+    </section>
+
+    <!-- Completed reports -->
+    <section id="p-done" class="page" hidden>
+      <div class="card bar"><span><i class="dot green"></i> <span id="doneCount">0 completed operations</span></span>
+        <span><select id="doneDept"><option value="">All departments</option></select> <button id="export" class="btn dark">Export reports</button></span></div>
+      <div id="doneList"></div>
+    </section>
+
+    <!-- Administration -->
+    <section id="p-users" class="page" hidden>
+      <div class="card bar"><input id="uSearch" placeholder="Search name, email or phone"><button id="uAdd" class="btn dark">Add profile</button></div>
+      <form id="uForm" class="card pad formrow" hidden>
+        <input name="uid" placeholder="Firebase uid (Authentication → Users)" required>
+        <input name="fullName" placeholder="Full name" required>
+        <input name="email" type="email" placeholder="Email">
+        <input name="contact" placeholder="Phone">
+        <input name="address" placeholder="Address">
+        <input name="bloodType" placeholder="Blood type">
+        <input name="allergies" placeholder="Allergies">
+        <button class="btn dark" id="uSave">Save profile</button> <button type="button" class="btn" id="uCancel">Cancel</button>
+      </form>
+      <div class="card scroll"><table class="tbl" id="usersT"></table></div>
+    </section>
+    <section id="p-admins" class="page" hidden><div class="card scroll"><table class="tbl" id="adminsT"></table></div></section>
+    <section id="p-stations" class="page" hidden>
+      <form id="stForm" class="card pad formrow">
+        <input name="name" placeholder="Name (e.g. Brgy. San Pedro)" required>
+        <input name="department" placeholder="Department (Fire, Crime, Medical…)">
+        <input name="latitude" type="number" step="any" placeholder="Latitude" required>
+        <input name="longitude" type="number" step="any" placeholder="Longitude" required>
+        <select name="adminId" id="stAdmin"></select>
+        <button class="btn dark">Save station</button>
+      </form>
+      <div class="card scroll"><table class="tbl" id="stationsT"></table></div>
+    </section>
+    <section id="p-numbers" class="page" hidden><div class="card scroll"><table class="tbl" id="numbersT"></table></div></section>
+  </div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -60,7 +60,8 @@ service cloud.firestore {
     match /users/{userId} {
       // Admins can read a user's profile and circle when responding, but only the owner edits them
       allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
-      allow write: if isSignedIn() && request.auth.uid == userId;
+      // The Command Center manages profiles from the admin website (add, edit, delete)
+      allow write: if isSignedIn() && (request.auth.uid == userId || isCommandCenter());
 
       match /circle/{memberId} {
         allow read: if isSignedIn() && (request.auth.uid == userId || isAdmin());
