@@ -27,18 +27,27 @@ const boxIcon = (c) => L.divIcon({ className: "", iconSize: [16, 16], html: `<di
 let bPolys = [], bPos = {}, editBoxes = false; // barangay outlines on the map: { name, ring, p, city, m }; bPos = box positions the Command Center dragged
 // A barangay with an approved admin takes its city's colour (Pateros blue, Taguig red); one with none stays grey.
 // Each barangay also gets a box icon at its position, in the same colour, naming its admins on hover.
+// One barangay's box on a map (i: 0 = live map, 1 = Stations map). Movable boxes save where they are dropped, and only move in edit mode.
+function putBox(b, i, target, movable, at, c, tip) {
+  if (!target) return;
+  let m = (b.ms ||= [])[i];
+  if (!m) {
+    m = b.ms[i] = L.marker(at, { zIndexOffset: -500, draggable: movable }).addTo(target);
+    if (movable) {
+      if (!editBoxes) m.dragging.disable();
+      m.on("dragend", () => { const { lat, lng } = m.getLatLng(); setDoc(doc(db, "barangay_positions", b.name), { latitude: lat, longitude: lng, updatedAt: Date.now() }).catch((e) => { alert("Could not save the position: " + (e.code || e.message)); paintBarangays(); }); });
+    }
+  } else if (!m.dragging?._draggable?._moving) m.setLatLng(at);
+  m.setIcon(boxIcon(c)).unbindTooltip().bindTooltip(tip);
+}
 function paintBarangays() {
   const admOf = (n) => admins.filter((a) => a.approved && a.barangay === n);
   for (const b of bPolys) {
     const mine = admOf(b.name), on = mine.length > 0, c = on ? CITY[b.city] || GREY : GREY;
     b.p.setStyle({ color: c, weight: on ? 3 : 2 });
     const at = bPos[b.name] || [b.ring.reduce((t, q) => t + q[0], 0) / b.ring.length, b.ring.reduce((t, q) => t + q[1], 0) / b.ring.length]; // dragged spot, else the outline's middle
-    if (!b.m) {
-      b.m = L.marker(at, { zIndexOffset: -500, draggable: !!me.cc }).addTo(map);
-      if (me.cc && !editBoxes) b.m.dragging.disable();
-      b.m.on("dragend", () => { const { lat, lng } = b.m.getLatLng(); setDoc(doc(db, "barangay_positions", b.name), { latitude: lat, longitude: lng, updatedAt: Date.now() }).catch((e) => { alert("Could not save the position: " + (e.code || e.message)); paintBarangays(); }); });
-    } else if (!b.m.dragging?._draggable?._moving) b.m.setLatLng(at);
-    b.m.setIcon(boxIcon(c)).unbindTooltip().bindTooltip(`${b.name}<br>${on ? mine.map((a) => a.displayName || a.email).join(", ") : "No admin yet"}`);
+    const tip = `${b.name}<br>${on ? mine.map((a) => a.displayName || a.email).join(", ") : "No admin yet"}`;
+    putBox(b, 0, map, false, at, c, tip); putBox(b, 1, stMap, !!me.cc, at, c, tip); // the Stations map is the one the Command Center edits
   }
 }
 let admins = [], stations = [], users = [], editUid = null, selected = null, unsubs = [];
@@ -144,14 +153,6 @@ async function start() {
     const legend = L.control({ position: "bottomright" });
     legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.innerHTML = [["Taguig", CITY.Taguig], ["Pateros", CITY.Pateros], ["Barangay with no admin", GREY]].map(([t, c]) => `<div><i style="border-color:${c}"></i>${t}</div>`).join(""); return d; };
     legend.addTo(map);
-    if (me.cc) { // boxes only move while edit mode is on, so a stray drag cannot change a saved position
-      const edit = L.control({ position: "topright" });
-      edit.onAdd = () => { const bt = L.DomUtil.create("button", "btn dark editbtn"); bt.textContent = "Edit boxes"; L.DomEvent.disableClickPropagation(bt);
-        bt.onclick = () => { editBoxes = !editBoxes; bt.textContent = editBoxes ? "Done editing" : "Edit boxes"; bt.classList.toggle("on", editBoxes);
-          for (const b of bPolys) if (b.m) editBoxes ? b.m.dragging.enable() : b.m.dragging.disable(); };
-        return bt; };
-      edit.addTo(map);
-    }
   }
   for (const [kind, col] of [["sos", "sos_requests"], ["report", "reports"]])
     unsubs.push(onSnapshot(collection(db, col), (s) => { rows[kind] = s.docs.map((d) => ({ id: d.id, kind, col, ...d.data() })); sysOk(true); renderAll(); },
@@ -389,8 +390,11 @@ function openStMap() {
     for (const n of ["latitude", "longitude"]) $("stForm")[n].addEventListener("change", () => { const f = $("stForm"), la = parseFloat(f.latitude.value), lo = parseFloat(f.longitude.value); if (isFinite(la) && isFinite(lo)) setStPin(la, lo, true); });
     $("stForm").addEventListener("reset", () => setTimeout(() => { if (stPin) { stPin.remove(); stPin = null; } }));
   }
+  paintBarangays();
   setTimeout(() => stMap.invalidateSize(), 0); // it was hidden while the other tabs showed
 }
+$("stEdit").onclick = () => { editBoxes = !editBoxes; $("stEdit").textContent = editBoxes ? "Done editing" : "Edit boxes"; $("stEdit").classList.toggle("on", editBoxes);
+  for (const b of bPolys) editBoxes ? b.ms?.[1]?.dragging.enable() : b.ms?.[1]?.dragging.disable(); };
 $("stForm").onsubmit = act(async (e) => {
   e.preventDefault(); const f = new FormData(e.target), a = admins.find((x) => x.id === f.get("adminId"));
   if (!a) return alert("Pick an approved admin first.");
