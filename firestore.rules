@@ -201,6 +201,15 @@ service cloud.firestore {
         && d.longitude is number && d.longitude >= -180 && d.longitude <= 180;
     }
 
+    // Where a barangay's box icon sits on the admin website map (doc id = barangay name); the Command Center drags it
+    match /barangay_positions/{barangay} {
+      allow read: if isAdmin();
+      allow write: if isCommandCenter()
+        && request.resource.data.keys().hasOnly(['latitude', 'longitude', 'updatedAt'])
+        && request.resource.data.latitude is number && request.resource.data.latitude >= -90 && request.resource.data.latitude <= 90
+        && request.resource.data.longitude is number && request.resource.data.longitude >= -180 && request.resource.data.longitude <= 180;
+    }
+
     match /barangay_stations/{adminId} {
       allow read: if isAdmin();
       // Stations follow the barangay the Command Center assigned, so only it writes them

@@ -24,21 +24,22 @@ let areas = [];         // [{name, rings:[[[lat,lon]...]]}]
 let rows = { sos: [], report: [] };
 const CITY = { Taguig: "#d32f2f", Pateros: "#1565c0" }, GREY = "#8a90a0";
 const boxIcon = (c) => L.divIcon({ className: "", iconSize: [16, 16], html: `<div class="bbox" style="background:${c}"></div>` });
-let bPolys = [], stationBoxes = null;
-// A box icon where each station is: the colour of its admin's barangay's city, grey while the admin has no barangay
-function drawStationBoxes() {
-  if (!map || !stationBoxes) return;
-  stationBoxes.clearLayers();
-  for (const s of stations) {
-    const adm = admins.find((a) => a.id === s.id), b = adm?.approved && adm.barangay && bPolys.find((x) => x.name === adm.barangay), c = (b && CITY[b.city]) || GREY;
-    L.marker([s.latitude, s.longitude], { icon: boxIcon(c), zIndexOffset: -500 })
-      .bindTooltip(`${s.name}<br>${s.adminName || "No admin"}${adm?.barangay ? " · " + adm.barangay : ""}`).addTo(stationBoxes);
-  }
-} // barangay outlines on the map: { name, ring, p, city }
-// A barangay with an approved admin takes its city's colour; one with none stays grey
+let bPolys = [], bPos = {}, editBoxes = false; // barangay outlines on the map: { name, ring, p, city, m }; bPos = box positions the Command Center dragged
+// A barangay with an approved admin takes its city's colour (Pateros blue, Taguig red); one with none stays grey.
+// Each barangay also gets a box icon at its position, in the same colour, naming its admins on hover.
 function paintBarangays() {
-  const staffed = new Set(admins.filter((a) => a.approved && a.barangay).map((a) => a.barangay));
-  for (const b of bPolys) { const c = staffed.has(b.name) ? CITY[b.city] || GREY : GREY; b.p.setStyle({ color: c, weight: staffed.has(b.name) ? 3 : 2 }); }
+  const admOf = (n) => admins.filter((a) => a.approved && a.barangay === n);
+  for (const b of bPolys) {
+    const mine = admOf(b.name), on = mine.length > 0, c = on ? CITY[b.city] || GREY : GREY;
+    b.p.setStyle({ color: c, weight: on ? 3 : 2 });
+    const at = bPos[b.name] || [b.ring.reduce((t, q) => t + q[0], 0) / b.ring.length, b.ring.reduce((t, q) => t + q[1], 0) / b.ring.length]; // dragged spot, else the outline's middle
+    if (!b.m) {
+      b.m = L.marker(at, { zIndexOffset: -500, draggable: !!me.cc }).addTo(map);
+      if (me.cc && !editBoxes) b.m.dragging.disable();
+      b.m.on("dragend", () => { const { lat, lng } = b.m.getLatLng(); setDoc(doc(db, "barangay_positions", b.name), { latitude: lat, longitude: lng, updatedAt: Date.now() }).catch((e) => { alert("Could not save the position: " + (e.code || e.message)); paintBarangays(); }); });
+    } else if (!b.m.dragging?._draggable?._moving) b.m.setLatLng(at);
+    b.m.setIcon(boxIcon(c)).unbindTooltip().bindTooltip(`${b.name}<br>${on ? mine.map((a) => a.displayName || a.email).join(", ") : "No admin yet"}`);
+  }
 }
 let admins = [], stations = [], users = [], editUid = null, selected = null, unsubs = [];
 let map, miniMap, layer, trailLayer, liveMarker, liveUnsub, page = "queue", filter = "active", pendingDept = null;
@@ -129,7 +130,7 @@ async function start() {
   if (!map) {
     map = L.map("map").setView([14.5547, 121.0244], 13);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map);
-    layer = L.layerGroup().addTo(map); stationBoxes = L.layerGroup().addTo(map); trailLayer = L.layerGroup().addTo(map);
+    layer = L.layerGroup().addTo(map); trailLayer = L.layerGroup().addTo(map);
     // Same borders as the app: the Taguig and Pateros outline (dashed) and each Pateros barangay (thin)
     const borders = (list, style, tip) => list.forEach((x) => x.rings.forEach((ring) => { const p = L.polygon(ring, { fill: false, ...style(x) }).addTo(map); if (tip) p.bindTooltip(x.name, { sticky: true }); else return; bPolys.push({ name: x.name, ring, p }); }));
     borders(areas, () => ({ color: GREY, weight: 2, opacity: 0.9 }), true);
@@ -139,18 +140,28 @@ async function start() {
       for (const b of bPolys) { const lat = b.ring.reduce((s, q) => s + q[0], 0) / b.ring.length, lon = b.ring.reduce((s, q) => s + q[1], 0) / b.ring.length;
         b.city = cities.find((c) => c.rings.some((r) => inRing(r, lat, lon)))?.name; }
     } catch (e) { console.warn("coverage.json", e); }
-    paintBarangays(); drawStationBoxes();
+    paintBarangays();
     const legend = L.control({ position: "bottomright" });
-    legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.innerHTML = [["Taguig", CITY.Taguig], ["Pateros", CITY.Pateros], ["Station: no barangay admin", GREY]].map(([t, c]) => `<div><i style="border-color:${c}"></i>${t}</div>`).join(""); return d; };
+    legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.innerHTML = [["Taguig", CITY.Taguig], ["Pateros", CITY.Pateros], ["Barangay with no admin", GREY]].map(([t, c]) => `<div><i style="border-color:${c}"></i>${t}</div>`).join(""); return d; };
     legend.addTo(map);
+    if (me.cc) { // boxes only move while edit mode is on, so a stray drag cannot change a saved position
+      const edit = L.control({ position: "topright" });
+      edit.onAdd = () => { const bt = L.DomUtil.create("button", "btn dark editbtn"); bt.textContent = "Edit boxes"; L.DomEvent.disableClickPropagation(bt);
+        bt.onclick = () => { editBoxes = !editBoxes; bt.textContent = editBoxes ? "Done editing" : "Edit boxes"; bt.classList.toggle("on", editBoxes);
+          for (const b of bPolys) if (b.m) editBoxes ? b.m.dragging.enable() : b.m.dragging.disable(); };
+        return bt; };
+      edit.addTo(map);
+    }
   }
   for (const [kind, col] of [["sos", "sos_requests"], ["report", "reports"]])
     unsubs.push(onSnapshot(collection(db, col), (s) => { rows[kind] = s.docs.map((d) => ({ id: d.id, kind, col, ...d.data() })); sysOk(true); renderAll(); },
       (e) => { sysOk(false); console.error(col, e.code); }));
-  unsubs.push(onSnapshot(collection(db, "admins"), (s) => { admins = s.docs.map((d) => ({ id: d.id, ...d.data() })); paintBarangays(); drawStationBoxes(); if (me.cc) { renderAdmins(); renderStations(); } },
+  unsubs.push(onSnapshot(collection(db, "barangay_positions"), (s) => { bPos = Object.fromEntries(s.docs.map((d) => [d.id, [d.data().latitude, d.data().longitude]])); paintBarangays(); },
+    (e) => console.warn("barangay_positions", e.code)));
+  unsubs.push(onSnapshot(collection(db, "admins"), (s) => { admins = s.docs.map((d) => ({ id: d.id, ...d.data() })); paintBarangays(); if (me.cc) { renderAdmins(); renderStations(); } },
     (e) => console.warn("admins", e.code)));
   if (me.cc) {
-    unsubs.push(onSnapshot(collection(db, "barangay_stations"), (s) => { stations = s.docs.map((d) => ({ id: d.id, ...d.data() })); drawStationBoxes(); renderStations(); }));
+    unsubs.push(onSnapshot(collection(db, "barangay_stations"), (s) => { stations = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderStations(); }));
     unsubs.push(onSnapshot(collection(db, "users"), (s) => { users = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderUsers(); }));
   }
   renderNumbers(); go("queue");
