@@ -22,7 +22,9 @@ import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.ui.admin.reports.ReportCardFormat
 import com.rescuecircle.utils.GeoUtils
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import org.osmdroid.util.GeoPoint
 import org.osmdroid.views.overlay.Marker
 import java.text.SimpleDateFormat
@@ -125,8 +127,15 @@ class CcRequestActivity : AppCompatActivity() {
                 Toast.makeText(this@CcRequestActivity, "Couldn't load the admins. ${ErrorText.of(e)}", Toast.LENGTH_LONG).show(); return@launch
             }.filter { it.approved && it.barangay != null }
             val lat = r.latitude; val lon = r.longitude
+            // Where the Command Center dragged each barangay's box on the website; a barangay not moved uses its outline's middle
+            val moved = try {
+                FirebaseFirestore.getInstance().collection("barangay_positions").get().await().documents.mapNotNull { d ->
+                    val la = d.getDouble("latitude"); val lo = d.getDouble("longitude")
+                    if (la != null && lo != null) d.id to (la to lo) else null
+                }.toMap()
+            } catch (e: Exception) { emptyMap() }   // offline or not allowed: fall back to the outline middles
             val halls = CoverageArea.barangays(this@CcRequestActivity).map { area ->
-                val c = Areas.centroid(area)
+                val c = moved[area.name] ?: Areas.centroid(area)
                 val meters = if (c != null && r.hasLocation && lat != null && lon != null) GeoUtils.distanceMeters(lat, lon, c.first, c.second) else null
                 val people = admins.filter { it.barangay.equals(area.name, ignoreCase = true) }
                 Triple(area.name, people, meters)

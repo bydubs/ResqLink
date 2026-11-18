@@ -15,10 +15,10 @@ class BarangaysAssetTest {
     private val areas get() = CoverageArea.barangays(ApplicationProvider.getApplicationContext())
 
     // The Taguig barangays added for the demo; every other area is one of Pateros's ten.
-    private val taguig = setOf("Pembo", "Comembo", "Fort Bonifacio")
+    private val taguig = setOf("Pembo", "Comembo", "Fort Bonifacio", "West Rembo", "East Rembo")
 
-    @Test fun hasTheTenBarangaysOfPaterosAndTheThreeTaguigOnes() {
-        assertEquals(13, areas.size)
+    @Test fun hasTheTenBarangaysOfPaterosAndTheFiveTaguigOnes() {
+        assertEquals(15, areas.size)
         assertEquals(10, areas.count { it.name !in taguig })
         assertTrue(areas.any { it.name == "Aguho" } && areas.any { it.name == "Tabacalera" })
         assertEquals(taguig, areas.map { it.name }.filter { it in taguig }.toSet())

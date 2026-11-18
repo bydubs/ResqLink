@@ -26,6 +26,6 @@ class BarangayNumbersTest {
         val names = obj("barangay_numbers.json").keySet().filter { !it.startsWith("_") }.toSet()
         val barangays = obj("barangays.json").getAsJsonArray("areas").map { it.asJsonObject.get("name").asString }
         assertEquals(barangays.toSet(), names)
-        assertEquals(13, names.size)
+        assertEquals(15, names.size)
     }
 }
