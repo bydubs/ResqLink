@@ -198,6 +198,9 @@
     <string name="incident_0">Incident 0</string>
     <string name="incident">Incident</string>
     <string name="barangay_hall">Barangay hall</string>
+    <string name="legend_pateros">Pateros</string>
+    <string name="legend_taguig">Taguig</string>
+    <string name="legend_no_admin">No admin</string>
     <string name="active_cases">ACTIVE CASES</string>
     <string name="sorted_by_urgency">Sorted by urgency</string>
     <string name="victim">VICTIM</string>

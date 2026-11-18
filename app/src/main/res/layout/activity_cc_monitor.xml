@@ -161,56 +161,23 @@
                 android:layout_marginStart="10dp"
                 android:layout_marginBottom="26dp"
                 android:background="@drawable/bg_ccb_legend"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
+                android:orientation="vertical"
                 android:paddingHorizontal="10dp"
                 android:paddingVertical="6dp">
-
-            <View
-                android:layout_width="9dp"
-                android:layout_height="9dp"
-                android:background="@drawable/bg_ccb_leg_sos" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:layout_marginEnd="12dp"
-                android:fontFamily="@font/arya"
-                android:text="@string/sos"
-                android:textColor="@color/ccb_text"
-                android:textSize="11sp" />
-
-            <View
-                android:layout_width="9dp"
-                android:layout_height="9dp"
-                android:background="@drawable/bg_ccb_leg_inc" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:layout_marginEnd="12dp"
-                android:fontFamily="@font/arya"
-                android:text="@string/incident"
-                android:textColor="@color/ccb_text"
-                android:textSize="11sp" />
-
-            <View
-                android:layout_width="9dp"
-                android:layout_height="9dp"
-                android:background="@drawable/bg_ccb_leg_hall" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="5dp"
-                android:layout_marginEnd="0dp"
-                android:fontFamily="@font/arya"
-                android:text="@string/barangay_hall"
-                android:textColor="@color/ccb_text"
-                android:textSize="11sp" />
-
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+                <View android:layout_width="9dp" android:layout_height="9dp" android:background="@drawable/bg_ccb_leg_sos" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_marginEnd="12dp" android:fontFamily="@font/arya" android:text="@string/sos" android:textColor="@color/ccb_text" android:textSize="11sp" />
+                <View android:layout_width="9dp" android:layout_height="9dp" android:background="@drawable/bg_ccb_leg_inc" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_marginEnd="0dp" android:fontFamily="@font/arya" android:text="@string/incident" android:textColor="@color/ccb_text" android:textSize="11sp" />
+            </LinearLayout>
+            <LinearLayout android:layout_width="wrap_content" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal" android:layout_marginTop="4dp">
+                <View android:layout_width="9dp" android:layout_height="9dp" android:background="@drawable/bg_ccb_leg_hall" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_marginEnd="12dp" android:fontFamily="@font/arya" android:text="@string/legend_pateros" android:textColor="@color/ccb_text" android:textSize="11sp" />
+                <View android:layout_width="9dp" android:layout_height="9dp" android:background="@drawable/bg_ccb_leg_taguig" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_marginEnd="12dp" android:fontFamily="@font/arya" android:text="@string/legend_taguig" android:textColor="@color/ccb_text" android:textSize="11sp" />
+                <View android:layout_width="9dp" android:layout_height="9dp" android:background="@drawable/bg_ccb_leg_noadmin" />
+                <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="5dp" android:layout_marginEnd="0dp" android:fontFamily="@font/arya" android:text="@string/legend_no_admin" android:textColor="@color/ccb_text" android:textSize="11sp" />
+            </LinearLayout>
             </LinearLayout>
         </FrameLayout>
 

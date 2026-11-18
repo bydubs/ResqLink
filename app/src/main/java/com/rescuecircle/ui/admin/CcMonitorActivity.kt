@@ -14,18 +14,21 @@ import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityCcMonitorBinding
 import com.rescuecircle.databinding.ItemCcbCaseBinding
+import com.rescuecircle.map.CoverageArea
 import com.rescuecircle.map.MapConfig
-import com.rescuecircle.model.CommandCenter
+import com.rescuecircle.model.Areas
 import com.rescuecircle.model.Report
 import com.rescuecircle.model.latestOpenPerSender
-import com.rescuecircle.repository.FirestoreCommandCenterRepository
+import com.rescuecircle.repository.FirestoreAccountRepository
 import com.rescuecircle.repository.FirestoreReportRepository
 import com.rescuecircle.repository.ReportRepository
 import com.rescuecircle.repository.Subscription
 import com.rescuecircle.routing.graph.PlaceLabel
 import com.rescuecircle.utils.AgeText
 import com.rescuecircle.utils.FirebaseRepository
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -35,7 +38,7 @@ import java.util.Date
 
 /**
  * The Command Center's live monitor: every active SOS and incident on one map (red = SOS, amber = incident,
- * blue squares = barangay halls) and the same cases listed below, kept current by the same listeners as
+ * boxes = barangays, grey with no admin, blue Pateros, red Taguig) and the same cases listed below, kept current by the same listeners as
  * [AdminLiveMapActivity]. Tapping a case opens the Command Center page for it (see [CcExtras.screenFor]).
  */
 class CcMonitorActivity : AppCompatActivity() {
@@ -46,7 +49,9 @@ class CcMonitorActivity : AppCompatActivity() {
     private var sosSubscription: Subscription? = null
     private var reportsSubscription: Subscription? = null
     private var loadJob: Job? = null
-    private var halls: List<CommandCenter> = emptyList()
+    /** A barangay's box on the map: where it is, its colour (grey: no admin, blue: Pateros, red: Taguig) and its name and admins. */
+    private class Box(val at: GeoPoint, val color: Int, val title: String)
+    private var boxes: List<Box> = emptyList()
     private var active: List<Report> = emptyList()
     private var show = Show.ALL
     private var lastUpdated = 0L
@@ -79,9 +84,9 @@ class CcMonitorActivity : AppCompatActivity() {
         b.chipSos.setOnClickListener { show = Show.SOS; render() }
         b.chipInc.setOnClickListener { show = Show.INCIDENT; render() }
 
-        // The barangay halls are the registered stations; they change rarely, so one read is enough
+        // The barangay boxes change rarely, so one read is enough
         lifecycleScope.launch {
-            halls = try { withTimeoutOrNull(4000) { FirestoreCommandCenterRepository().all() } ?: emptyList() } catch (e: Exception) { emptyList() }
+            boxes = try { withTimeoutOrNull(5000) { loadBoxes() } ?: emptyList() } catch (e: Exception) { emptyList() }
             render()
         }
     }
@@ -157,14 +162,41 @@ class CcMonitorActivity : AppCompatActivity() {
         else if (r.hasLocation) b.ccbMap.controller.animateTo(GeoPoint(r.latitude!!, r.longitude!!))   // already here: show its pin
     }
 
+    /** Same boxes as the website map: at the spot the Command Center dragged each to, else the outline's middle. */
+    private suspend fun loadBoxes(): List<Box> {
+        val cities = CoverageArea.areas(this)
+        val admins = FirestoreAccountRepository().admins().filter { it.approved && it.barangay != null }
+        val moved = try {
+            FirebaseFirestore.getInstance().collection("barangay_positions").get().await().documents.mapNotNull { d ->
+                val la = d.getDouble("latitude"); val lo = d.getDouble("longitude")
+                if (la != null && lo != null) d.id to (la to lo) else null
+            }.toMap()
+        } catch (e: Exception) { emptyMap() }   // no saved positions: the outline middles
+        return CoverageArea.barangays(this).mapNotNull { a ->
+            val (lat, lon) = moved[a.name] ?: Areas.centroid(a) ?: return@mapNotNull null
+            val people = admins.filter { it.barangay.equals(a.name, ignoreCase = true) }
+            val color = when {
+                people.isEmpty() -> 0xFF8A90A0.toInt()
+                Areas.nameOf(cities, lat, lon) == "Pateros" -> 0xFF1565C0.toInt()
+                else -> 0xFFD32F2F.toInt()
+            }
+            Box(GeoPoint(lat, lon), color, a.name + "\n" + people.joinToString(", ") { it.name }.ifEmpty { "No admin yet" })
+        }
+    }
+
+    private fun boxIcon(color: Int) = android.graphics.drawable.GradientDrawable().apply {
+        setColor(color); cornerRadius = 4f * resources.displayMetrics.density
+        setStroke((2 * resources.displayMetrics.density).toInt(), 0xFFFFFFFF.toInt())
+        val s = (16 * resources.displayMetrics.density).toInt(); setSize(s, s)
+    }
+
     private fun drawMap(shown: List<Report>) {
         val map = b.ccbMap
         map.overlays.clear()
         MapConfig.addAttribution(map)
-        halls.forEach { h ->
+        boxes.forEach { bx ->
             map.overlays.add(Marker(map).apply {
-                position = GeoPoint(h.latitude, h.longitude); title = h.name
-                icon = ContextCompat.getDrawable(this@CcMonitorActivity, R.drawable.dot_ccb_hall)
+                position = bx.at; title = bx.title; icon = boxIcon(bx.color)
                 setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_CENTER)
             })
         }
