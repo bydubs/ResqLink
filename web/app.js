@@ -267,11 +267,23 @@ function renderDept() {
 }
 
 // The flow: assign an admin to verify -> once verified, send to barangays -> once sent, show where it went instead of the controls.
+// Distribute: pick one or more approved admins (with the station each registered); the admins of the request's own barangay start ticked.
+// A barangay that already has the request is locked ticked and greyed, because a distribution can only grow, never be taken back.
+const ccDist = (r) => {
+  const here = barangayOf(r), sent = r.sentTo || [];
+  const list = admins.filter((a) => a.approved && a.barangay).sort((a, b) => (b.barangay === here) - (a.barangay === here)).map((a) => {
+    const st = stations.find((x) => x.id === a.id), locked = sent.includes(a.barangay);
+    return { a, locked, on: locked || a.barangay === here, label: `${a.displayName || a.email}${st ? " · " + st.name : ""} · ${a.barangay}` };
+  });
+  return `<details class="dd"><summary>Distribute to admins / stations <b id="ddCount">(${list.filter((x) => x.on).length} selected)</b></summary>
+    <div id="dSend">${list.map(({ a, locked, on, label }) => `<label class="${locked ? "locked" : ""}"><input type="checkbox" data-a="${esc(a.id)}" value="${esc(a.barangay)}" ${on ? "checked" : ""} ${locked ? "disabled" : ""}> ${esc(label)}${locked ? " (already sent)" : ""}</label>`).join("") || `<small class="muted">No approved admin with a barangay yet.</small>`}</div>
+    <button class="btn dark" id="dDistBtn">Distribute</button></details>`;
+};
 const editing = new Set(); // requests whose "assigned"/"sent" summary the Command Center opened for changing
 function ccStep(r) {
   const sent = (r.sentTo || []).length > 0, change = editing.has(keyOf(r));
   if (sent && !change) return `<p>Sent to <b>${esc(r.sentTo.join(", "))}</b> <button class="btn" id="dChange">Change</button></p>`;
-  if (isVerified(r) || (change && sent)) return `<details open><summary>Send to barangays</summary><div id="dSend">${areas.map((a) => `<label><input type="checkbox" value="${esc(a.name)}" ${(r.sentTo || []).includes(a.name) ? "checked" : ""}> ${esc(a.name)}</label>`).join("<br>")}</div><button class="btn dark" id="dSendBtn">Save</button></details>`;
+  if (isVerified(r) || (change && sent)) return ccDist(r);
   if (r.assignedTo && !change) return `<p>Assigned to <b>${esc(r.assignedName || "an admin")}</b>, waiting for the call-back <button class="btn" id="dChange">Change</button></p>`;
   return `<select id="dAssign"><option value="">Assign to admin…</option>${admins.filter((a) => a.approved).map((a) => `<option value="${esc(a.id)}" ${r.assignedTo === a.id ? "selected" : ""}>${esc(a.displayName || a.email)}</option>`).join("")}</select>`;
 }
@@ -280,6 +292,7 @@ function renderCase() {
   const el = $("case"), r = selected && find(selected);
   if (!r) { el.innerHTML = `<p class="muted">Pick a request in the Emergency queue to track it.</p><button class="btn dark" id="toQueue">Go to the queue</button>`; $("toQueue").onclick = () => go("queue"); return; }
   const prev = el.dataset.k === keyOf(r) ? el.querySelector("textarea")?.value : null; // keep a typed note across live refreshes
+  const keep = el.dataset.k === keyOf(r) && $("dSend") ? { open: el.querySelector(".dd").open, on: [...$("dSend").querySelectorAll("input:checked:not(:disabled)")].map((i) => i.dataset.a) } : null;
   el.dataset.k = keyOf(r);
   $("eyebrow").textContent = "Case #" + r.id.slice(0, 8);
   el.innerHTML = `<div class="who"><div class="avatar big">${esc(initials(r.userName))}</div><div><span class="eyebrow hi">● ${isDone(r) ? "Completed" : "Live request"}</span><h2>${esc(r.userName || "Unknown")}</h2><small>${esc(incident(r))} · ${esc(status(r))}</small></div></div>
@@ -294,6 +307,9 @@ function renderCase() {
   ${me.cc ? `<select id="dBar"><option value="">Set barangay…</option>${areas.map((a) => `<option ${r.barangay === a.name ? "selected" : ""}>${esc(a.name)}</option>`).join("")}</select>${ccStep(r)}` : ""}
   ${isDone(r) ? "" : `<button class="btn red" id="dDone">Mark completed</button>`}${me.cc ? `<button class="btn danger" id="dDel">Delete request</button>` : ""}`;
   if (prev) el.querySelector("textarea").value = prev;
+  if (keep && $("dSend")) { el.querySelector(".dd").open = keep.open; $("dSend").querySelectorAll("input:not(:disabled)").forEach((i) => (i.checked = keep.on.includes(i.dataset.a))); }
+  const count = () => { if ($("ddCount")) $("ddCount").textContent = `(${$("dSend").querySelectorAll("input:checked").length} selected)`; };
+  $("dSend")?.addEventListener("change", count); count();
   el.querySelectorAll("[data-v]").forEach((b) => (b.onclick = act(() => write(r, { verification: b.dataset.v,
     verificationNote: el.querySelector("textarea").value.trim() || deleteField(), verifiedBy: me.uid, verifiedAt: Date.now() }))));
   $("dDone")?.addEventListener("click", act(() => write(r, { status: "completed", responderName: deleteField(), responderLat: deleteField(), responderLon: deleteField() })));
@@ -301,7 +317,8 @@ function renderCase() {
   $("dBar").onchange = act((e) => write(r, { barangay: e.target.value || deleteField() }));
   if ($("dAssign")) $("dAssign").onchange = act((e) => { const a = admins.find((x) => x.id === e.target.value);
     return write(r, { assignedTo: a ? a.id : deleteField(), assignedName: a ? (a.displayName || a.email) : deleteField() }); });
-  if ($("dSendBtn")) $("dSendBtn").onclick = act(() => { editing.delete(keyOf(r)); return write(r, sendFields(r, [...$("dSend").querySelectorAll("input:checked")].map((i) => i.value))); });
+  if ($("dDistBtn")) $("dDistBtn").onclick = act(() => { editing.delete(keyOf(r)); // union with what was already sent: nothing is ever taken back
+    return write(r, sendFields(r, [...new Set([...(r.sentTo || []), ...[...$("dSend").querySelectorAll("input:checked")].map((i) => i.value)])])); });
   $("dChange")?.addEventListener("click", () => { editing.add(keyOf(r)); renderCase(); });
   $("dDel").onclick = act(async () => { if (confirm("Delete this request permanently?")) { await deleteDoc(doc(db, r.col, r.id)); selected = null; go("queue"); } });
 }
@@ -311,20 +328,20 @@ function drawMarkers(list) {
   for (const r of list.filter(hasLoc)) { const sel = selected === keyOf(r);
     L.circleMarker([r.latitude, r.longitude], { radius: sel ? 12 : r.kind === "sos" ? 9 : 7, color: "#fff", weight: sel ? 4 : 2, fillOpacity: 1, fillColor: colorOf(r) })
       .on("click", () => select(keyOf(r))).addTo(layer);
-    if (r.responderLat != null && r.responderLon != null) L.circleMarker([r.responderLat, r.responderLon], { radius: 8, color: "#fff", fillColor: "#1565c0", fillOpacity: 1 }).bindTooltip("Responder " + (r.responderName || "")).addTo(layer); }
+  } // the responding admin's position is not drawn here
 }
 
-// The sender's last known track and live position
+// The sender's track and live position since this SOS was pressed (older points are earlier walks, not this case); a report keeps its filed spot
 async function loadTrail(r) {
   trailLayer.clearLayers(); liveUnsub?.(); liveMarker = null;
-  if (!r.userId || r.source) return;
+  if (!r.userId || r.source || r.kind !== "sos") return;
   try {
-    const s = await getDocs(query(collection(db, "location_history", r.userId, "points"), orderBy("timestamp", "desc"), limit(200)));
+    const s = await getDocs(query(collection(db, "location_history", r.userId, "points"), where("timestamp", ">=", r.timestamp || 0), orderBy("timestamp", "desc"), limit(200)));
     const pts = s.docs.map((d) => [d.data().latitude, d.data().longitude]).reverse();
     if (pts.length > 1) L.polyline(pts, { color: "#1f2fd0", weight: 4 }).addTo(trailLayer);
   } catch (e) { console.warn("trail", e.code); }
   liveUnsub = onSnapshot(doc(db, "live_locations", r.userId), (d) => {
-    if (!d.exists()) return; const { latitude: la, longitude: lo } = d.data();
+    if (!d.exists() || d.data().timestamp < r.timestamp) return; const { latitude: la, longitude: lo } = d.data();
     if (liveMarker) liveMarker.setLatLng([la, lo]); else liveMarker = L.circleMarker([la, lo], { radius: 8, color: "#fff", fillColor: "#1565c0", fillOpacity: 1 }).bindTooltip("Live position").addTo(trailLayer);
   });
 }

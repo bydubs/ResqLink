@@ -111,3 +111,5 @@ button:active:not(:disabled),.btn:active{transform:scale(.97)}
 body{overscroll-behavior-y:contain}
 #pull{position:fixed;top:0;left:50%;z-index:3000;width:44px;height:44px;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.3);display:grid;place-items:center;opacity:0;transform:translate(-50%,-60px);pointer-events:none}
 #pull .spin{width:24px;height:24px;border-width:3px}
+.dd{border:1px solid var(--line);border-radius:10px;padding:8px 12px;margin:6px 0}.dd summary{cursor:pointer}
+#dSend{display:grid;gap:4px;margin:8px 0;max-height:190px;overflow:auto}#dSend label.locked{color:var(--muted);opacity:.55}
