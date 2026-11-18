@@ -90,6 +90,7 @@ class CommandCenterActivity : AppCompatActivity() {
         if (!AdminScope.isCommandCenter(this)) { finish(); return }
         b = ActivityCommandCenterBinding.inflate(layoutInflater)
         setContentView(b.root)
+        b.swipe.onPull { load() }
         paintStatusBar(androidx.core.content.ContextCompat.getColor(this, com.rescuecircle.R.color.cca_header))
 
         CcNav.bind(this, b.ccNav, CcNav.Tab.MONITOR, 0xFF1D2026.toInt())

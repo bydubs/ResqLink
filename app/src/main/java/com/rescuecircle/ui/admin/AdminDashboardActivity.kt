@@ -89,6 +89,7 @@ class AdminDashboardActivity : AppCompatActivity() {
         MapConfig.apply(this)
         b = ActivityAdminDashboardBinding.inflate(layoutInflater)
         setContentView(b.root)
+        b.swipe.onPull { loadDashboardData() }
         paintStatusBar(androidx.core.content.ContextCompat.getColor(this, com.rescuecircle.R.color.cca_header))
 
         refreshRole()

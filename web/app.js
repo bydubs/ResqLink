@@ -24,6 +24,8 @@ let areas = [];         // [{name, rings:[[[lat,lon]...]]}]
 let rows = { sos: [], report: [] };
 const CITY = { Taguig: "#d32f2f", Pateros: "#1565c0" }, GREY = "#8a90a0";
 const boxIcon = (c) => L.divIcon({ className: "", iconSize: [16, 16], html: `<div class="bbox" style="background:${c}"></div>` });
+// The Taguig barangays; every other barangay is one of Pateros's ten (an outline's middle can fall outside its own city's border)
+const TAGUIG_BRGY = new Set(["Pembo", "Comembo", "Fort Bonifacio", "West Rembo", "East Rembo"]);
 let bPolys = [], bPos = {}, editBoxes = false; // barangay outlines on the map: { name, ring, p, city, m }; bPos = box positions the Command Center dragged
 // A barangay with an approved admin takes its city's colour (Pateros blue, Taguig red); one with none stays grey.
 // Each barangay also gets a box icon at its position, in the same colour, naming its admins on hover.
@@ -41,9 +43,9 @@ function putBox(b, i, target, movable, at, c, tip) {
   m.setIcon(boxIcon(c)).unbindTooltip().bindTooltip(tip);
 }
 function paintBarangays() {
-  const admOf = (n) => admins.filter((a) => a.approved && a.barangay === n);
+  const admOf = (n) => admins.filter((a) => a.approved && String(a.barangay || "").toLowerCase() === n.toLowerCase());
   for (const b of bPolys) {
-    const mine = admOf(b.name), on = mine.length > 0, c = on ? CITY[b.city] || GREY : GREY;
+    const mine = admOf(b.name), on = mine.length > 0, c = on ? (TAGUIG_BRGY.has(b.name) ? CITY.Taguig : CITY.Pateros) : GREY;
     b.p.setStyle({ color: c, weight: on ? 3 : 2 });
     const at = bPos[b.name] || [b.ring.reduce((t, q) => t + q[0], 0) / b.ring.length, b.ring.reduce((t, q) => t + q[1], 0) / b.ring.length]; // dragged spot, else the outline's middle
     const tip = `${b.name}<br>${on ? mine.map((a) => a.displayName || a.email).join(", ") : "No admin yet"}`;
@@ -146,8 +148,6 @@ async function start() {
     try {
       const cities = (await (await fetch("coverage.json")).json()).areas || [];
       borders(cities, (x) => ({ color: CITY[x.name] || GREY, weight: 3.5 }), false);
-      for (const b of bPolys) { const lat = b.ring.reduce((s, q) => s + q[0], 0) / b.ring.length, lon = b.ring.reduce((s, q) => s + q[1], 0) / b.ring.length;
-        b.city = cities.find((c) => c.rings.some((r) => inRing(r, lat, lon)))?.name; }
     } catch (e) { console.warn("coverage.json", e); }
     paintBarangays();
     const legend = L.control({ position: "bottomright" });
@@ -449,3 +449,33 @@ $("uForm").onsubmit = act(async (e) => {
   else { if ((await getDoc(doc(db, "users", uid))).exists()) return alert("A profile with this uid already exists. Edit it from the list."); await setDoc(doc(db, "users", uid), data); }
   f.hidden = true;
 });
+
+// ───────── pull down to reload: touch drag, mouse drag, or a trackpad/wheel swipe up at the top of the page; a spinner follows, then the data reloads ─────────
+(() => {
+  const ind = document.createElement("div"); ind.id = "pull"; ind.innerHTML = '<div class="spin"></div>'; document.body.appendChild(ind);
+  const LIMIT = 70; let y0 = null, d = 0, wheel = 0, idle, busy = false;
+  const show = (px) => { ind.style.transform = `translate(-50%, ${Math.min(px, 90) - 60}px)`; ind.style.opacity = Math.min(px / LIMIT, 1); };
+  const rest = () => { d = 0; wheel = 0; ind.style.opacity = 0; ind.style.transform = "translate(-50%, -60px)"; };
+  // Reloads the data in place (no page reload, so the tab and the sign-in stay); the spinner holds for a second so it can be seen
+  const go = async () => {
+    if (busy) return; busy = true; wheel = 0; y0 = null;
+    ind.style.opacity = 1; ind.style.transform = "translate(-50%, 24px)";
+    try { await Promise.all([renderNumbers(), new Promise((r) => setTimeout(r, 1000))]); renderAll(); }
+    catch (e) { console.warn("refresh", e); }
+    finally { busy = false; rest(); }
+  };
+  const start = (e, y) => { y0 = !busy && scrollY === 0 && !$("app").hidden && !e.target.closest(".leaflet-container, input, textarea, select, button, a, table") ? y : null; d = 0; };
+  const move = (y) => { if (busy || y0 == null) return; d = Math.max(0, y - y0); show(d); };
+  const end = () => { if (y0 == null) return; y0 = null; d > LIMIT ? go() : rest(); };
+  addEventListener("touchstart", (e) => start(e, e.touches[0].clientY), { passive: true });
+  addEventListener("touchmove", (e) => move(e.touches[0].clientY), { passive: true });
+  addEventListener("touchend", end);
+  addEventListener("mousedown", (e) => e.button === 0 && start(e, e.clientY));
+  addEventListener("mousemove", (e) => e.buttons === 1 && move(e.clientY));
+  addEventListener("mouseup", end);
+  addEventListener("wheel", (e) => { // two-finger swipe down on a trackpad, or wheel up, while already at the top
+    if (busy || scrollY !== 0 || $("app").hidden || e.deltaY >= 0 || e.target.closest(".leaflet-container, .scroll, textarea, select")) return;
+    wheel += -e.deltaY; show(wheel * 0.5); clearTimeout(idle);
+    if (wheel * 0.5 > LIMIT) go(); else idle = setTimeout(rest, 250);
+  }, { passive: true });
+})();

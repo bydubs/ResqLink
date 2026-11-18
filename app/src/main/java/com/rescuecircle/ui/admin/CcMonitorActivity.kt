@@ -69,6 +69,7 @@ class CcMonitorActivity : AppCompatActivity() {
         MapConfig.apply(this)
         b = ActivityCcMonitorBinding.inflate(layoutInflater)
         setContentView(b.root)
+        b.swipe.onPull { reloadBoxes() }
 
         b.ccbMap.setTileSource(MapConfig.tileSource)
         b.ccbMap.setMultiTouchControls(true)
@@ -85,10 +86,7 @@ class CcMonitorActivity : AppCompatActivity() {
         b.chipInc.setOnClickListener { show = Show.INCIDENT; render() }
 
         // The barangay boxes change rarely, so one read is enough
-        lifecycleScope.launch {
-            boxes = try { withTimeoutOrNull(5000) { loadBoxes() } ?: emptyList() } catch (e: Exception) { emptyList() }
-            render()
-        }
+        reloadBoxes()
     }
 
     override fun onResume() {
@@ -162,9 +160,15 @@ class CcMonitorActivity : AppCompatActivity() {
         else if (r.hasLocation) b.ccbMap.controller.animateTo(GeoPoint(r.latitude!!, r.longitude!!))   // already here: show its pin
     }
 
+    private fun reloadBoxes() {
+        lifecycleScope.launch {
+            boxes = try { withTimeoutOrNull(5000) { loadBoxes() } ?: emptyList() } catch (e: Exception) { emptyList() }
+            render()
+        }
+    }
+
     /** Same boxes as the website map: at the spot the Command Center dragged each to, else the outline's middle. */
     private suspend fun loadBoxes(): List<Box> {
-        val cities = CoverageArea.areas(this)
         val admins = FirestoreAccountRepository().admins().filter { it.approved && it.barangay != null }
         val moved = try {
             FirebaseFirestore.getInstance().collection("barangay_positions").get().await().documents.mapNotNull { d ->
@@ -177,8 +181,8 @@ class CcMonitorActivity : AppCompatActivity() {
             val people = admins.filter { it.barangay.equals(a.name, ignoreCase = true) }
             val color = when {
                 people.isEmpty() -> 0xFF8A90A0.toInt()
-                Areas.nameOf(cities, lat, lon) == "Pateros" -> 0xFF1565C0.toInt()
-                else -> 0xFFD32F2F.toInt()
+                a.name in CoverageArea.TAGUIG_BARANGAYS -> 0xFFD32F2F.toInt()
+                else -> 0xFF1565C0.toInt()
             }
             Box(GeoPoint(lat, lon), color, a.name + "\n" + people.joinToString(", ") { it.name }.ifEmpty { "No admin yet" })
         }

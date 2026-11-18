@@ -16,6 +16,9 @@ import org.osmdroid.views.overlay.Polyline
  * contributors, ODbL) as `{"areas":[{"name":..,"rings":[[[lat,lon],..],..]},..]}`.
  */
 object CoverageArea {
+    /** The Taguig barangays; every other one is Pateros's (an outline's middle can fall outside its own city's border). */
+    val TAGUIG_BARANGAYS = setOf("Pembo", "Comembo", "Fort Bonifacio", "West Rembo", "East Rembo")
+
     private const val ASSET = "coverage.json"
     private const val COLOR = "#1E88E5"
 

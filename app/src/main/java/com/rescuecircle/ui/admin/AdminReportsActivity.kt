@@ -84,6 +84,7 @@ class AdminReportsActivity : AppCompatActivity() {
         PlaceLabel.preload(this)
         b = ActivityAdminReportsBinding.inflate(layoutInflater)
         setContentView(b.root)
+        b.swipe.onPull { loadReports() }
 
         adapter = ReportCardAdapter(reports, selection,
             adminDepartment = { getSharedPreferences("admin_prefs", MODE_PRIVATE).getString("department", "") ?: "" },

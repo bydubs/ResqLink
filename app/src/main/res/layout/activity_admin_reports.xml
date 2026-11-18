@@ -216,6 +216,10 @@
                 android:visibility="gone"/>
 
             <!-- Report list -->
+            <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+                android:id="@+id/swipe"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
             <androidx.recyclerview.widget.RecyclerView
                 android:id="@+id/rvReports"
                 android:layout_width="match_parent"
@@ -228,6 +232,7 @@
                 android:scrollbarThumbVertical="@drawable/scrollbar_thumb"
                 android:fadeScrollbars="false"
                 android:overScrollMode="never" />
+            </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
         </FrameLayout>
 
 

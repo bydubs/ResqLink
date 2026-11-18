@@ -56,6 +56,7 @@ class CcReportsActivity : AppCompatActivity() {
         if (!AdminScope.isCommandCenter(this)) { finish(); return }
         b = ActivityCcReportsBinding.inflate(layoutInflater)
         setContentView(b.root)
+        b.swipe.onPull { load() }
         CcNav.bind(this, b.ccNav, CcNav.Tab.REPORTS, 0xFF15171C.toInt())
         paintStatusBar(0xFF1D2026.toInt())   // the top of this screen's background
         CcMenu.bind(this, b.ccDrawer, b.btnMenu, b.menuPanel) { CcAdmins(this).show() }
