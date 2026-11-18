@@ -23,6 +23,8 @@
   </form>
 </section>
 
+<div id="loading" hidden role="status" aria-live="polite"><div class="card"><div class="spin"></div><strong>Signing you in</strong><small id="loadingText">Checking your account…</small></div></div>
+
 <div id="app" class="shell" hidden>
   <aside class="side">
     <div class="brand"><div class="logo">RC</div><div><strong>RescueCircle Command</strong><small>Emergency response</small></div></div>
@@ -114,6 +116,8 @@
         <input name="longitude" type="number" step="any" placeholder="Longitude" required>
         <select name="adminId" id="stAdmin"></select>
         <button class="btn dark">Save station</button>
+        <div id="stMap" title="Click the map to drop the station pin"></div>
+        <small class="muted" style="width:100%">Click the map to place the pin; the latitude and longitude fill in by themselves.</small>
       </form>
       <div class="card scroll"><table class="tbl" id="stationsT"></table></div>
     </section>

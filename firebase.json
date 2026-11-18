@@ -9,7 +9,7 @@
       "**/.*"
     ],
     "predeploy": [
-      "cp app/src/main/assets/barangays.json web/barangays.json"
+      "cp app/src/main/assets/barangays.json app/src/main/assets/coverage.json web/"
     ]
   }
 }

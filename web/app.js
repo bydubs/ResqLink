@@ -11,9 +11,9 @@ const EXPIRY_MS = 95 * 60_000; // same as Report.EXPIRY_MS in the app
 const OUTSIDE = "Outside coverage";
 const VERIFY = { confirmed: "Confirmed real", false_alarm: "False alarm", unreachable: "No answer", wrong_number: "Wrong number" };
 const AGENCIES = [ // same agencies as model/Agency.kt: department is what a label stores, code is the short tag
-  { dept: "Fire", code: "BFP", blurb: "Fire and Rescue Operation" }, { dept: "Crime", code: "PNP", blurb: "Law Enforcement and Safety" },
-  { dept: "Disaster", code: "MDRRMO", blurb: "Disaster Response Coordination" }, { dept: "Accident", code: "Accident", blurb: "Humanitarian and First Aid Response" },
-  { dept: "Medical", code: "DOH", blurb: "Medical Services" }, { dept: "LGU", code: "LGU", blurb: "Local Government Unit" }];
+  { dept: "Fire", code: "BFP", color: "#d32f2f", blurb: "Fire and Rescue Operation" }, { dept: "Crime", code: "PNP", color: "#1565c0", blurb: "Law Enforcement and Safety" },
+  { dept: "Disaster", code: "MDRRMO", color: "#e65100", blurb: "Disaster Response Coordination" }, { dept: "Accident", code: "Accident", color: "#a66f00", blurb: "Humanitarian and First Aid Response" },
+  { dept: "Medical", code: "DOH", color: "#2e7d32", blurb: "Medical Services" }, { dept: "LGU", code: "LGU", color: "#546e7a", blurb: "Local Government Unit" }];
 const TYPE_DEPT = { fire: "Fire", crime: "Crime", medical: "Medical", flood: "Disaster", accident: "Accident" };
 const TYPE_NAME = { fire: "Fire incident", crime: "Crime incident", medical: "Medical assist", flood: "Flood rescue", accident: "Accident", other: "Other incident" };
 const $ = (id) => document.getElementById(id);
@@ -22,27 +22,48 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "
 let me = null;          // { uid, cc, barangay, name }
 let areas = [];         // [{name, rings:[[[lat,lon]...]]}]
 let rows = { sos: [], report: [] };
+const CITY = { Taguig: "#d32f2f", Pateros: "#1565c0" }, GREY = "#8a90a0";
+const boxIcon = (c) => L.divIcon({ className: "", iconSize: [16, 16], html: `<div class="bbox" style="background:${c}"></div>` });
+let bPolys = [], stationBoxes = null;
+// A box icon where each station is: the colour of its admin's barangay's city, grey while the admin has no barangay
+function drawStationBoxes() {
+  if (!map || !stationBoxes) return;
+  stationBoxes.clearLayers();
+  for (const s of stations) {
+    const adm = admins.find((a) => a.id === s.id), b = adm?.approved && adm.barangay && bPolys.find((x) => x.name === adm.barangay), c = (b && CITY[b.city]) || GREY;
+    L.marker([s.latitude, s.longitude], { icon: boxIcon(c), zIndexOffset: -500 })
+      .bindTooltip(`${s.name}<br>${s.adminName || "No admin"}${adm?.barangay ? " · " + adm.barangay : ""}`).addTo(stationBoxes);
+  }
+} // barangay outlines on the map: { name, ring, p, city }
+// A barangay with an approved admin takes its city's colour; one with none stays grey
+function paintBarangays() {
+  const staffed = new Set(admins.filter((a) => a.approved && a.barangay).map((a) => a.barangay));
+  for (const b of bPolys) { const c = staffed.has(b.name) ? CITY[b.city] || GREY : GREY; b.p.setStyle({ color: c, weight: staffed.has(b.name) ? 3 : 2 }); }
+}
 let admins = [], stations = [], users = [], editUid = null, selected = null, unsubs = [];
 let map, miniMap, layer, trailLayer, liveMarker, liveUnsub, page = "queue", filter = "active", pendingDept = null;
 const userCache = {}, openDone = new Set();
 
 // ───────── sign in ─────────
 $("loginForm").onsubmit = async (e) => {
-  e.preventDefault(); $("loginErr").textContent = "";
+  e.preventDefault(); $("loginErr").textContent = ""; loading(true, "Checking your account…");
   try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value); }
-  catch (err) { $("loginErr").textContent = "Could not sign in: " + (err.code || err.message); }
+  catch (err) { loading(false); $("loginErr").textContent = "Could not sign in: " + (err.code || err.message); }
 };
+const loading = (on, text) => { $("loading").hidden = !on; if (text) $("loadingText").textContent = text; };
 $("logout").onclick = () => signOut(auth);
 
 onAuthStateChanged(auth, async (user) => {
   unsubs.forEach((u) => u()); unsubs = [];
   $("app").hidden = !user; $("login").hidden = !!user;
-  if (!user) return;
+  if (!user) return loading(false);
+  loading(true, "Checking your account…");
   try {
     me = await resolveRole(user);
   } catch (err) { me = null; console.error(err); }
-  if (!me) { $("loginErr").textContent = "This account is not an approved admin or Command Center."; $("app").hidden = true; $("login").hidden = false; return signOut(auth); }
-  start();
+  if (!me) { loading(false); $("loginErr").textContent = "This account is not an approved admin or Command Center."; $("app").hidden = true; $("login").hidden = false; return signOut(auth); }
+  loading(true, "Loading the emergency queue…");
+  try { await start(); } finally { loading(false); }
 });
 
 async function resolveRole(user) {
@@ -91,6 +112,7 @@ const keyOf = (r) => r.col + "/" + r.id;
 const incident = (r) => (r.kind === "sos" ? "SOS" : TYPE_NAME[r.type] || "Incident");
 const deptOf = (r) => r.label || (r.kind === "report" && TYPE_DEPT[r.type]) || r.department || "";
 const codeOf = (r) => { const d = deptOf(r).toLowerCase(), a = AGENCIES.find((x) => x.dept.toLowerCase() === d || x.code.toLowerCase() === d); return a ? a.code : deptOf(r) || (r.kind === "sos" ? "SOS" : "—"); };
+const colorOf = (r) => { if (r.kind === "sos") return "#b80f0a"; const d = deptOf(r).toLowerCase(); return AGENCIES.find((x) => x.dept.toLowerCase() === d || x.code.toLowerCase() === d)?.color || "#6b7280"; };
 const isVerified = (r) => r.verification && r.verification !== "unverified";
 const initials = (n) => (String(n || "?").split(/\s+/).map((w) => w[0]).slice(0, 2).join("") || "?").toUpperCase();
 const phoneOf = (r) => userCache[r.userId]?.phone || userCache[r.userId]?.contact || r.victimContact || (r.source ? r.userId : "") || "—";
@@ -107,15 +129,29 @@ async function start() {
   if (!map) {
     map = L.map("map").setView([14.5547, 121.0244], 13);
     L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(map);
-    layer = L.layerGroup().addTo(map); trailLayer = L.layerGroup().addTo(map);
+    layer = L.layerGroup().addTo(map); stationBoxes = L.layerGroup().addTo(map); trailLayer = L.layerGroup().addTo(map);
+    // Same borders as the app: the Taguig and Pateros outline (dashed) and each Pateros barangay (thin)
+    const borders = (list, style, tip) => list.forEach((x) => x.rings.forEach((ring) => { const p = L.polygon(ring, { fill: false, ...style(x) }).addTo(map); if (tip) p.bindTooltip(x.name, { sticky: true }); else return; bPolys.push({ name: x.name, ring, p }); }));
+    borders(areas, () => ({ color: GREY, weight: 2, opacity: 0.9 }), true);
+    try {
+      const cities = (await (await fetch("coverage.json")).json()).areas || [];
+      borders(cities, (x) => ({ color: CITY[x.name] || GREY, weight: 3.5 }), false);
+      for (const b of bPolys) { const lat = b.ring.reduce((s, q) => s + q[0], 0) / b.ring.length, lon = b.ring.reduce((s, q) => s + q[1], 0) / b.ring.length;
+        b.city = cities.find((c) => c.rings.some((r) => inRing(r, lat, lon)))?.name; }
+    } catch (e) { console.warn("coverage.json", e); }
+    paintBarangays(); drawStationBoxes();
+    const legend = L.control({ position: "bottomright" });
+    legend.onAdd = () => { const d = L.DomUtil.create("div", "legend"); d.innerHTML = [["Taguig", CITY.Taguig], ["Pateros", CITY.Pateros], ["Station: no barangay admin", GREY]].map(([t, c]) => `<div><i style="border-color:${c}"></i>${t}</div>`).join(""); return d; };
+    legend.addTo(map);
   }
   for (const [kind, col] of [["sos", "sos_requests"], ["report", "reports"]])
     unsubs.push(onSnapshot(collection(db, col), (s) => { rows[kind] = s.docs.map((d) => ({ id: d.id, kind, col, ...d.data() })); sysOk(true); renderAll(); },
       (e) => { sysOk(false); console.error(col, e.code); }));
+  unsubs.push(onSnapshot(collection(db, "admins"), (s) => { admins = s.docs.map((d) => ({ id: d.id, ...d.data() })); paintBarangays(); drawStationBoxes(); if (me.cc) { renderAdmins(); renderStations(); } },
+    (e) => console.warn("admins", e.code)));
   if (me.cc) {
-    unsubs.push(onSnapshot(collection(db, "admins"), (s) => { admins = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderAdmins(); renderStations(); }));
+    unsubs.push(onSnapshot(collection(db, "barangay_stations"), (s) => { stations = s.docs.map((d) => ({ id: d.id, ...d.data() })); drawStationBoxes(); renderStations(); }));
     unsubs.push(onSnapshot(collection(db, "users"), (s) => { users = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderUsers(); }));
-    unsubs.push(onSnapshot(collection(db, "barangay_stations"), (s) => { stations = s.docs.map((d) => ({ id: d.id, ...d.data() })); renderStations(); }));
   }
   renderNumbers(); go("queue");
 }
@@ -127,6 +163,7 @@ function go(p) {
   const r = selected && find(selected);
   $("eyebrow").textContent = p === "track" && r ? "Case #" + r.id.slice(0, 8) : TITLES[p][0]; $("title").textContent = TITLES[p][1];
   renderAll();
+  if (p === "stations") openStMap();
   if (p === "track") setTimeout(() => { map.invalidateSize(); if (r && hasLoc(r)) map.setView([r.latitude, r.longitude], 16); }, 0);
 }
 document.querySelectorAll("#nav button").forEach((b) => (b.onclick = () => go(b.dataset.p)));
@@ -175,7 +212,7 @@ function renderAll() {
 }
 function renderQueue(list) {
   $("rows").innerHTML = list.map((r) => `<tr class="row ${selected === keyOf(r) ? "sel" : ""}" data-k="${esc(keyOf(r))}"><td><i class="dot ${dotOf(r)}"></i></td>
-    <td>${esc(r.userName || "Unknown")}<small>${esc(r.victimContact || "")}</small></td><td>${esc(incident(r))}</td><td><span class="tag">${esc(codeOf(r))}</span></td>
+    <td>${esc(r.userName || "Unknown")}<small>${esc(r.victimContact || "")}</small></td><td>${esc(incident(r))}</td><td><span class="tag" style="background:${colorOf(r)};color:#fff">${esc(codeOf(r))}</span></td>
     <td>${esc(r.address || (hasLoc(r) ? r.latitude.toFixed(4) + ", " + r.longitude.toFixed(4) : "No location"))}${(r.sentTo || []).length ? `<small>Sent to ${esc(r.sentTo.join(", "))}</small>` : r.assignedName ? `<small>Assigned to ${esc(r.assignedName)}</small>` : ""}</td>
     <td><small>${esc(ago(r.timestamp))}</small></td></tr>`).join("") || `<tr><td colspan="6" class="muted">Nothing to show</td></tr>`;
   $("rows").querySelectorAll("tr[data-k]").forEach((tr) => (tr.onclick = () => select(tr.dataset.k)));
@@ -260,7 +297,7 @@ function renderCase() {
 function drawMarkers(list) {
   layer.clearLayers();
   for (const r of list.filter(hasLoc)) { const sel = selected === keyOf(r);
-    L.circleMarker([r.latitude, r.longitude], { radius: sel ? 12 : r.kind === "sos" ? 9 : 7, color: "#fff", weight: sel ? 4 : 2, fillOpacity: 1, fillColor: r.kind === "sos" ? "#b80f0a" : status(r) === "responding" ? "#4caf1f" : "#f0b429" })
+    L.circleMarker([r.latitude, r.longitude], { radius: sel ? 12 : r.kind === "sos" ? 9 : 7, color: "#fff", weight: sel ? 4 : 2, fillOpacity: 1, fillColor: colorOf(r) })
       .on("click", () => select(keyOf(r))).addTo(layer);
     if (r.responderLat != null && r.responderLon != null) L.circleMarker([r.responderLat, r.responderLon], { radius: 8, color: "#fff", fillColor: "#1565c0", fillOpacity: 1 }).bindTooltip("Responder " + (r.responderName || "")).addTo(layer); }
 }
@@ -311,10 +348,37 @@ function renderAdmins() {
 // ───────── Command Center: stations (doc id = admin uid) ─────────
 function renderStations() {
   $("stAdmin").innerHTML = admins.filter((a) => a.approved).map((a) => `<option value="${esc(a.id)}">${esc(a.displayName || a.email)}</option>`).join("");
-  $("stationsT").innerHTML = `<tr><th>Name</th><th>Dept</th><th>Position</th><th>Admin</th><th></th></tr>` +
-    stations.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.department)}</td><td>${s.latitude}, ${s.longitude}</td><td>${esc(s.adminName || s.id.slice(0, 6))}</td>
+  $("stationsT").innerHTML = `<tr><th>Name</th><th>Dept</th><th>Position</th><th>Admin</th><th>Barangay</th><th></th></tr>` +
+    stations.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.department)}</td><td>${s.latitude}, ${s.longitude}</td><td>${esc(s.adminName || s.id.slice(0, 6))}</td><td>${esc(admins.find((a) => a.id === s.id)?.barangay || "—")}</td>
     <td><button class="danger" data-d="${esc(s.id)}">Delete</button></td></tr>`).join("");
+  drawStationPins();
   $("stationsT").querySelectorAll("[data-d]").forEach((b) => (b.onclick = act(() => deleteDoc(doc(db, "barangay_stations", b.dataset.d)))));
+}
+// Pin map for the station position: a click sets latitude and longitude, typing them moves the pin
+let stMap = null, stPin = null, stPins = null;
+// Saved stations on the pin map, each labelled with its admin and barangay; the new-station pin is the blue marker
+function drawStationPins() {
+  if (!stMap) return;
+  stPins.clearLayers();
+  for (const s of stations) L.circleMarker([s.latitude, s.longitude], { radius: 8, color: "#fff", weight: 2, fillColor: "#d32f2f", fillOpacity: 1 })
+    .bindTooltip(`${s.name}<br>${s.adminName || "No admin"}${admins.find((a) => a.id === s.id)?.barangay ? " · " + admins.find((a) => a.id === s.id).barangay : ""}`).addTo(stPins);
+}
+function setStPin(lat, lon, fly) {
+  const f = $("stForm");
+  if (stPin) stPin.setLatLng([lat, lon]); else stPin = L.marker([lat, lon]).addTo(stMap);
+  if (fly) stMap.setView([lat, lon], Math.max(stMap.getZoom(), 16));
+  f.latitude.value = +lat.toFixed(6); f.longitude.value = +lon.toFixed(6);
+}
+function openStMap() {
+  if (!stMap) {
+    stMap = L.map("stMap").setView([14.5547, 121.0244], 13);
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" }).addTo(stMap);
+    stPins = L.layerGroup().addTo(stMap); drawStationPins();
+    stMap.on("click", (e) => setStPin(e.latlng.lat, e.latlng.lng, false));
+    for (const n of ["latitude", "longitude"]) $("stForm")[n].addEventListener("change", () => { const f = $("stForm"), la = parseFloat(f.latitude.value), lo = parseFloat(f.longitude.value); if (isFinite(la) && isFinite(lo)) setStPin(la, lo, true); });
+    $("stForm").addEventListener("reset", () => setTimeout(() => { if (stPin) { stPin.remove(); stPin = null; } }));
+  }
+  setTimeout(() => stMap.invalidateSize(), 0); // it was hidden while the other tabs showed
 }
 $("stForm").onsubmit = act(async (e) => {
   e.preventDefault(); const f = new FormData(e.target), a = admins.find((x) => x.id === f.get("adminId"));

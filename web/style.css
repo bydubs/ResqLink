@@ -88,3 +88,21 @@ button{cursor:pointer;border:0;background:none}
 
 @media(max-width:1100px){.split,.split.dept,.split.track{grid-template-columns:1fr}.units{grid-template-columns:repeat(2,1fr)}.done .body{grid-template-columns:1fr}}
 @media(max-width:800px){.shell{grid-template-columns:1fr}.side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;gap:12px;padding:16px}#nav{display:flex;flex-wrap:wrap}.sys{display:none}.content{padding:20px 16px}.stats{grid-template-columns:1fr}h1{font-size:26px}}
+
+/* Smooth motion: buttons ease and press down, pages fade in when switching tabs */
+button,.btn,.row,.unit,#nav button{transition:background-color .18s ease,color .18s ease,transform .12s ease,box-shadow .18s ease,opacity .18s ease}
+button:active:not(:disabled),.btn:active{transform:scale(.97)}
+.btn:hover,#nav button:hover:not(.on){box-shadow:0 2px 8px rgba(0,0,0,.08)}
+.row:hover{background:var(--bg)}
+.page:not([hidden]){animation:pageIn .25s ease both}
+@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.spin{animation:spin 1.6s linear infinite!important}}
+
+#loading{position:fixed;inset:0;z-index:2000;display:grid;place-items:center;background:rgba(20,24,34,.45);backdrop-filter:blur(3px);animation:pageIn .2s ease both}
+#loading .card{display:grid;justify-items:center;gap:10px;padding:30px 40px;min-width:240px;text-align:center}
+.spin{width:38px;height:38px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--red);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.legend{background:#fff;border-radius:10px;padding:8px 12px;box-shadow:0 1px 6px rgba(0,0,0,.25);font-size:12px;line-height:1.7}
+.legend i{display:inline-block;width:22px;height:0;border-top:4px solid;margin-right:8px;vertical-align:middle}
+#stMap{width:100%;height:320px;border-radius:14px;margin-top:4px}
+.bbox{width:16px;height:16px;border:2px solid #fff;border-radius:4px;box-shadow:0 1px 4px rgba(0,0,0,.4)}
