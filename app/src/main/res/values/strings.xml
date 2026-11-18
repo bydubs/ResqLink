@@ -360,4 +360,5 @@
     <string name="hotline_police">Police</string>
     <string name="hotline_fire">Fire</string>
     <string name="hotline_red_cross">Red Cross</string>
+    <string name="describe_other">Describe it, then tap Done</string>
 </resources>

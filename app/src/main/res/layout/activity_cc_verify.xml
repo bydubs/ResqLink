@@ -230,6 +230,25 @@
         </LinearLayout>
     </ScrollView>
 
+    <EditText
+        android:id="@+id/etNote"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:background="@drawable/bg_ccc_card"
+        android:fontFamily="@font/arya"
+        android:hint="@string/describe_other"
+        android:importantForAutofill="no"
+        android:inputType="textCapSentences|textMultiLine"
+        android:maxLength="200"
+        android:maxLines="3"
+        android:minHeight="48dp"
+        android:padding="12dp"
+        android:textColor="@color/ccc_text"
+        android:textColorHint="@color/ccc_muted"
+        android:textSize="14sp"
+        android:visibility="gone" />
+
     <TextView
         android:id="@+id/btnSave"
         android:layout_width="match_parent"

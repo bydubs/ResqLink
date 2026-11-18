@@ -8,6 +8,7 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.widget.doAfterTextChanged
 import androidx.lifecycle.lifecycleScope
 import com.rescuecircle.R
 import com.rescuecircle.databinding.ActivityCcVerifyBinding
@@ -41,12 +42,16 @@ class CcVerifyActivity : AppCompatActivity() {
          * What the six chips ask once the caller's answer is anything but "Confirmed real": a reason of that
          * answer's own kind, in place of the agency labels. Each list has six, one per chip.
          */
+        private const val OTHER = "Other"
+
         internal val REASONS = mapOf(
             Verification.FALSE_ALARM to (R.string.why_false_alarm to listOf("Pressed by accident", "Test or drill", "Prank", "Duplicate", "Already resolved", "Other")),
             Verification.UNREACHABLE to (R.string.why_no_answer to listOf("Rang, no pickup", "Phone off", "Out of coverage", "Line busy", "Went to voicemail", "Other")),
             Verification.WRONG_NUMBER to (R.string.why_wrong_number to listOf("Not in service", "Someone else's number", "Missing digits", "Typo in the number", "No number on file", "Other"))
         )
     }
+
+    private val isOther get() = reasons != null && reason == OTHER
 
     /** The reasons to pick from for the chosen answer, or null when the chips are the agency labels. */
     private val reasons get() = REASONS[outcome]?.second
@@ -60,6 +65,7 @@ class CcVerifyActivity : AppCompatActivity() {
         setFinishOnTouchOutside(true)
         b.btnBack.setOnClickListener { finish() }
         b.btnSave.setOnClickListener { save() }
+        b.etNote.doAfterTextChanged { refresh() }
         b.btnCall.setOnClickListener { call() }
 
         b.root.visibility = android.view.View.INVISIBLE   // no blank name and chips while the request loads
@@ -97,7 +103,8 @@ class CcVerifyActivity : AppCompatActivity() {
 
         // Call-back results, two to a row with a 6 px gap
         outcome = r.verification.takeIf { it.isVerified }
-        reason = r.verificationNote?.takeIf { it in reasons.orEmpty() }
+        // A saved note that is not one of the listed reasons was typed under "Other"
+        reason = r.verificationNote?.takeIf { reasons != null }?.let { n -> if (n in reasons.orEmpty()) n else OTHER.also { b.etNote.setText(n) } }
         Verification.outcomes.chunked(2).forEach { pair ->
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
@@ -153,10 +160,11 @@ class CcVerifyActivity : AppCompatActivity() {
             chip.setTextColor(if (on) 0xFF1D2026.toInt() else 0xFFF2F3F5.toInt())
         }
         // Done once the call-back result and its label (or reason) are both chosen
-        val ready = outcome != null && (if (list != null) reason != null else label != null)
+        b.etNote.visibility = if (isOther) android.view.View.VISIBLE else android.view.View.GONE
+        val ready = outcome != null && (if (list != null) reason != null && (!isOther || b.etNote.text.isNotBlank()) else label != null)
         b.btnSave.isEnabled = ready
         b.btnSave.alpha = if (ready) 1f else 0.45f
-        b.btnSave.text = if (ready) "Done" else if (list != null) "Pick a result and a reason" else "Pick a result and a label"
+        b.btnSave.text = if (ready) "Done" else if (list != null) if (isOther && outcome != null) "Describe it first" else "Pick a result and a reason" else "Pick a result and a label"
     }
 
     /** Opens the dialer on the reporter's number; the admin dials, then records the outcome here. */
@@ -178,7 +186,7 @@ class CcVerifyActivity : AppCompatActivity() {
         val r = report ?: return
         val result = outcome ?: return
         // A reason replaces the label for every answer but "Confirmed real"; the report keeps the label it had
-        val note = if (reasons != null) reason ?: return else null
+        val note = if (reasons != null) (if (isOther) b.etNote.text.toString().trim() else reason ?: return) else null
         val chosen = if (reasons != null) null else label ?: return
         val uid = FirebaseRepository.currentUser?.uid
         if (uid == null) { Toast.makeText(this, "Please sign in again", Toast.LENGTH_LONG).show(); return }
