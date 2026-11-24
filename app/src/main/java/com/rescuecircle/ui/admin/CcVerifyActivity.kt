@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.widget.LinearLayout
-import android.widget.TextView
+import android.widget.PopupMenu
 import android.widget.Toast
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.widget.doAfterTextChanged
@@ -35,7 +35,6 @@ class CcVerifyActivity : AppCompatActivity() {
     private var label: Agency? = null
     private var reason: String? = null   // why the call ended the way it did; saved as the result's note
     private val resultViews = mutableListOf<Pair<Verification, ItemCccResultBinding>>()
-    private val chipViews = mutableListOf<TextView>()
 
     companion object {
         /**
@@ -122,12 +121,16 @@ class CcVerifyActivity : AppCompatActivity() {
             b.resultGrid.addView(row)
         }
 
-        // Labels: the chips are in the design's order (Fire, LGU, Medical, Disaster, Crime, Accident)
+        // Labels: the agencies in the design's order (Fire, LGU, Medical, Disaster, Crime, Accident)
         label = r.label?.let { l -> Agency.entries.firstOrNull { it.department.equals(l, ignoreCase = true) } }
             ?: Agency.entries.firstOrNull { r.type in it.types }
-        chipViews += listOf(b.chipFire, b.chipLgu, b.chipMedical, b.chipDisaster, b.chipCrime, b.chipAccident)
-        chipViews.forEachIndexed { i, chip ->
-            chip.setOnClickListener { val list = reasons; if (list != null) reason = list[i] else label = Agency.entries[i]; refresh() }
+        b.ddChoice.setOnClickListener { v ->
+            if (outcome == null) { Toast.makeText(this, "Pick the call-back result first", Toast.LENGTH_SHORT).show(); return@setOnClickListener }
+            PopupMenu(this, v).apply {
+                (reasons ?: Agency.entries.map { it.department }).forEachIndexed { i, t -> menu.add(0, i, i, t) }
+                setOnMenuItemClickListener { m -> val list = reasons; if (list != null) reason = list[m.itemId] else label = Agency.entries[m.itemId]; refresh(); true }
+                show()
+            }
         }
         refresh()
     }
@@ -153,12 +156,9 @@ class CcVerifyActivity : AppCompatActivity() {
         // The chips are the agency labels, or the reasons for the chosen answer when it is anything but "Confirmed real"
         val list = reasons
         b.tvLabelHeading.setText(REASONS[outcome]?.first ?: R.string.label_this_report)
-        chipViews.forEachIndexed { i, chip ->
-            chip.text = list?.get(i) ?: Agency.entries[i].department
-            val on = if (list != null) list[i] == reason else Agency.entries[i] == label
-            chip.setBackgroundResource(if (on) R.drawable.bg_ccc_chip_on else R.drawable.bg_ccc_chip)
-            chip.setTextColor(if (on) 0xFF1D2026.toInt() else 0xFFF2F3F5.toInt())
-        }
+        val picked = if (list != null) reason else label?.department
+        b.ddChoice.text = "${picked ?: "Choose one"}  ▾"
+        b.ddChoice.setTextColor(if (picked != null) 0xFFF2F3F5.toInt() else 0xFF9AA0AB.toInt())
         // Done once the call-back result and its label (or reason) are both chosen
         b.etNote.visibility = if (isOther) android.view.View.VISIBLE else android.view.View.GONE
         val ready = outcome != null && (if (list != null) reason != null && (!isOther || b.etNote.text.isNotBlank()) else label != null)
