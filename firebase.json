@@ -3,6 +3,7 @@
     "rules": "firestore.rules"
   },
   "hosting": {
+    "site": "resqlink-command",
     "public": "web",
     "ignore": [
       "firebase.json",
@@ -10,6 +11,17 @@
     ],
     "predeploy": [
       "cp app/src/main/assets/barangays.json app/src/main/assets/coverage.json web/"
+    ],
+    "headers": [
+      {
+        "source": "**/*.@(js|css|html|json)",
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
+      }
     ]
   }
 }
